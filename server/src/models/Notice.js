@@ -1,0 +1,45 @@
+const mongoose = require('mongoose');
+
+const noticeSchema = new mongoose.Schema({
+  title: {
+    type: String,
+    required: [true, 'Notice title is required'],
+    trim: true,
+  },
+  content: {
+    type: String,
+    required: [true, 'Notice content is required'],
+    trim: true,
+  },
+  audience: {
+    type: String,
+    default: 'All Students & Faculty',
+    trim: true,
+  },
+  author: {
+    type: String,
+    default: 'Principal Office',
+    trim: true,
+  },
+  authorEmail: {
+    type: String,
+    trim: true,
+  },
+  priority: {
+    type: String,
+    enum: ['Normal', 'Important', 'Urgent'],
+    default: 'Normal',
+  },
+  date: {
+    type: String,
+    default: () => new Date().toISOString().split('T')[0],
+  },
+  status: {
+    type: String,
+    enum: ['Active', 'Archived'],
+    default: 'Active',
+  },
+}, { timestamps: true });
+
+module.exports = mongoose.model('Notice', noticeSchema);
+

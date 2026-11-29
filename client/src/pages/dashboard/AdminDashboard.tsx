@@ -1,0 +1,214 @@
+import React, { useState, useEffect } from 'react';
+import { StatCard } from '../../components/ui/StatCard';
+import { ElevatedCard } from '../../components/ui/ElevatedCard';
+import { PillButton } from '../../components/ui/PillButton';
+import { Badge } from '../../components/ui/Badge';
+import { Users, GraduationCap, CheckCircle2, DollarSign, Plus, ArrowUpRight, Calendar, Check } from 'lucide-react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
+import { useNavigate } from 'react-router-dom';
+import API from '../../services/api';
+
+export const AdminDashboard: React.FC = () => {
+  const navigate = useNavigate();
+  const [students, setStudents] = useState<any[]>([]);
+  const [teachers, setTeachers] = useState<any[]>([]);
+  const [dbStatus, setDbStatus] = useState<{ connected: boolean; host?: string; database?: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      setLoading(true);
+      try {
+        const [stuRes, tchRes, statusRes] = await Promise.allSettled([
+          API.get('/students'),
+          API.get('/teachers'),
+          API.get('/db-status'),
+        ]);
+
+        if (stuRes.status === 'fulfilled') {
+          setStudents(stuRes.value.data.students || []);
+        }
+        if (tchRes.status === 'fulfilled') {
+          setTeachers(tchRes.value.data.teachers || []);
+        }
+        if (statusRes.status === 'fulfilled') {
+          setDbStatus(statusRes.value.data);
+        }
+      } catch (err) {
+        console.error('Error fetching dashboard data:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+  }, []);
+
+  const attendanceData = [
+    { day: 'Mon', attendance: 94 },
+    { day: 'Tue', attendance: 96 },
+    { day: 'Wed', attendance: 92 },
+    { day: 'Thu', attendance: 98 },
+    { day: 'Fri', attendance: 95 },
+    { day: 'Sat', attendance: 88 },
+  ];
+
+  return (
+    <div className="space-y-8">
+      {/* Dashboard Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Institution Admin Dashboard</h1>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{dbStatus?.connected !== false ? 'System Online' : 'System Offline'}</span>
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-slate-500 mt-1">Apex International Academy — Academic Session 2025–2026</p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <PillButton variant="outline" size="sm" icon={<Calendar className="w-4 h-4" />} onClick={() => navigate('/timetable/class')}>
+            Manage Timetable
+          </PillButton>
+          <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => navigate('/students/register')}>
+            Register Student
+          </PillButton>
+        </div>
+      </div>
+
+      {/* 3D Elevated Stat Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard
+          title="Total Students"
+          value={loading ? '...' : String(students.length)}
+          icon={<Users className="w-6 h-6" />}
+          badgeText="Active"
+          colorScheme="green"
+        />
+        <StatCard
+          title="Faculty Members"
+          value={loading ? '...' : String(teachers.length)}
+          icon={<GraduationCap className="w-6 h-6" />}
+          badgeText="Staff"
+          colorScheme="blue"
+        />
+        <StatCard
+          title="Daily Attendance"
+          value="95.2%"
+          change="+1.8%"
+          isPositive={true}
+          icon={<CheckCircle2 className="w-6 h-6" />}
+          badgeText="Today"
+          colorScheme="indigo"
+        />
+        <StatCard
+          title="Fee Collection"
+          value="$184,200"
+          change="+8.4%"
+          isPositive={true}
+          icon={<DollarSign className="w-6 h-6" />}
+          badgeText="Q3 Dues"
+          colorScheme="amber"
+        />
+      </div>
+
+      {/* Charts & Operational Widgets */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Attendance Analytics Area Chart */}
+        <ElevatedCard
+          title="Weekly Attendance Trends"
+          subtitle="Percentage of students present Monday to Saturday"
+          className="lg:col-span-2"
+        >
+          <div className="h-64 mt-4">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={attendanceData}>
+                <defs>
+                  <linearGradient id="colorAttendance" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#22C55E" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#22C55E" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="day" stroke="#94A3B8" fontSize={12} />
+                <YAxis domain={[80, 100]} stroke="#94A3B8" fontSize={12} />
+                <Tooltip />
+                <Area type="monotone" dataKey="attendance" stroke="#22C55E" strokeWidth={3} fillOpacity={1} fill="url(#colorAttendance)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </ElevatedCard>
+
+        {/* Action Needed Alerts */}
+        <ElevatedCard title="System Action Alerts" subtitle="Operational tasks & notifications">
+          <div className="space-y-3 mt-2">
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-bold text-emerald-900">Database Connected</p>
+                <p className="text-[11px] text-emerald-700 mt-0.5">Database services are healthy and operational.</p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200/80 flex items-start gap-3">
+              <Calendar className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-bold text-blue-900">Academic Year Active</p>
+                <p className="text-[11px] text-blue-700 mt-0.5">Institution ready for enrollment and course allocation.</p>
+              </div>
+            </div>
+          </div>
+        </ElevatedCard>
+      </div>
+
+      {/* Real Recent Admissions Data Table */}
+      <ElevatedCard
+        title="Recent Student Admissions"
+        subtitle="Live student records from database"
+        action={
+          <PillButton variant="ghost" size="sm" icon={<ArrowUpRight className="w-4 h-4" />} onClick={() => navigate('/students')}>
+            View All
+          </PillButton>
+        }
+      >
+        <div className="overflow-x-auto">
+          {students.length === 0 ? (
+            <p className="text-xs text-slate-500 py-6 text-center">No student records found.</p>
+          ) : (
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                  <th className="py-3 px-4 rounded-l-xl">Student ID</th>
+                  <th className="py-3 px-4">Student Name</th>
+                  <th className="py-3 px-4">Class / Program</th>
+                  <th className="py-3 px-4">Guardian</th>
+                  <th className="py-3 px-4 rounded-r-xl text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                {students.slice(0, 6).map((stu) => (
+                  <tr
+                    key={stu._id || stu.studentId}
+                    onClick={() => navigate(`/students/${stu.studentId}`)}
+                    className="hover:bg-slate-50/80 transition-all cursor-pointer"
+                  >
+                    <td className="py-3.5 px-4 font-bold text-slate-900">{stu.studentId}</td>
+                    <td className="py-3.5 px-4 font-semibold text-slate-800">{stu.name}</td>
+                    <td className="py-3.5 px-4">{stu.gradeClass} {stu.section ? `- ${stu.section}` : ''}</td>
+                    <td className="py-3.5 px-4 text-slate-500">{stu.parentName || 'N/A'}</td>
+                    <td className="py-3.5 px-4 text-right">
+                      <Badge variant={stu.status === 'Active' ? 'green' : 'amber'}>
+                        {stu.status || 'Active'}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </ElevatedCard>
+    </div>
+  );
+};

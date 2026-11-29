@@ -1,0 +1,234 @@
+import React, { useState, useEffect } from 'react';
+import { NavLink } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import API from '../../services/api';
+import {
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  BookOpen,
+  Calendar,
+  CheckSquare,
+  FileText,
+  DollarSign,
+  Library,
+  Bus,
+  Home,
+  UserPlus,
+  Bell,
+  FileSearch,
+  ShieldCheck,
+  Settings,
+  Building2,
+  FileCheck,
+  BarChart3,
+  CalendarCheck,
+  User,
+  MessageSquare,
+  Utensils,
+  UserCheck,
+  AlertCircle,
+  CreditCard,
+  Receipt,
+  Award,
+  Wallet,
+  RotateCcw
+} from 'lucide-react';
+import type { UserRole } from '../../types';
+
+interface SidebarProps {
+  role?: UserRole;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) => {
+  const { user } = useAuth();
+  const [studentType, setStudentType] = useState<string>(() => {
+    return localStorage.getItem('eduos_student_type') || user?.studentType || 'Day Scholar';
+  });
+
+  useEffect(() => {
+    if (role === 'STUDENT' || role === 'PARENT') {
+      const fetchStudentType = async () => {
+        try {
+          const res = await API.get('/students/me');
+          const type = res.data?.student?.studentType || 'Day Scholar';
+          setStudentType(type);
+          localStorage.setItem('eduos_student_type', type);
+        } catch {}
+      };
+      fetchStudentType();
+
+      const handleTypeUpdate = (e: any) => {
+        if (e.detail?.studentType) {
+          setStudentType(e.detail.studentType);
+        } else if (e.detail?.student?.studentType) {
+          setStudentType(e.detail.student.studentType);
+        } else {
+          const saved = localStorage.getItem('eduos_student_type');
+          if (saved) setStudentType(saved);
+        }
+      };
+      window.addEventListener('eduos_student_type_changed', handleTypeUpdate);
+      window.addEventListener('eduos_student_profile_updated', handleTypeUpdate);
+      return () => {
+        window.removeEventListener('eduos_student_type_changed', handleTypeUpdate);
+        window.removeEventListener('eduos_student_profile_updated', handleTypeUpdate);
+      };
+    }
+  }, [role, user]);
+
+  const getDashboardPath = () => {
+    switch (role) {
+      case 'SUPER_ADMIN': return '/dashboard/super-admin';
+      case 'INSTITUTION_ADMIN':
+      case 'PRINCIPAL': return '/dashboard/admin';
+      case 'TEACHER': return '/dashboard/teacher';
+      case 'STUDENT': return '/dashboard/student';
+      case 'PARENT': return '/dashboard/parent';
+      case 'ACCOUNTANT': return '/dashboard/accountant';
+      case 'LIBRARIAN': return '/dashboard/librarian';
+      case 'TRANSPORT_MANAGER': return '/dashboard/transport';
+      case 'WARDEN': return '/dashboard/hostel';
+      default: return '/dashboard/admin';
+    }
+  };
+
+  const navItems = [
+    { label: 'Dashboard', path: getDashboardPath(), icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'TRANSPORT_MANAGER', 'WARDEN'] },
+    { label: 'Students', path: '/students', icon: Users, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
+    { label: 'Class Allocation', path: '/teacher/allocation', icon: GraduationCap, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Academics', path: '/academics/classes', icon: BookOpen, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Mark Attendance', path: '/attendance/mark', icon: CheckSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'My Attendance', path: '/attendance/report', icon: CheckSquare, roles: ['STUDENT', 'PARENT', 'TEACHER'] },
+    { label: 'Timetable', path: '/timetable/class', icon: Calendar, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
+    { label: 'Assignments', path: '/assignments', icon: FileText, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT'] },
+    { label: 'Examinations', path: '/exams', icon: FileSearch, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'] },
+    { label: 'Fees & Finance', path: '/finance/invoices', icon: DollarSign, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
+    { label: 'Student Fee Management', path: '/finance/student-fees', icon: Users, roles: ['ACCOUNTANT'] },
+    { label: 'Fee Structure', path: '/finance/fee-structure', icon: Building2, roles: ['ACCOUNTANT'] },
+    { label: 'Fee Collection & Payments', path: '/finance/collect', icon: CreditCard, roles: ['ACCOUNTANT'] },
+    { label: 'Fee Receipts', path: '/finance/receipts', icon: Receipt, roles: ['ACCOUNTANT'] },
+    { label: 'Pending & Due Fees', path: '/finance/dues', icon: AlertCircle, roles: ['ACCOUNTANT'] },
+    { label: 'Discounts & Scholarships', path: '/finance/scholarships', icon: Award, roles: ['ACCOUNTANT'] },
+    { label: 'Expenses', path: '/finance/expenses', icon: Wallet, roles: ['ACCOUNTANT'] },
+    { label: 'Refund Management', path: '/finance/refunds', icon: RotateCcw, roles: ['ACCOUNTANT'] },
+    { label: 'Financial Reports', path: '/finance/reports', icon: BarChart3, roles: ['ACCOUNTANT'] },
+    { label: 'Transactions & Audit', path: '/finance/transactions', icon: ShieldCheck, roles: ['ACCOUNTANT'] },
+    { label: 'Notifications', path: '/finance/notifications', icon: Bell, roles: ['ACCOUNTANT'] },
+    { label: 'Library', path: '/library/books', icon: Library, roles: ['INSTITUTION_ADMIN', 'LIBRARIAN', 'STUDENT'] },
+    { label: 'Transport', path: '/transport/routes', icon: Bus, roles: ['INSTITUTION_ADMIN', 'TRANSPORT_MANAGER', 'STUDENT', 'PARENT'] },
+    { label: 'Hostel', path: '/hostel/buildings', icon: Home, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
+    { label: 'Hostel Students', path: '/hostel/students', icon: Users, roles: ['WARDEN'] },
+    { label: 'Rooms & Blocks', path: '/hostel/rooms', icon: Home, roles: ['WARDEN'] },
+    { label: 'Hostel Attendance', path: '/hostel/attendance', icon: CheckSquare, roles: ['WARDEN'] },
+    { label: 'Leave & Outpass', path: '/hostel/outpass', icon: CalendarCheck, roles: ['WARDEN'] },
+    { label: 'Complaints', path: '/hostel/complaints', icon: AlertCircle, roles: ['WARDEN'] },
+    { label: 'Visitors', path: '/hostel/visitors', icon: UserCheck, roles: ['WARDEN'] },
+    { label: 'Mess Management', path: '/hostel/mess', icon: Utensils, roles: ['WARDEN'] },
+    { label: 'Announcements', path: '/hostel/announcements', icon: Bell, roles: ['WARDEN'] },
+    { label: 'Hostel Reports', path: '/hostel/reports', icon: BarChart3, roles: ['WARDEN'] },
+    { label: 'Admissions', path: '/admissions/applications', icon: UserPlus, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
+    { label: 'Notice Board', path: '/communication/notices', icon: Bell, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
+    { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT'] },
+    { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
+    { label: 'Documents & Vault', path: '/documents', icon: FileCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT'] },
+    { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
+    { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
+    { label: 'Settings', path: '/settings', icon: Settings, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
+  ];
+
+  const institutionAdminNavItems = [
+    { label: 'Dashboard', path: '/dashboard/admin', icon: LayoutDashboard },
+    { label: 'Student Management', path: '/admin/students', icon: Users },
+    { label: 'Faculty & Staff', path: '/admin/faculty', icon: GraduationCap },
+    { label: 'Academic Management', path: '/admin/academics', icon: BookOpen },
+    { label: 'Admissions', path: '/admin/admissions', icon: UserPlus },
+    { label: 'Fees & Financial Overview', path: '/admin/finance', icon: DollarSign },
+    { label: 'Role & User Management', path: '/admin/users', icon: ShieldCheck },
+    { label: 'Library Overview', path: '/admin/library', icon: Library },
+    { label: 'Hostel Overview', path: '/admin/hostel', icon: Home },
+    { label: 'Transport Management', path: '/admin/transport', icon: Bus },
+    { label: 'Communication & Announcements', path: '/admin/communication', icon: Bell },
+    { label: 'Events & Academic Calendar', path: '/admin/events', icon: Calendar },
+    { label: 'Documents & Certificates', path: '/admin/documents', icon: FileCheck },
+    { label: 'Reports & Analytics', path: '/admin/reports', icon: BarChart3 },
+    { label: 'Complaints & Requests', path: '/admin/complaints', icon: AlertCircle },
+    { label: 'Institution Settings', path: '/admin/settings', icon: Settings },
+  ];
+
+  const isStudentOrParent = role === 'STUDENT' || role === 'PARENT';
+
+  const filteredNavItems = role === 'INSTITUTION_ADMIN'
+    ? institutionAdminNavItems
+    : navItems.filter((item) => {
+        if (!item.roles.includes(role)) return false;
+
+        // Strict rule:
+        // If student/parent chooses Hostel: show Hostel, do NOT show Transport.
+        // If student/parent chooses Day Scholar: show Transport, do NOT show Hostel.
+        if (isStudentOrParent) {
+          if (studentType === 'Hostel') {
+            if (item.label === 'Transport') return false;
+          } else {
+            // Day Scholar (default)
+            if (item.label === 'Hostel') return false;
+          }
+        }
+
+        return true;
+      });
+
+  return (
+    <aside className="w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between h-screen sticky top-0 shadow-xs z-20">
+      <div>
+        {/* Brand Header */}
+        <div className="h-16 px-6 flex items-center gap-3 border-b border-slate-100">
+          <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+            <Building2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-base font-black text-slate-900 tracking-tight leading-none">EduOS</h1>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mt-1">Management Platform</p>
+          </div>
+        </div>
+
+        {/* Navigation Menu */}
+        <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-8.5rem)]">
+          {filteredNavItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path.startsWith('/dashboard') || item.path === '/attendance/report'}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-emerald-50 to-blue-50 text-emerald-700 shadow-xs border border-emerald-200/60 font-bold'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`
+                }
+              >
+                <Icon className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Footer Institution Pill */}
+      <div className="p-4 border-t border-slate-100">
+        <NavLink to="/profile" className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/60 flex items-center gap-3 hover:bg-slate-100/80 transition-colors">
+          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold text-slate-800 leading-tight truncate">Apex Academy</p>
+            <p className="text-[9px] font-semibold text-slate-400">School & College System</p>
+          </div>
+          <User className="w-3.5 h-3.5 text-slate-400" />
+        </NavLink>
+      </div>
+    </aside>
+  );
+};

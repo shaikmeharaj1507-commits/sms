@@ -1,0 +1,84 @@
+const mongoose = require('mongoose');
+
+const feeInvoiceSchema = new mongoose.Schema(
+  {
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      default: null,
+    },
+    invoiceNumber: {
+      type: String,
+      required: true,
+      unique: true,
+    },
+    studentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Student',
+      default: null,
+    },
+    studentName: {
+      type: String,
+      required: true,
+    },
+    studentRoll: {
+      type: String,
+      required: true,
+    },
+    gradeClass: {
+      type: String,
+      required: true,
+    },
+    section: {
+      type: String,
+      default: 'A',
+    },
+    feeStructureName: {
+      type: String,
+      default: 'General Tuition Fee',
+    },
+    academicYear: {
+      type: String,
+      default: '2026-2027',
+    },
+    totalAmount: {
+      type: Number,
+      required: true,
+      default: 0,
+    },
+    discountAmount: {
+      type: Number,
+      default: 0,
+    },
+    paidAmount: {
+      type: Number,
+      default: 0,
+    },
+    dueAmount: {
+      type: Number,
+      default: 0,
+    },
+    status: {
+      type: String,
+      enum: ['PAID', 'PARTIALLY_PAID', 'UNPAID', 'OVERDUE'],
+      default: 'UNPAID',
+    },
+    dueDate: {
+      type: String,
+      default: '2026-12-31',
+    },
+    breakdown: [
+      {
+        head: { type: String, required: true },
+        amount: { type: Number, required: true },
+      },
+    ],
+    remarks: {
+      type: String,
+      default: '',
+    },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('FeeInvoice', feeInvoiceSchema);

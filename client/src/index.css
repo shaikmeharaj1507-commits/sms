@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-main: #F7FAF8;
+    --surface-card: #FFFFFF;
+    --text-primary: #172033;
+    --text-secondary: #64748B;
+    --border-color: #E2E8F0;
+
+    /* Green Palette */
+    --green-deep: #166534;
+    --green-brand: #22C55E;
+    --green-soft: #DCFCE7;
+
+    /* Blue Palette */
+    --blue-deep: #1D4ED8;
+    --blue-brand: #3B82F6;
+    --blue-soft: #DBEAFE;
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+}
+
+/* 3D Elevated Card Effects */
+.card-3d {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 
+    0 10px 25px -5px rgba(22, 101, 52, 0.05),
+    0 8px 10px -6px rgba(59, 130, 246, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  border-radius: 1.25rem;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-3d:hover {
+  transform: translateY(-4px) scale(1.005);
+  box-shadow: 
+    0 20px 35px -10px rgba(22, 101, 52, 0.12),
+    0 12px 15px -8px rgba(59, 130, 246, 0.10);
+}
+
+/* Glassmorphism Accents */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+/* Pill Controls */
+.pill-button-primary {
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #22C55E 0%, #166534 100%);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 0.625rem 1.5rem;
+  box-shadow: 0 4px 14px 0 rgba(34, 197, 94, 0.39);
+  transition: all 0.2s ease-in-out;
+}
+
+.pill-button-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px 0 rgba(34, 197, 94, 0.5);
+}
+
+.pill-button-blue {
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 0.625rem 1.5rem;
+  box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.39);
+  transition: all 0.2s ease-in-out;
+}
+
+.pill-button-blue:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px 0 rgba(59, 130, 246, 0.5);
+}
+
+.pill-input {
+  border-radius: 9999px;
+  border: 1px solid #E2E8F0;
+  background-color: #FFFFFF;
+  padding: 0.625rem 1.25rem;
+  transition: all 0.2s ease;
+}
+
+.pill-input:focus {
+  outline: none;
+  border-color: #3B82F6;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}

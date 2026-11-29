@@ -1,0 +1,426 @@
+const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+const User = require('../models/User');
+const Institution = require('../models/Institution');
+const Student = require('../models/Student');
+const Teacher = require('../models/Teacher');
+
+const connectDB = require('../config/db');
+
+const generateTokens = (id, role) => {
+  const accessToken = jwt.sign(
+    { id, role },
+    process.env.JWT_ACCESS_SECRET || 'super_secret_jwt_access_key_sms_2026_dev_env_only',
+    { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m' }
+  );
+
+  const refreshToken = jwt.sign(
+    { id },
+    process.env.JWT_REFRESH_SECRET || 'super_secret_jwt_refresh_key_sms_2026_dev_env_only',
+    { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d' }
+  );
+
+  return { accessToken, refreshToken };
+};
+
+const checkDbConnection = async (res) => {
+  if (mongoose.connection.readyState === 1) {
+    return true;
+  }
+  // If connecting (state 2), wait up to 3 seconds for it to finish
+  if (mongoose.connection.readyState === 2) {
+    for (let i = 0; i < 30; i++) {
+      await new Promise(r => setTimeout(r, 100));
+      if (mongoose.connection.readyState === 1) return true;
+    }
+  }
+  // If disconnected (state 0), trigger connection and wait
+  if (mongoose.connection.readyState === 0) {
+    try {
+      connectDB().catch(() => {});
+      for (let i = 0; i < 25; i++) {
+        await new Promise(r => setTimeout(r, 100));
+        if (mongoose.connection.readyState === 1) return true;
+      }
+    } catch (e) {}
+  }
+  if (mongoose.connection.readyState !== 1) {
+    res.status(503).json({
+      success: false,
+      message: 'Database service is currently reconnecting or unreachable. Please check your network and try again.',
+    });
+    return false;
+  }
+  return true;
+};
+
+exports.register = async (req, res, next) => {
+  try {
+    const isReady = await checkDbConnection(res);
+    if (!isReady) return;
+
+    let { name, email, password, role, institutionId, phone } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, email, and password are required to create an account.',
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long.',
+      });
+    }
+
+    const userExists = await User.findOne({ email: normalizedEmail });
+    if (userExists) {
+      return res.status(400).json({
+        success: false,
+        message: 'An account with this email already exists. Please sign in or use another email.',
+      });
+    }
+
+    let instId = institutionId;
+    if (!instId) {
+      const defaultInst = await Institution.findOne();
+      if (defaultInst) {
+        instId = defaultInst._id;
+      }
+    }
+
+    const assignedRole = role || 'STUDENT';
+    const user = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      password,
+      role: assignedRole,
+      institutionId: instId,
+      phone: phone ? phone.trim() : '',
+    });
+
+    // Automatically create corresponding Student or Teacher record in MongoDB
+    if (assignedRole === 'STUDENT') {
+      try {
+        const studentCount = await Student.countDocuments();
+        const uniqueSuffix = Date.now().toString().slice(-4);
+        await Student.create({
+          studentId: `STU-${1001 + studentCount}-${uniqueSuffix}`,
+          name: user.name,
+          email: user.email,
+          phone: user.phone || 'Not specified',
+          gradeClass: 'Grade 10',
+          section: 'A',
+          rollNo: `${1040 + studentCount}`,
+          parentName: 'Not specified',
+          address: '',
+          attendancePercent: 100,
+          status: 'Active',
+          institutionId: instId,
+        });
+      } catch (stuErr) {
+        console.warn('[Register] Auto student profile sync:', stuErr.message);
+      }
+    } else if (assignedRole === 'TEACHER') {
+      try {
+        const teacherCount = await Teacher.countDocuments();
+        const uniqueSuffix = Date.now().toString().slice(-4);
+        await Teacher.create({
+          teacherId: `TCH-${201 + teacherCount}-${uniqueSuffix}`,
+          name: user.name,
+          email: user.email,
+          department: 'General',
+          phone: user.phone || 'Not specified',
+          designation: 'Faculty',
+          status: 'Active',
+          institutionId: instId,
+        });
+      } catch (tchErr) {
+        console.warn('[Register] Auto teacher profile sync:', tchErr.message);
+      }
+    }
+
+    const tokens = generateTokens(user._id, user.role);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Account created successfully!',
+      token: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        institutionId: user.institutionId,
+        isActive: user.isActive,
+      },
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'An account with this email already exists. Please sign in or use another email.',
+      });
+    }
+    next(error);
+  }
+};
+
+exports.login = async (req, res, next) => {
+  try {
+    const isReady = await checkDbConnection(res);
+    if (!isReady) return;
+
+    const { email, password, portal } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ success: false, message: 'Please provide both email and password.' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail }).select('+password');
+    if (!user || !(await user.matchPassword(password))) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials. Please verify your email and password.' });
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({ success: false, message: 'Your account has been deactivated. Please contact your administrator.' });
+    }
+
+    // Determine session role: if user explicitly signs in to the Parent Portal with student credentials, grant PARENT portal role
+    let effectiveRole = user.role;
+    if (portal === 'PARENT') {
+      effectiveRole = 'PARENT';
+    }
+
+    // Ensure student record exists for student user
+    if (user.role === 'STUDENT' || effectiveRole === 'PARENT') {
+      const existingStudent = await Student.findOne({ email: user.email });
+      if (!existingStudent) {
+        const studentCount = await Student.countDocuments();
+        const uniqueSuffix = Date.now().toString().slice(-4);
+        await Student.create({
+          studentId: `STU-${1001 + studentCount}-${uniqueSuffix}`,
+          name: user.name,
+          email: user.email,
+          phone: user.phone || 'Not specified',
+          gradeClass: 'Grade 10',
+          section: 'A',
+          rollNo: `${1040 + studentCount}`,
+          parentName: 'Not specified',
+          address: '',
+          attendancePercent: 100,
+          status: 'Active',
+          institutionId: user.institutionId,
+        }).catch(() => {});
+      }
+    }
+
+    const tokens = generateTokens(user._id, effectiveRole);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Login successful',
+      token: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: effectiveRole,
+        studentEmail: user.email,
+        institutionId: user.institutionId,
+        isActive: user.isActive,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.refreshToken = async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body;
+    if (!refreshToken) {
+      return res.status(400).json({ success: false, message: 'Refresh token is required' });
+    }
+
+    const decoded = jwt.verify(
+      refreshToken,
+      process.env.JWT_REFRESH_SECRET || 'super_secret_jwt_refresh_key_sms_2026_dev_env_only'
+    );
+
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'User no longer exists' });
+    }
+
+    const tokens = generateTokens(user._id, user.role);
+    res.status(200).json({
+      success: true,
+      token: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    });
+  } catch (error) {
+    res.status(401).json({ success: false, message: 'Invalid refresh token' });
+  }
+};
+
+exports.getMe = async (req, res, next) => {
+  try {
+    const isReady = await checkDbConnection(res);
+    if (!isReady) return;
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    const userObj = user.toObject();
+    if (req.user && req.user.role) {
+      userObj.role = req.user.role;
+    }
+    if (req.user && req.user.studentEmail) {
+      userObj.studentEmail = req.user.studentEmail;
+    }
+    res.status(200).json({
+      success: true,
+      user: userObj,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.forgotPassword = async (req, res, next) => {
+  try {
+    const isReady = await checkDbConnection(res);
+    if (!isReady) return;
+
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'Please provide your registered email address.' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const crypto = require('crypto');
+    const resetToken = crypto.randomBytes(20).toString('hex');
+
+    const user = await User.findOne({ email: normalizedEmail });
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message: 'If an account with that email exists, reset instructions have been sent.',
+      });
+    }
+
+    await User.updateOne(
+      { _id: user._id },
+      {
+        resetPasswordToken: resetToken,
+        resetPasswordExpires: Date.now() + 3600000,
+      }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password reset link sent to your email address.',
+      resetToken,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.resetPassword = async (req, res, next) => {
+  try {
+    const isReady = await checkDbConnection(res);
+    if (!isReady) return;
+
+    const { token, newPassword } = req.body;
+    if (!token || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Reset token and new password are required.' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+    }
+
+    const user = await User.findOne({
+      resetPasswordToken: token,
+      resetPasswordExpires: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired password reset token. Please request a new link.' });
+    }
+
+    user.password = newPassword;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password reset successfully! You may now log in with your new password.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.updateProfile = async (req, res, next) => {
+  try {
+    const isReady = await checkDbConnection(res);
+    if (!isReady) return;
+
+    const { name, phone, currentPassword, newPassword } = req.body;
+
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    if (name) user.name = name;
+    if (phone) user.phone = phone;
+
+    if (newPassword) {
+      if (!currentPassword) {
+        return res.status(400).json({ success: false, message: 'Current password required to set new password' });
+      }
+      const isMatch = await user.matchPassword(currentPassword);
+      if (!isMatch) {
+        return res.status(400).json({ success: false, message: 'Current password is incorrect' });
+      }
+      user.password = newPassword;
+    }
+
+    await user.save();
+
+    // Sync student profile if role is STUDENT
+    if (user.role === 'STUDENT') {
+      await Student.findOneAndUpdate(
+        { email: user.email },
+        { ...(name ? { name } : {}), ...(phone ? { phone } : {}) }
+      ).catch(() => {});
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone,
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};

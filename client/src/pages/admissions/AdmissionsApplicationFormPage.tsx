@@ -1,0 +1,223 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ElevatedCard } from '../../components/ui/ElevatedCard';
+import { PillButton } from '../../components/ui/PillButton';
+import {
+  ArrowLeft,
+  Save,
+  CheckCircle2
+} from 'lucide-react';
+
+export const AdmissionsApplicationFormPage: React.FC = () => {
+  const navigate = useNavigate();
+
+  const [applicantName, setApplicantName] = useState('');
+  const [dob, setDob] = useState('2010-05-15');
+  const [gender, setGender] = useState('Male');
+  const [applyingForGrade, setApplyingForGrade] = useState('Grade 11 - Science');
+  const [previousSchool, setPreviousSchool] = useState('');
+  const [previousMarks, setPreviousMarks] = useState('');
+
+  const [parentName, setParentName] = useState('');
+  const [parentEmail, setParentEmail] = useState('');
+  const [parentPhone, setParentPhone] = useState('');
+  const [address, setAddress] = useState('');
+
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setTimeout(() => {
+      navigate('/admissions/applications');
+    }, 1500);
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <div>
+        <button
+          onClick={() => navigate('/admissions/applications')}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 mb-2 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Admissions Portal
+        </button>
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">New Student Admission Application</h1>
+        <p className="text-xs font-semibold text-slate-500 mt-0.5">
+          Intake application form for academic session 2026-27
+        </p>
+      </div>
+
+      <ElevatedCard hoverable={false}>
+        {submitted && (
+          <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+            Application submitted successfully with tracking ID ADM-2026-005! Redirecting...
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Section 1: Student Information */}
+          <div>
+            <h3 className="text-sm font-black text-slate-900 pb-2 border-b border-slate-100 mb-4">
+              1. Applicant Personal & Academic Information
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Applicant Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={applicantName}
+                  onChange={(e) => setApplicantName(e.target.value)}
+                  placeholder="e.g. Ishaan Verma"
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Applying For Grade / Stream</label>
+                <select
+                  value={applyingForGrade}
+                  onChange={(e) => setApplyingForGrade(e.target.value)}
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                >
+                  <option value="Grade 8">Grade 8</option>
+                  <option value="Grade 9">Grade 9</option>
+                  <option value="Grade 10">Grade 10</option>
+                  <option value="Grade 11 - Science">Grade 11 - Science</option>
+                  <option value="Grade 11 - Commerce">Grade 11 - Commerce</option>
+                  <option value="Grade 11 - Humanities">Grade 11 - Humanities</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Date of Birth</label>
+                <input
+                  type="date"
+                  required
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Gender</label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                >
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Previous School Attended</label>
+                <input
+                  type="text"
+                  required
+                  value={previousSchool}
+                  onChange={(e) => setPreviousSchool(e.target.value)}
+                  placeholder="e.g. St. Xavier High School"
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Previous Year Aggregate %</label>
+                <input
+                  type="text"
+                  required
+                  value={previousMarks}
+                  onChange={(e) => setPreviousMarks(e.target.value)}
+                  placeholder="e.g. 91.5%"
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Parent Information */}
+          <div>
+            <h3 className="text-sm font-black text-slate-900 pb-2 border-b border-slate-100 mb-4">
+              2. Parent / Guardian Contact Details
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Guardian Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={parentName}
+                  onChange={(e) => setParentName(e.target.value)}
+                  placeholder="e.g. Sunil Verma"
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Contact Phone</label>
+                <input
+                  type="text"
+                  required
+                  value={parentPhone}
+                  onChange={(e) => setParentPhone(e.target.value)}
+                  placeholder="+91 98111 00000"
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Contact Email</label>
+                <input
+                  type="email"
+                  required
+                  value={parentEmail}
+                  onChange={(e) => setParentEmail(e.target.value)}
+                  placeholder="guardian@email.com"
+                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Residential Address</label>
+              <textarea
+                rows={2}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Residential flat, street, city and pin code"
+                className="w-full p-3 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            <PillButton
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={() => navigate('/admissions/applications')}
+            >
+              Cancel
+            </PillButton>
+            <PillButton
+              type="submit"
+              variant="green"
+              size="md"
+              icon={<Save className="w-4 h-4" />}
+            >
+              Submit Application
+            </PillButton>
+          </div>
+        </form>
+      </ElevatedCard>
+    </div>
+  );
+};

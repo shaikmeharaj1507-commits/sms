@@ -1,0 +1,282 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { Layout } from './components/layout/Layout';
+
+// Module 1: Auth Views
+import { LoginPage } from './pages/auth/LoginPage';
+import { RegisterPage } from './pages/auth/RegisterPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { ProfilePage } from './pages/profile/ProfilePage';
+
+// Module 2: Dashboard Views (All 9 Roles)
+import { SuperAdminDashboard } from './pages/dashboard/SuperAdminDashboard';
+import { AdminDashboard } from './pages/dashboard/AdminDashboard';
+import { TeacherDashboard } from './pages/dashboard/TeacherDashboard';
+import { StudentDashboard } from './pages/dashboard/StudentDashboard';
+import { ParentDashboard } from './pages/dashboard/ParentDashboard';
+import { AccountantDashboard } from './pages/dashboard/AccountantDashboard';
+import { LibrarianDashboard } from './pages/dashboard/LibrarianDashboard';
+import { TransportDashboard } from './pages/dashboard/TransportDashboard';
+import { HostelDashboard } from './pages/dashboard/HostelDashboard';
+
+// Module 3: Student & Faculty Views
+import { StudentListPage } from './pages/students/StudentListPage';
+import { StudentRegisterPage } from './pages/students/StudentRegisterPage';
+import { StudentProfilePage } from './pages/students/StudentProfilePage';
+import { FacultyListPage } from './pages/faculty/FacultyListPage';
+import { FacultyRegisterPage } from './pages/faculty/FacultyRegisterPage';
+import { TeacherAllocationPage } from './pages/faculty/TeacherAllocationPage';
+
+// Module 4: Academics Views
+import { ClassListPage } from './pages/academics/ClassListPage';
+import { SubjectListPage } from './pages/academics/SubjectListPage';
+import { DepartmentListPage } from './pages/academics/DepartmentListPage';
+
+// Module 5: Attendance & Timetable Views
+import { MarkAttendancePage } from './pages/attendance/MarkAttendancePage';
+import { AttendanceReportPage } from './pages/attendance/AttendanceReportPage';
+import { TimetablePage } from './pages/timetable/TimetablePage';
+import { TimetableSchedulePage } from './pages/timetable/TimetableSchedulePage';
+
+// Module 6: Assignments & Examinations Views
+import { AssignmentListPage } from './pages/assignments/AssignmentListPage';
+import { AssignmentDetailPage } from './pages/assignments/AssignmentDetailPage';
+import { ExamListPage } from './pages/exams/ExamListPage';
+import { ExamResultsPage } from './pages/exams/ExamResultsPage';
+
+// Module 7: Finance & Fees Views
+import { FeeInvoicesPage } from './pages/finance/FeeInvoicesPage';
+import { FeeStructurePage } from './pages/finance/FeeStructurePage';
+import { ExpensesPage } from './pages/finance/ExpensesPage';
+import { StudentFeeManagementPage } from './pages/finance/StudentFeeManagementPage';
+import { FeeCollectionPage } from './pages/finance/FeeCollectionPage';
+import { FeeReceiptsPage } from './pages/finance/FeeReceiptsPage';
+import { PendingFeesPage } from './pages/finance/PendingFeesPage';
+import { DiscountsScholarshipsPage } from './pages/finance/DiscountsScholarshipsPage';
+import { RefundManagementPage } from './pages/finance/RefundManagementPage';
+import { FinancialReportsPage } from './pages/finance/FinancialReportsPage';
+import { TransactionsAuditPage } from './pages/finance/TransactionsAuditPage';
+import { FinanceNotificationsPage } from './pages/finance/FinanceNotificationsPage';
+
+// Module 8: Library Views
+import { LibraryPage } from './pages/library/LibraryPage';
+import { LibraryCirculationPage } from './pages/library/LibraryCirculationPage';
+
+// Module 9: Transport & Hostel Views
+import { TransportPage } from './pages/transport/TransportPage';
+import { VehicleTrackingPage } from './pages/transport/VehicleTrackingPage';
+import { HostelPage } from './pages/hostel/HostelPage';
+import { HostelAllocationPage } from './pages/hostel/HostelAllocationPage';
+import { HostelStudentsPage } from './pages/hostel/HostelStudentsPage';
+import { HostelRoomsPage } from './pages/hostel/HostelRoomsPage';
+import { HostelAttendancePage } from './pages/hostel/HostelAttendancePage';
+import { HostelOutpassPage } from './pages/hostel/HostelOutpassPage';
+import { HostelComplaintsPage } from './pages/hostel/HostelComplaintsPage';
+import { HostelVisitorsPage } from './pages/hostel/HostelVisitorsPage';
+import { HostelMessPage } from './pages/hostel/HostelMessPage';
+import { HostelAnnouncementsPage } from './pages/hostel/HostelAnnouncementsPage';
+import { HostelReportsPage } from './pages/hostel/HostelReportsPage';
+
+// Module 10: Communication, Admissions, Leaves Views
+import { NoticeBoardPage } from './pages/communication/NoticeBoardPage';
+import { MessagesPage } from './pages/communication/MessagesPage';
+import { AdmissionsPage } from './pages/admissions/AdmissionsPage';
+import { AdmissionsApplicationFormPage } from './pages/admissions/AdmissionsApplicationFormPage';
+import { LeaveRequestsPage } from './pages/leave/LeaveRequestsPage';
+
+// Module 11: Documents, Analytics & Operations Views
+import { DocumentsPage } from './pages/documents/DocumentsPage';
+import { ReportsAnalyticsPage } from './pages/reports/ReportsAnalyticsPage';
+import { AuditLogsPage } from './pages/audit/AuditLogsPage';
+import { SettingsPage } from './pages/settings/SettingsPage';
+
+// Module 12: Dedicated Institution Admin Views
+import { AcademicManagementPage } from './pages/admin/AcademicManagementPage';
+import { AdminFinanceOverviewPage } from './pages/admin/AdminFinanceOverviewPage';
+import { RoleUserManagementPage } from './pages/admin/RoleUserManagementPage';
+import { AdminLibraryOverviewPage } from './pages/admin/AdminLibraryOverviewPage';
+import { AdminHostelOverviewPage } from './pages/admin/AdminHostelOverviewPage';
+import { EventsCalendarPage } from './pages/admin/EventsCalendarPage';
+import { AdminComplaintsPage } from './pages/admin/AdminComplaintsPage';
+import { InstitutionSettingsPage } from './pages/admin/InstitutionSettingsPage';
+
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading, logout } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F7FAF8]">
+        <div className="text-center space-y-3">
+          <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-xs font-bold text-slate-600">Loading EduOS Platform...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Layout user={user} onLogout={logout}>{children}</Layout>;
+};
+
+export const AppContent: React.FC = () => {
+  const { user } = useAuth();
+
+  const getDefaultRedirect = () => {
+    if (!user) return '/login';
+    switch (user.role) {
+      case 'SUPER_ADMIN': return '/dashboard/super-admin';
+      case 'INSTITUTION_ADMIN':
+      case 'PRINCIPAL': return '/dashboard/admin';
+      case 'TEACHER': return '/dashboard/teacher';
+      case 'STUDENT': return '/dashboard/student';
+      case 'PARENT': return '/dashboard/parent';
+      case 'ACCOUNTANT': return '/dashboard/accountant';
+      case 'LIBRARIAN': return '/dashboard/librarian';
+      case 'TRANSPORT_MANAGER': return '/dashboard/transport';
+      case 'WARDEN': return '/dashboard/hostel';
+      default: return '/dashboard/admin';
+    }
+  };
+
+  return (
+    <Routes>
+      {/* Public Auth Routes */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+      {/* User Profile & Security */}
+      <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+
+      {/* Role Dashboards (9 distinct role-specific views) */}
+      <Route path="/dashboard/super-admin" element={<ProtectedRoute><SuperAdminDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/teacher" element={<ProtectedRoute><TeacherDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/student" element={<ProtectedRoute><StudentDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/parent" element={<ProtectedRoute><ParentDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/accountant" element={<ProtectedRoute><AccountantDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/librarian" element={<ProtectedRoute><LibrarianDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/transport" element={<ProtectedRoute><TransportDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/hostel" element={<ProtectedRoute><HostelDashboard /></ProtectedRoute>} />
+
+      {/* Module 3: Students & Faculty */}
+      <Route path="/students" element={<ProtectedRoute><StudentListPage /></ProtectedRoute>} />
+      <Route path="/students/register" element={<ProtectedRoute><StudentRegisterPage /></ProtectedRoute>} />
+      <Route path="/students/:id" element={<ProtectedRoute><StudentProfilePage /></ProtectedRoute>} />
+      <Route path="/faculty" element={<ProtectedRoute><FacultyListPage /></ProtectedRoute>} />
+      <Route path="/faculty/new" element={<ProtectedRoute><FacultyRegisterPage /></ProtectedRoute>} />
+      <Route path="/faculty/register" element={<ProtectedRoute><FacultyRegisterPage /></ProtectedRoute>} />
+      <Route path="/teacher/allocation" element={<ProtectedRoute><TeacherAllocationPage /></ProtectedRoute>} />
+      <Route path="/faculty/allocation" element={<ProtectedRoute><TeacherAllocationPage /></ProtectedRoute>} />
+
+      {/* Module 4: Academics */}
+      <Route path="/academics/classes" element={<ProtectedRoute><ClassListPage /></ProtectedRoute>} />
+      <Route path="/academics/subjects" element={<ProtectedRoute><SubjectListPage /></ProtectedRoute>} />
+      <Route path="/academics/departments" element={<ProtectedRoute><DepartmentListPage /></ProtectedRoute>} />
+
+      {/* Module 5: Attendance & Timetable */}
+      <Route path="/attendance/mark" element={<ProtectedRoute><MarkAttendancePage /></ProtectedRoute>} />
+      <Route path="/attendance/report" element={<ProtectedRoute><AttendanceReportPage /></ProtectedRoute>} />
+      <Route path="/attendance/reports" element={<ProtectedRoute><AttendanceReportPage /></ProtectedRoute>} />
+      <Route path="/timetable/class" element={<ProtectedRoute><TimetablePage /></ProtectedRoute>} />
+      <Route path="/timetable/schedule" element={<ProtectedRoute><TimetableSchedulePage /></ProtectedRoute>} />
+
+      {/* Module 6: Assignments & Exams */}
+      <Route path="/assignments" element={<ProtectedRoute><AssignmentListPage /></ProtectedRoute>} />
+      <Route path="/assignments/:id" element={<ProtectedRoute><AssignmentDetailPage /></ProtectedRoute>} />
+      <Route path="/exams" element={<ProtectedRoute><ExamListPage /></ProtectedRoute>} />
+      <Route path="/exams/results" element={<ProtectedRoute><ExamResultsPage /></ProtectedRoute>} />
+
+      {/* Module 7: Finance & Fees */}
+      <Route path="/finance/invoices" element={<ProtectedRoute><FeeInvoicesPage /></ProtectedRoute>} />
+      <Route path="/finance/student-fees" element={<ProtectedRoute><StudentFeeManagementPage /></ProtectedRoute>} />
+      <Route path="/finance/fee-structure" element={<ProtectedRoute><FeeStructurePage /></ProtectedRoute>} />
+      <Route path="/finance/collect" element={<ProtectedRoute><FeeCollectionPage /></ProtectedRoute>} />
+      <Route path="/finance/receipts" element={<ProtectedRoute><FeeReceiptsPage /></ProtectedRoute>} />
+      <Route path="/finance/dues" element={<ProtectedRoute><PendingFeesPage /></ProtectedRoute>} />
+      <Route path="/finance/scholarships" element={<ProtectedRoute><DiscountsScholarshipsPage /></ProtectedRoute>} />
+      <Route path="/finance/expenses" element={<ProtectedRoute><ExpensesPage /></ProtectedRoute>} />
+      <Route path="/finance/refunds" element={<ProtectedRoute><RefundManagementPage /></ProtectedRoute>} />
+      <Route path="/finance/reports" element={<ProtectedRoute><FinancialReportsPage /></ProtectedRoute>} />
+      <Route path="/finance/transactions" element={<ProtectedRoute><TransactionsAuditPage /></ProtectedRoute>} />
+      <Route path="/finance/notifications" element={<ProtectedRoute><FinanceNotificationsPage /></ProtectedRoute>} />
+
+      {/* Module 8: Library */}
+      <Route path="/library" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/library/books" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/library/issue-return" element={<ProtectedRoute><LibraryCirculationPage /></ProtectedRoute>} />
+      <Route path="/library/categories" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/library/issued" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/library/overdue" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/library/lost-damaged" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/library/fines" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/library/analytics" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+
+      {/* Module 9: Transport & Hostel */}
+      <Route path="/transport/routes" element={<ProtectedRoute><TransportPage /></ProtectedRoute>} />
+      <Route path="/transport/vehicles" element={<ProtectedRoute><VehicleTrackingPage /></ProtectedRoute>} />
+      <Route path="/hostel/buildings" element={<ProtectedRoute><HostelPage /></ProtectedRoute>} />
+      <Route path="/hostel/allocations" element={<ProtectedRoute><HostelAllocationPage /></ProtectedRoute>} />
+      <Route path="/hostel/students" element={<ProtectedRoute><HostelStudentsPage /></ProtectedRoute>} />
+      <Route path="/hostel/rooms" element={<ProtectedRoute><HostelRoomsPage /></ProtectedRoute>} />
+      <Route path="/hostel/attendance" element={<ProtectedRoute><HostelAttendancePage /></ProtectedRoute>} />
+      <Route path="/hostel/outpass" element={<ProtectedRoute><HostelOutpassPage /></ProtectedRoute>} />
+      <Route path="/hostel/complaints" element={<ProtectedRoute><HostelComplaintsPage /></ProtectedRoute>} />
+      <Route path="/hostel/visitors" element={<ProtectedRoute><HostelVisitorsPage /></ProtectedRoute>} />
+      <Route path="/hostel/mess" element={<ProtectedRoute><HostelMessPage /></ProtectedRoute>} />
+      <Route path="/hostel/announcements" element={<ProtectedRoute><HostelAnnouncementsPage /></ProtectedRoute>} />
+      <Route path="/hostel/reports" element={<ProtectedRoute><HostelReportsPage /></ProtectedRoute>} />
+
+      {/* Module 10: Communication, Admissions, Leaves */}
+      <Route path="/communication/notices" element={<ProtectedRoute><NoticeBoardPage /></ProtectedRoute>} />
+      <Route path="/communication/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+      <Route path="/admissions/applications" element={<ProtectedRoute><AdmissionsPage /></ProtectedRoute>} />
+      <Route path="/admissions/apply" element={<ProtectedRoute><AdmissionsApplicationFormPage /></ProtectedRoute>} />
+      <Route path="/leave/requests" element={<ProtectedRoute><LeaveRequestsPage /></ProtectedRoute>} />
+
+      {/* Module 11: Documents, Analytics & Operations */}
+      <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
+      <Route path="/reports/analytics" element={<ProtectedRoute><ReportsAnalyticsPage /></ProtectedRoute>} />
+      <Route path="/audit-logs" element={<ProtectedRoute><AuditLogsPage /></ProtectedRoute>} />
+      <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+
+      {/* Module 12: Dedicated Institution Admin Portal Routes */}
+      <Route path="/admin/students" element={<ProtectedRoute><StudentListPage /></ProtectedRoute>} />
+      <Route path="/admin/faculty" element={<ProtectedRoute><FacultyListPage /></ProtectedRoute>} />
+      <Route path="/admin/academics" element={<ProtectedRoute><AcademicManagementPage /></ProtectedRoute>} />
+      <Route path="/admin/admissions" element={<ProtectedRoute><AdmissionsPage /></ProtectedRoute>} />
+      <Route path="/admin/finance" element={<ProtectedRoute><AdminFinanceOverviewPage /></ProtectedRoute>} />
+      <Route path="/admin/users" element={<ProtectedRoute><RoleUserManagementPage /></ProtectedRoute>} />
+      <Route path="/admin/library" element={<ProtectedRoute><AdminLibraryOverviewPage /></ProtectedRoute>} />
+      <Route path="/admin/hostel" element={<ProtectedRoute><AdminHostelOverviewPage /></ProtectedRoute>} />
+      <Route path="/admin/transport" element={<ProtectedRoute><TransportPage /></ProtectedRoute>} />
+      <Route path="/admin/communication" element={<ProtectedRoute><NoticeBoardPage /></ProtectedRoute>} />
+      <Route path="/admin/events" element={<ProtectedRoute><EventsCalendarPage /></ProtectedRoute>} />
+      <Route path="/admin/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
+      <Route path="/admin/reports" element={<ProtectedRoute><ReportsAnalyticsPage /></ProtectedRoute>} />
+      <Route path="/admin/complaints" element={<ProtectedRoute><AdminComplaintsPage /></ProtectedRoute>} />
+      <Route path="/admin/settings" element={<ProtectedRoute><InstitutionSettingsPage /></ProtectedRoute>} />
+
+      {/* Fallback Redirection */}
+      <Route path="*" element={<Navigate to={getDefaultRedirect()} replace />} />
+    </Routes>
+  );
+};
+
+export function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AppContent />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
+
+export default App;

@@ -1,0 +1,157 @@
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const dotenv = require('dotenv');
+const mongoose = require('mongoose');
+
+// Load environment variables reliably regardless of working directory
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+dotenv.config();
+
+const connectDB = require('./config/db');
+const errorHandler = require('./middleware/errorHandler');
+
+const app = express();
+
+// Database Connection
+connectDB();
+
+// Core Middleware
+app.use(helmet());
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow non-browser requests (e.g. mobile apps, curl, server-to-server)
+    if (!origin) return callback(null, true);
+    // Allow any localhost / 127.0.0.1 on any port (5173, 5174, 5175, 3000, etc.)
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      return callback(null, true);
+    }
+    if (process.env.CLIENT_URL && origin === process.env.CLIENT_URL) {
+      return callback(null, true);
+    }
+    return callback(null, true);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+}));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(morgan('dev'));
+
+// Health check endpoint with real MongoDB status
+app.get('/health', (req, res) => {
+  const isConnected = mongoose.connection.readyState === 1;
+  res.status(200).json({
+    success: true,
+    status: 'UP',
+    database: {
+      connected: isConnected,
+      type: 'MongoDB Atlas',
+      host: isConnected ? mongoose.connection.host : null,
+      name: isConnected && mongoose.connection.db ? mongoose.connection.db.databaseName : null,
+      state: ['Disconnected', 'Connected', 'Connecting', 'Disconnecting'][mongoose.connection.readyState] || 'Unknown',
+    },
+    message: 'School & College Management System API Server Running',
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/v1/db-status', (req, res) => {
+  const isConnected = mongoose.connection.readyState === 1;
+  res.status(200).json({
+    success: true,
+    connected: isConnected,
+    type: 'MongoDB Atlas',
+    host: isConnected ? mongoose.connection.host : null,
+    database: isConnected && mongoose.connection.db ? mongoose.connection.db.databaseName : null,
+    readyState: mongoose.connection.readyState,
+  });
+});
+
+const authRoutes = require('./routes/authRoutes');
+const studentRoutes = require('./routes/studentRoutes');
+const teacherRoutes = require('./routes/teacherRoutes');
+const attendanceRoutes = require('./routes/attendanceRoutes');
+const timetableRoutes = require('./routes/timetableRoutes');
+const assignmentRoutes = require('./routes/assignmentRoutes');
+const allocationRoutes = require('./routes/allocationRoutes');
+const noticeRoutes = require('./routes/noticeRoutes');
+const leaveRoutes = require('./routes/leaveRoutes');
+const communicationRoutes = require('./routes/communicationRoutes');
+const libraryRoutes = require('./routes/libraryRoutes');
+const hostelRoutes = require('./routes/hostelRoutes');
+const financeRoutes = require('./routes/financeRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const Institution = require('./models/Institution');
+
+// API Routes Base Endpoint
+app.get('/api/v1', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Welcome to School & College Management System API v1',
+    version: '1.0.0'
+  });
+});
+
+app.get('/api/v1/institutions', async (req, res, next) => {
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ success: false, message: 'Database disconnected' });
+    }
+    const institutions = await Institution.find();
+    res.json({ success: true, count: institutions.length, institutions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/students', studentRoutes);
+app.use('/api/v1/teachers', teacherRoutes);
+app.use('/api/v1/attendance', attendanceRoutes);
+app.use('/api/v1/timetable', timetableRoutes);
+app.use('/api/v1/assignments', assignmentRoutes);
+app.use('/api/v1/allocations', allocationRoutes);
+app.use('/api/v1/notices', noticeRoutes);
+app.use('/api/v1/leaves', leaveRoutes);
+app.use('/api/v1/communication', communicationRoutes);
+app.use('/api/v1/library', libraryRoutes);
+app.use('/api/v1/hostel', hostelRoutes);
+app.use('/api/v1/finance', financeRoutes);
+app.use('/api/v1/admin', adminRoutes);
+
+// 404 Route Handler
+app.use((req, res, next) => {
+  res.status(404);
+  const error = new Error(`Resource Not Found - ${req.originalUrl}`);
+  next(error);
+});
+
+// Global Error Handler
+app.use(errorHandler);
+
+const DEFAULT_PORT = process.env.PORT || 5000;
+
+const startServer = (port) => {
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(`[Express] Server active on port ${port} (0.0.0.0) in ${process.env.NODE_ENV || 'development'} mode`);
+  });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      const nextPort = Number(port) + 1;
+      console.warn(`[Express] Port ${port} is currently occupied. Auto-switching to port ${nextPort}...`);
+      startServer(nextPort);
+    } else {
+      console.error('[Express] Server listener error:', err);
+    }
+  });
+};
+
+startServer(DEFAULT_PORT);
+
+module.exports = app;

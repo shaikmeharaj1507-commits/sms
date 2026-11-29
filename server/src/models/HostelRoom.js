@@ -1,0 +1,60 @@
+const mongoose = require('mongoose');
+
+const hostelRoomSchema = new mongoose.Schema(
+  {
+    blockName: {
+      type: String,
+      required: [true, 'Block name is required'],
+      trim: true,
+    },
+    roomNo: {
+      type: String,
+      required: [true, 'Room number is required'],
+      trim: true,
+    },
+    floor: {
+      type: String,
+      default: '1st Floor',
+      trim: true,
+    },
+    roomType: {
+      type: String,
+      enum: ['Single', 'Double', 'Triple', '4-Sharing'],
+      default: 'Double',
+    },
+    capacity: {
+      type: Number,
+      default: 2,
+      min: 1,
+    },
+    occupied: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    status: {
+      type: String,
+      enum: ['AVAILABLE', 'FULL', 'MAINTENANCE'],
+      default: 'AVAILABLE',
+    },
+    amenities: {
+      type: [String],
+      default: ['Wi-Fi', 'Attached Bath', 'Study Table'],
+    },
+    wardenName: {
+      type: String,
+      default: 'Shri K. L. Sharma',
+    },
+    wardenPhone: {
+      type: String,
+      default: '+91 98765 11111',
+    },
+    curfewTime: {
+      type: String,
+      default: '09:30 PM',
+    },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('HostelRoom', hostelRoomSchema);

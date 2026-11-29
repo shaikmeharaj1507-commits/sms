@@ -1,0 +1,14 @@
+{
+  "name": "sms-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "School & College Management System Fullstack",
+  "scripts": {
+    "dev": "node start-all.js",
+    "server": "npm --prefix server run dev",
+    "client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "check-db": "npm --prefix server run check-db"
+  }
+}

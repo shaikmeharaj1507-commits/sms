@@ -1,0 +1,88 @@
+const mongoose = require('mongoose');
+
+const leaveRequestSchema = new mongoose.Schema({
+  leaveId: {
+    type: String,
+    required: true,
+    unique: true,
+  },
+  applicantName: {
+    type: String,
+    required: [true, 'Applicant name is required'],
+    trim: true,
+  },
+  applicantEmail: {
+    type: String,
+    required: [true, 'Applicant email is required'],
+    lowercase: true,
+    trim: true,
+  },
+  role: {
+    type: String,
+    default: 'TEACHER',
+  },
+  leaveType: {
+    type: String,
+    required: [true, 'Leave type is required'],
+    enum: [
+      'Medical Leave',
+      'Casual Leave',
+      'Duty Leave / Conference',
+      'Personal / Family',
+      'Maternity / Paternity',
+      'Study Leave',
+    ],
+    default: 'Casual Leave',
+  },
+  fromDate: {
+    type: String,
+    required: [true, 'Start date is required'],
+  },
+  toDate: {
+    type: String,
+    required: [true, 'End date is required'],
+  },
+  days: {
+    type: Number,
+    required: true,
+    default: 1,
+  },
+  reason: {
+    type: String,
+    required: [true, 'Reason for leave is required'],
+    trim: true,
+  },
+  substitute: {
+    type: String,
+    default: 'N/A',
+    trim: true,
+  },
+  status: {
+    type: String,
+    enum: ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCELLED'],
+    default: 'PENDING_APPROVAL',
+  },
+  reviewedBy: {
+    type: String,
+    default: null,
+  },
+  decisionBy: {
+    type: String,
+    default: null,
+  },
+  cancelledBy: {
+    type: String,
+    default: null,
+  },
+  reviewedAt: {
+    type: Date,
+    default: null,
+  },
+  remarks: {
+    type: String,
+    default: '',
+  },
+}, { timestamps: true });
+
+module.exports = mongoose.model('LeaveRequest', leaveRequestSchema);
+
