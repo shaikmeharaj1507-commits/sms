@@ -209,7 +209,6 @@ sms/
 │   │   ├── routes/             # Express API route endpoints
 │   │   ├── utils/              # Seeding script and database health checks
 │   │   └── server.js           # Server entry point
-│   ├── .env.example            # Environment configuration template
 │   └── package.json
 ├── .gitignore
 └── README.md
@@ -240,11 +239,7 @@ sms/
    ```
 
 3. **Configure Environment Variables**:
-   Create a `.env` file in the `server` directory based on `.env.example`:
-   ```bash
-   cp .env.example .env
-   ```
-   Fill in your configuration:
+   Create a `.env` file in the `server` directory with your database and authentication configuration:
    ```env
    PORT=5000
    NODE_ENV=development
