@@ -18,8 +18,8 @@ const protect = async (req, res, next) => {
       if (decoded.role) {
         req.user.role = decoded.role;
       }
-      if (decoded.role === 'PARENT') {
-        req.user.studentEmail = user.email;
+      if (req.user.role === 'PARENT') {
+        req.user.studentEmail = user.linkedStudentEmail || '';
       }
 
       next();

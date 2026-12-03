@@ -52,6 +52,11 @@ export const RoleUserManagementPage: React.FC = () => {
   const [roleChangeUser, setRoleChangeUser] = useState<any | null>(null);
   const [selectedNewRole, setSelectedNewRole] = useState('STUDENT');
 
+  // Admin Parent Approval & Student Link state
+  const [studentsList, setStudentsList] = useState<any[]>([]);
+  const [approveParentUser, setApproveParentUser] = useState<any | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState('');
+
   const triggerToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3500);
@@ -60,17 +65,51 @@ export const RoleUserManagementPage: React.FC = () => {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/admin/users', {
-        params: {
-          role: roleFilter !== 'ALL' ? roleFilter : undefined,
-          search: searchTerm || undefined,
-        },
-      });
-      setUsers(res.data?.data || []);
+      const [userRes, stuRes] = await Promise.allSettled([
+        API.get('/admin/users', {
+          params: {
+            role: roleFilter !== 'ALL' ? roleFilter : undefined,
+            search: searchTerm || undefined,
+          },
+        }),
+        API.get('/students'),
+      ]);
+      if (userRes.status === 'fulfilled') setUsers(userRes.value.data?.data || []);
+      if (stuRes.status === 'fulfilled') setStudentsList(stuRes.value.data?.students || []);
     } catch (err) {
       console.error('Error fetching users:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleApproveParent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!approveParentUser || !selectedStudentId) return;
+    try {
+      const res = await API.put(`/admin/users/${approveParentUser._id}/approve-parent`, {
+        studentId: selectedStudentId,
+        approved: true,
+      });
+      triggerToast(res.data?.message || 'Parent approved and linked to student!');
+      setApproveParentUser(null);
+      setSelectedStudentId('');
+      localStorage.setItem('eduos_student_profile_sync_ts', String(Date.now()));
+      window.dispatchEvent(new Event('eduos_student_profile_updated'));
+      fetchUsers();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to approve parent.');
+    }
+  };
+
+  const handleRevokeParentApproval = async (userObj: any) => {
+    if (!window.confirm(`Revoke student access approval for parent ${userObj.name}?`)) return;
+    try {
+      const res = await API.put(`/admin/users/${userObj._id}/approve-parent`, { approved: false });
+      triggerToast(res.data?.message || 'Parent approval revoked.');
+      fetchUsers();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to revoke parent approval.');
     }
   };
 
@@ -308,6 +347,17 @@ export const RoleUserManagementPage: React.FC = () => {
                       <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800">
                         {user.role}
                       </span>
+                      {user.role === 'PARENT' && (
+                        <span className="block text-[10px] font-semibold mt-1">
+                          {user.parentApproved && user.linkedStudentId ? (
+                            <span className="text-emerald-700">
+                              Child: {user.linkedStudentId.name} (Roll {user.linkedStudentId.rollNo})
+                            </span>
+                          ) : (
+                            <span className="text-amber-700">Pending Student Link Approval</span>
+                          )}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <Badge variant={user.isActive !== false ? 'green' : 'amber'}>
@@ -316,6 +366,27 @@ export const RoleUserManagementPage: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {user.role === 'PARENT' && (
+                          <button
+                            onClick={() => {
+                              setApproveParentUser(user);
+                              setSelectedStudentId(user.linkedStudentId?._id || '');
+                            }}
+                            title="Approve Parent & Link Student"
+                            className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 transition-colors"
+                          >
+                            {user.parentApproved && user.linkedStudentId ? 'Change Child' : 'Approve & Link'}
+                          </button>
+                        )}
+                        {user.role === 'PARENT' && user.parentApproved && user.linkedStudentId && (
+                          <button
+                            onClick={() => handleRevokeParentApproval(user)}
+                            title="Revoke Parent Student Access"
+                            className="px-2 py-1 text-[11px] font-bold rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-700 transition-colors"
+                          >
+                            Revoke
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             setRoleChangeUser(user);
@@ -510,6 +581,49 @@ export const RoleUserManagementPage: React.FC = () => {
                 </PillButton>
                 <PillButton type="submit" variant="green" size="sm">
                   Save Role
+                </PillButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Approve Parent & Link Specific Student */}
+      {approveParentUser && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-sm font-black text-slate-900">Approve Parent &amp; Link Student</h3>
+              <button onClick={() => setApproveParentUser(null)} className="p-1 text-slate-400 hover:text-slate-600 rounded-full">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleApproveParent} className="space-y-4 mt-4 text-xs">
+              <p className="text-slate-600">
+                Approve <strong className="text-slate-900">{approveParentUser.name}</strong> ({approveParentUser.email}) to view <strong>only</strong> their selected child&apos;s records:
+              </p>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Select Enrolled Student *</label>
+                <select
+                  required
+                  value={selectedStudentId}
+                  onChange={(e) => setSelectedStudentId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="">-- Choose Student by Roll No &amp; Name --</option>
+                  {studentsList.map((s) => (
+                    <option key={s._id} value={s._id}>
+                      Roll {s.rollNo} — {s.name} ({s.gradeClass}-{s.section || 'A'}) [{s.studentType || 'Day Scholar'}]
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <PillButton type="button" variant="outline" size="sm" onClick={() => setApproveParentUser(null)}>
+                  Cancel
+                </PillButton>
+                <PillButton type="submit" variant="green" size="sm">
+                  Approve &amp; Link Child
                 </PillButton>
               </div>
             </form>

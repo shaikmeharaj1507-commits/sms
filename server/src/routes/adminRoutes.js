@@ -12,6 +12,7 @@ router.post('/users', adminController.createUser);
 router.put('/users/:id/role', adminController.updateUserRole);
 router.put('/users/:id/status', adminController.toggleUserStatus);
 router.put('/users/:id/reset-password', adminController.resetUserPassword);
+router.put('/users/:id/approve-parent', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), adminController.approveAndLinkParent);
 
 // 3. Events & Academic Calendar
 router.get('/events', adminController.getEvents);

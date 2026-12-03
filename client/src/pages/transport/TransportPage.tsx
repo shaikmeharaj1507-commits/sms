@@ -103,7 +103,7 @@ export const TransportPage: React.FC = () => {
     }
   };
 
-  // Find student's matched route dynamically from DB routes
+  // Find student's matched route dynamically from DB routes (only their assigned route)
   const studentRouteName = student?.busRoute || '';
   const matchedRoute = studentRouteName
     ? routes.find(
@@ -111,7 +111,7 @@ export const TransportPage: React.FC = () => {
           r.routeName.toLowerCase().includes(studentRouteName.toLowerCase()) ||
           studentRouteName.toLowerCase().includes(r.routeName.toLowerCase())
       ) || null
-    : routes[0] || null;
+    : null;
 
   const studentStop = student?.busStop || student?.address || 'Not assigned';
   const commuters = matchedRoute?.commuters || [];
@@ -127,6 +127,24 @@ export const TransportPage: React.FC = () => {
       <div className="py-24 text-center space-y-3">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
         <p className="text-xs font-bold text-slate-500">Loading transport & commute schedule...</p>
+      </div>
+    );
+  }
+
+  // If unapproved parent or unlinked parent, show pending approval notice
+  if (isParent && !student) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Institutional Transport &amp; Bus Routes</h1>
+          <p className="text-xs font-semibold text-slate-500 mt-1">Bus routes, driver assignments, and student transport allocations</p>
+        </div>
+        <ElevatedCard className="p-8 text-center space-y-2 border border-amber-200 bg-amber-50/40">
+          <h3 className="text-base font-black text-slate-900">Awaiting Administrator Approval</h3>
+          <p className="text-xs text-slate-600 max-w-md mx-auto">
+            Child bus transport details will unlock automatically once Administration approves and links your parent account to your child.
+          </p>
+        </ElevatedCard>
       </div>
     );
   }

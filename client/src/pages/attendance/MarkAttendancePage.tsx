@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
-import { Upload, CheckCircle2, AlertCircle, Loader2, Sparkles, ShieldAlert, Info } from 'lucide-react';
+import { Badge } from '../../components/ui/Badge';
+import { Upload, CheckCircle2, AlertCircle, Loader2, CalendarCheck, ShieldAlert, Info, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
@@ -17,6 +18,17 @@ export const MarkAttendancePage: React.FC = () => {
   const [students, setStudents] = useState<any[]>([]);
   const [attendanceMap, setAttendanceMap] = useState<Record<string, string>>({});
   const [remarksMap, setRemarksMap] = useState<Record<string, string>>({});
+  const [dailySessions, setDailySessions] = useState<any[]>([]);
+  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
+  const [lastCompletedSummary, setLastCompletedSummary] = useState<{
+    date: string;
+    gradeClass: string;
+    section: string;
+    total: number;
+    present: number;
+    absent: number;
+    late: number;
+  } | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -29,14 +41,26 @@ export const MarkAttendancePage: React.FC = () => {
     }
   }, [user, navigate]);
 
+  const fetchDailyHistory = async () => {
+    try {
+      const res = await API.get('/attendance/dates', {
+        params: { gradeClass: selectedClass, section: selectedSection },
+      });
+      setDailySessions(res.data?.sessions || []);
+    } catch {
+      // Keep UI responsive
+    }
+  };
+
   // Fetch students for selected class
   const loadClassData = async () => {
     setLoading(true);
     setFeedback(null);
     try {
-      const [stuResult, attResult] = await Promise.allSettled([
+      const [stuResult, attResult, histResult] = await Promise.allSettled([
         API.get('/students', { params: { grade: selectedClass, section: selectedSection } }),
         API.get('/attendance', { params: { date, gradeClass: selectedClass, section: selectedSection } }),
+        API.get('/attendance/dates', { params: { gradeClass: selectedClass, section: selectedSection } }),
       ]);
 
       let studentList: any[] = [];
@@ -44,6 +68,10 @@ export const MarkAttendancePage: React.FC = () => {
         studentList = stuResult.value.data.students || [];
       } else {
         console.error('Students fetch error:', stuResult.reason);
+      }
+
+      if (histResult.status === 'fulfilled') {
+        setDailySessions(histResult.value.data?.sessions || []);
       }
 
       setStudents(studentList);
@@ -118,6 +146,23 @@ export const MarkAttendancePage: React.FC = () => {
         records,
       });
 
+      const present = records.filter((r) => r.status === 'Present').length;
+      const absent = records.filter((r) => r.status === 'Absent').length;
+      const late = records.filter((r) => r.status === 'Late').length;
+      setLastCompletedSummary({
+        date,
+        gradeClass: selectedClass,
+        section: selectedSection,
+        total: records.length,
+        present,
+        absent,
+        late,
+      });
+
+      localStorage.setItem('eduos_attendance_sync_ts', String(Date.now()));
+      window.dispatchEvent(new Event('eduos_attendance_updated'));
+      await fetchDailyHistory();
+
       setFeedback({
         type: 'success',
         message: res.data.message || `Attendance for ${date} successfully recorded!`,
@@ -153,7 +198,7 @@ export const MarkAttendancePage: React.FC = () => {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Teacher Attendance Upload</h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Live
+              <CalendarCheck className="w-3 h-3 text-emerald-600" /> Live
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
@@ -301,6 +346,130 @@ export const MarkAttendancePage: React.FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+      </ElevatedCard>
+
+      {/* Immediate Summary After Completing Attendance */}
+      {lastCompletedSummary && (
+        <ElevatedCard hoverable={false} className="bg-emerald-50/70 border border-emerald-200 p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase">
+                  <CheckCircle2 className="w-3 h-3" /> Attendance Completed & Saved
+                </span>
+                <span className="text-xs font-mono font-bold text-emerald-900">
+                  {lastCompletedSummary.date}
+                </span>
+              </div>
+              <p className="text-sm font-black text-slate-900">
+                {lastCompletedSummary.gradeClass} — Section {lastCompletedSummary.section} ({lastCompletedSummary.total} Students Recorded)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant="green">{lastCompletedSummary.present} Present</Badge>
+              <Badge variant="red">{lastCompletedSummary.absent} Absent</Badge>
+              <Badge variant="amber">{lastCompletedSummary.late} Late</Badge>
+            </div>
+          </div>
+        </ElevatedCard>
+      )}
+
+      {/* Daily Attendance Log for Every Completed Date */}
+      <ElevatedCard
+        hoverable={false}
+        title="Daily Attendance Log (Every Completed Date)"
+        subtitle={`All saved daily attendance sessions for ${selectedClass} - Section ${selectedSection}`}
+      >
+        {dailySessions.length === 0 ? (
+          <div className="py-10 text-center space-y-2 text-slate-500">
+            <Calendar className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-xs font-semibold text-slate-600">No daily attendance recorded for this class yet.</p>
+            <p className="text-[11px] text-slate-400">
+              Select a date above and click &quot;Upload &amp; Submit Attendance&quot; to log that day&apos;s attendance.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {dailySessions.map((session) => {
+              const isExpanded = expandedSessionId === session.id;
+              return (
+                <div key={session.id} className="rounded-2xl border border-slate-200 overflow-hidden bg-white">
+                  <div className="p-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedSessionId(isExpanded ? null : session.id)}
+                      className="flex items-center gap-3 text-left flex-1 min-w-[220px] cursor-pointer"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                        <Calendar className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-black text-slate-900">
+                          {session.date} • {session.gradeClass} (Section {session.section})
+                        </p>
+                        <p className="text-[11px] text-slate-500 font-medium">
+                          Marked by {session.markedBy} • {session.totalStudents} Students
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <Badge variant="green">{session.presentCount} Present</Badge>
+                      <Badge variant="red">{session.absentCount} Absent</Badge>
+                      <Badge variant="amber">{session.lateCount} Late</Badge>
+                      <span className="font-black text-slate-800 px-1">{session.attendanceRate}%</span>
+                      <PillButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDate(session.date)}
+                      >
+                        Load Date
+                      </PillButton>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedSessionId(isExpanded ? null : session.id)}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        title={isExpanded ? 'Collapse' : 'View Daily Breakdown'}
+                      >
+                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="border-t border-slate-100 bg-slate-50/50 p-4 overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-200">
+                            <th className="py-2 px-3">Roll No</th>
+                            <th className="py-2 px-3">Student Name</th>
+                            <th className="py-2 px-3">Status</th>
+                            <th className="py-2 px-3 text-right">Remarks</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {session.records.map((rec: any, idx: number) => (
+                            <tr key={rec._id || idx}>
+                              <td className="py-2 px-3 font-mono font-bold text-slate-700">{rec.rollNo || '-'}</td>
+                              <td className="py-2 px-3 font-semibold text-slate-900">{rec.studentName}</td>
+                              <td className="py-2 px-3">
+                                <Badge variant={rec.status === 'Present' ? 'green' : rec.status === 'Absent' ? 'red' : 'amber'}>
+                                  {rec.status}
+                                </Badge>
+                              </td>
+                              <td className="py-2 px-3 text-right text-slate-500">{rec.remarks || '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </ElevatedCard>

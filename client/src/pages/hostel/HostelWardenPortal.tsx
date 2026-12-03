@@ -2367,55 +2367,49 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
       {/* ------------------------------------------------------------- */}
       {activeTab === 'reports' && (
         <div className="space-y-6">
-          {/* Quick Exports Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-3xl bg-slate-900 text-white">
-            <div>
-              <h3 className="text-base font-black tracking-tight">Institutional Hostel Data Exports</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Download verified audit logs, residency registries, gate logs, and maintenance records
-              </p>
-            </div>
+          {/* Light Website-Matched Exports Card */}
+          <ElevatedCard
+            hoverable={false}
+            title="Institutional Hostel Data Exports"
+            subtitle="Download verified audit logs, residency registries, gate logs, and maintenance records"
+          >
             <div className="flex flex-wrap items-center gap-2.5">
               <PillButton
                 variant="outline"
                 size="sm"
-                icon={<FileDown className="w-4 h-4 text-emerald-400" />}
+                icon={<FileDown className="w-4 h-4 text-emerald-600" />}
                 onClick={exportOccupancyRoster}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
               >
                 Export Occupancy CSV
               </PillButton>
               <PillButton
                 variant="outline"
                 size="sm"
-                icon={<FileDown className="w-4 h-4 text-emerald-400" />}
+                icon={<FileDown className="w-4 h-4 text-blue-600" />}
                 onClick={exportAttendanceAudit}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
               >
                 Export Attendance CSV
               </PillButton>
               <PillButton
                 variant="outline"
                 size="sm"
-                icon={<FileDown className="w-4 h-4 text-emerald-400" />}
+                icon={<FileDown className="w-4 h-4 text-indigo-600" />}
                 onClick={exportOutpassRegister}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
               >
                 Export Outpass CSV
               </PillButton>
               <PillButton
                 variant="outline"
                 size="sm"
-                icon={<FileDown className="w-4 h-4 text-emerald-400" />}
+                icon={<FileDown className="w-4 h-4 text-amber-600" />}
                 onClick={exportMaintenanceReport}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
               >
                 Export Complaints CSV
               </PillButton>
             </div>
-          </div>
+          </ElevatedCard>
 
-          {/* Operational Metrics Cards */}
+          {/* Operational Metrics Cards (Computed Live) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <StatCard
               title="Resident Occupancy"
@@ -2432,18 +2426,22 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               badgeText="Active Blocks"
             />
             <StatCard
-              title="Curfew Compliance"
-              value="98.5%"
+              title="Curfew Roll-Call Rate"
+              value={
+                attendanceRecords.length > 0
+                  ? `${((attendanceRecords.filter((r: any) => r.status === 'PRESENT').length / attendanceRecords.length) * 100).toFixed(1)}%`
+                  : 'No Logs'
+              }
               icon={<CheckSquare className="w-5 h-5" />}
               colorScheme="green"
-              badgeText="Safety Index"
+              badgeText={`${attendanceRecords.length} Records`}
             />
             <StatCard
-              title="Maintenance Turnaround"
-              value="24 Hours"
+              title="Maintenance Resolved"
+              value={`${complaints.filter((c: any) => c.status === 'RESOLVED').length} / ${complaints.length}`}
               icon={<AlertCircle className="w-5 h-5" />}
               colorScheme="amber"
-              badgeText="Service SLA"
+              badgeText="Ticket Closure"
             />
           </div>
 

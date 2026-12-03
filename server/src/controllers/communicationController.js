@@ -1,6 +1,14 @@
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
+const EventEmitter = require('events');
 const CommunicationMessage = require('../models/CommunicationMessage');
 const Student = require('../models/Student');
+const Teacher = require('../models/Teacher');
+const User = require('../models/User');
+const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
+
+const chatEmitter = new EventEmitter();
+chatEmitter.setMaxListeners(100);
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -13,21 +21,104 @@ const checkDbConnection = (res) => {
   return true;
 };
 
+// Real-time Server-Sent Events (SSE) stream for live Parent-Teacher messaging
+exports.streamMessages = async (req, res) => {
+  try {
+    const rawToken =
+      req.query.token ||
+      (req.headers.authorization && req.headers.authorization.startsWith('Bearer')
+        ? req.headers.authorization.split(' ')[1]
+        : null);
+
+    if (!rawToken) {
+      return res.status(401).json({ success: false, message: 'Authentication token required.' });
+    }
+
+    const decoded = jwt.verify(
+      String(rawToken),
+      process.env.JWT_ACCESS_SECRET || 'super_secret_jwt_access_key_sms_2026_dev_env_only'
+    );
+    const user = await User.findById(decoded.id).select('-password');
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'User not found.' });
+    }
+
+    const reqUser = user.toObject();
+    if (decoded.role) reqUser.role = decoded.role;
+    const role = String(reqUser.role || '').toUpperCase();
+    const userEmail = String(reqUser.email || '').toLowerCase().trim();
+
+    let allowedStudentEmail = null;
+    if (role === 'PARENT' || role === 'STUDENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(reqUser);
+      if (!awaitingApproval && student) {
+        allowedStudentEmail = String(student.email || '').toLowerCase().trim();
+      }
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+    res.write(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
+
+    const onNewMessage = (msg) => {
+      const msgStudentEmail = String(msg.studentEmail || '').toLowerCase().trim();
+      const msgTeacherEmail = String(msg.teacherEmail || '').toLowerCase().trim();
+
+      const canReceive =
+        role === 'INSTITUTION_ADMIN' ||
+        role === 'SUPER_ADMIN' ||
+        role === 'PRINCIPAL' ||
+        (role === 'TEACHER' && (msgTeacherEmail === userEmail || !msgTeacherEmail || String(msg.senderEmail || '').toLowerCase() === userEmail || msg.senderRole === 'PARENT')) ||
+        ((role === 'PARENT' || role === 'STUDENT') && allowedStudentEmail && msgStudentEmail === allowedStudentEmail);
+
+      if (canReceive) {
+        res.write(`event: message\ndata: ${JSON.stringify(msg)}\n\n`);
+      }
+    };
+
+    chatEmitter.on('new_message', onNewMessage);
+    const heartbeat = setInterval(() => {
+      res.write(`: heartbeat\n\n`);
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      chatEmitter.off('new_message', onNewMessage);
+      res.end();
+    });
+  } catch {
+    if (!res.headersSent) {
+      res.status(401).json({ success: false, message: 'Invalid stream token.' });
+    }
+  }
+};
+
 // Get messages for a student-parent-teacher thread
 exports.getMessages = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const userRole = req.user?.role;
-    const userEmail = (req.user?.studentEmail || req.user?.email || '').toLowerCase().trim();
+    const userRole = String(req.user?.role || '').toUpperCase();
+    const userEmail = String(req.user?.email || '').toLowerCase().trim();
     let { studentEmail, teacherEmail, subject } = req.query;
 
-    if (!studentEmail) {
-      if (userRole === 'STUDENT' || userRole === 'PARENT') {
-        studentEmail = userEmail;
+    if (userRole === 'PARENT' || userRole === 'STUDENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (awaitingApproval || !student) {
+        return res.status(200).json({ success: true, awaitingApproval: true, count: 0, messages: [] });
       }
-    } else {
-      studentEmail = studentEmail.toLowerCase().trim();
+      const allowedEmail = String(student.email || '').toLowerCase().trim();
+      if (studentEmail && studentEmail.toLowerCase().trim() !== allowedEmail) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied: You can only view communications for your registered child.',
+        });
+      }
+      studentEmail = allowedEmail;
+    } else if (studentEmail) {
+      studentEmail = String(studentEmail).toLowerCase().trim();
     }
 
     if (!studentEmail) {
@@ -37,22 +128,11 @@ exports.getMessages = async (req, res, next) => {
       });
     }
 
-    // Security check: if parent is logged in, ensure they can only access their child
-    if (userRole === 'PARENT' && userEmail !== studentEmail) {
-      const student = await Student.findOne({ email: studentEmail });
-      if (!student || (student.email !== userEmail && student.parentName !== req.user?.name)) {
-        if (req.user?.studentEmail && req.user.studentEmail !== studentEmail) {
-          return res.status(403).json({
-            success: false,
-            message: 'Access denied: You can only view communications for your registered child.',
-          });
-        }
-      }
-    }
-
-    const query = { studentEmail };
+    const query = {
+      studentEmail: { $regex: new RegExp(`^${escapeRegex(studentEmail)}$`, 'i') },
+    };
     if (teacherEmail && teacherEmail !== 'ALL') {
-      query.teacherEmail = teacherEmail.toLowerCase().trim();
+      query.teacherEmail = { $regex: new RegExp(`^${escapeRegex(String(teacherEmail).trim())}$`, 'i') };
     }
     if (subject && subject !== 'ALL') {
       query.subject = subject;
@@ -60,9 +140,9 @@ exports.getMessages = async (req, res, next) => {
 
     const messages = await CommunicationMessage.find(query).sort({ createdAt: 1 });
 
-    // Mark unread messages as read if recipient is viewing
+    // Mark unread messages as read when recipient views thread
     const unreadIds = messages
-      .filter((m) => !m.isRead && m.senderEmail !== userEmail)
+      .filter((m) => !m.isRead && String(m.senderEmail || '').toLowerCase().trim() !== userEmail)
       .map((m) => m._id);
 
     if (unreadIds.length > 0) {
@@ -96,51 +176,79 @@ exports.sendMessage = async (req, res, next) => {
       teacherName: bodyTeacherName,
     } = req.body;
 
-    if (!message || !message.trim()) {
+    if (!message || !String(message).trim()) {
       return res.status(400).json({
         success: false,
         message: 'Message text is required.',
       });
     }
 
-    const userRole = req.user?.role || 'PARENT';
-    const userEmail = (req.user?.studentEmail || req.user?.email || '').toLowerCase().trim();
+    const userRole = String(req.user?.role || 'PARENT').toUpperCase();
+    const userEmail = String(req.user?.email || '').toLowerCase().trim();
     const userName = req.user?.name || 'User';
 
-    let targetStudentEmail = (studentEmail || userEmail).toLowerCase().trim();
-
-    // Look up student details
-    let student = await Student.findOne({ email: targetStudentEmail });
-    if (!student) {
-      student = await Student.findOne();
-      if (student) {
-        targetStudentEmail = student.email;
+    let student = null;
+    if (userRole === 'PARENT' || userRole === 'STUDENT') {
+      const resolved = await resolveStudentForUser(req.user);
+      if (resolved.awaitingApproval || !resolved.student) {
+        return res.status(403).json({
+          success: false,
+          message: 'Your parent account must be approved and linked to your child by Administration before messaging.',
+        });
+      }
+      student = resolved.student;
+    } else {
+      const requestedEmail = String(studentEmail || '').toLowerCase().trim();
+      if (!requestedEmail) {
+        return res.status(400).json({ success: false, message: 'Student selection is required.' });
+      }
+      student = await Student.findOne({
+        email: { $regex: new RegExp(`^${escapeRegex(requestedEmail)}$`, 'i') },
+      });
+      if (!student) {
+        return res.status(404).json({ success: false, message: 'Target student not found.' });
       }
     }
 
-    const studentName = student?.name || 'Student';
-    const gradeClass = student?.gradeClass || 'Grade 10';
-    const section = student?.section || 'A';
-    const parentName = student?.parentName !== 'Not specified' ? student?.parentName : `${studentName}'s Guardian`;
+    const targetStudentEmail = String(student.email || '').toLowerCase().trim();
+    const studentName = student.name || 'Student';
+    const gradeClass = student.gradeClass || 'Grade 10';
+    const section = student.section || 'A';
+    const parentName = student.parentName && student.parentName !== 'Not specified' ? student.parentName : `${studentName}'s Guardian`;
 
-    if (!bodyTeacherEmail && userRole !== 'TEACHER') {
+    const isStaffSender = ['TEACHER', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN'].includes(userRole);
+    if (!bodyTeacherEmail && !isStaffSender) {
       return res.status(400).json({
         success: false,
         message: 'Please select a teacher to message.',
       });
     }
 
-    let teacherEmail = (bodyTeacherEmail || '').toLowerCase().trim();
+    let teacherEmail = String(bodyTeacherEmail || '').toLowerCase().trim();
     let teacherName = bodyTeacherName || 'Faculty Member';
-    let parentEmail = targetStudentEmail;
+    let parentEmail = student.parentEmail || targetStudentEmail;
 
-    if (userRole === 'TEACHER') {
+    if (isStaffSender) {
       teacherEmail = userEmail;
       teacherName = userName;
-      parentEmail = student?.email || targetStudentEmail;
     } else {
       parentEmail = userEmail;
+      if (teacherEmail && !bodyTeacherName) {
+        const tch = await Teacher.findOne({
+          email: { $regex: new RegExp(`^${escapeRegex(teacherEmail)}$`, 'i') },
+        }).lean();
+        if (tch?.name) teacherName = tch.name;
+      }
     }
+
+    const senderRole =
+      userRole === 'TEACHER'
+        ? 'TEACHER'
+        : userRole === 'PRINCIPAL'
+        ? 'PRINCIPAL'
+        : userRole === 'INSTITUTION_ADMIN' || userRole === 'SUPER_ADMIN'
+        ? 'INSTITUTION_ADMIN'
+        : 'PARENT';
 
     const newMessage = await CommunicationMessage.create({
       studentEmail: targetStudentEmail,
@@ -151,14 +259,16 @@ exports.sendMessage = async (req, res, next) => {
       teacherName,
       parentEmail,
       parentName,
-      senderRole: userRole === 'TEACHER' ? 'TEACHER' : 'PARENT',
+      senderRole,
       senderName: userName,
       senderEmail: userEmail,
-      message: message.trim(),
-      category: category || (userRole === 'TEACHER' ? 'Faculty Progress Note' : 'Parent Query'),
+      message: String(message).trim(),
+      category: category || (isStaffSender ? 'Faculty Progress Note' : 'Parent Query'),
       subject: subject || 'General Academics',
       isRead: false,
     });
+
+    chatEmitter.emit('new_message', newMessage.toObject ? newMessage.toObject() : newMessage);
 
     res.status(201).json({
       success: true,
@@ -170,25 +280,27 @@ exports.sendMessage = async (req, res, next) => {
   }
 };
 
-// Get threads summary for teacher / parent
+// Get threads summary for teacher / admin / parent
 exports.getThreads = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const userRole = req.user?.role;
-    const userEmail = (req.user?.studentEmail || req.user?.email || '').toLowerCase().trim();
+    const userRole = String(req.user?.role || '').toUpperCase();
+    const userEmail = String(req.user?.email || '').toLowerCase().trim();
 
-    if (userRole === 'TEACHER') {
-      // Find all students in the database to allow starting/continuing chat
+    if (['TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'].includes(userRole)) {
       const students = await Student.find().sort({ gradeClass: 1, rollNo: 1 });
-      const recentMessages = await CommunicationMessage.find({
-        $or: [{ teacherEmail: userEmail }, { senderEmail: userEmail }],
-      }).sort({ createdAt: -1 });
+      const messageFilter =
+        userRole === 'TEACHER'
+          ? { $or: [{ teacherEmail: userEmail }, { senderEmail: userEmail }] }
+          : {};
+      const recentMessages = await CommunicationMessage.find(messageFilter).sort({ createdAt: -1 });
 
       const threads = students.map((stu) => {
-        const lastMsg = recentMessages.find((m) => m.studentEmail === stu.email);
+        const stuEmail = String(stu.email || '').toLowerCase().trim();
+        const lastMsg = recentMessages.find((m) => String(m.studentEmail || '').toLowerCase().trim() === stuEmail);
         const unreadCount = recentMessages.filter(
-          (m) => m.studentEmail === stu.email && !m.isRead && m.senderRole === 'PARENT'
+          (m) => String(m.studentEmail || '').toLowerCase().trim() === stuEmail && !m.isRead && m.senderRole === 'PARENT'
         ).length;
 
         return {
@@ -198,7 +310,7 @@ exports.getThreads = async (req, res, next) => {
           rollNo: stu.rollNo,
           gradeClass: stu.gradeClass,
           section: stu.section,
-          parentName: stu.parentName !== 'Not specified' ? stu.parentName : `${stu.name}'s Guardian`,
+          parentName: stu.parentName && stu.parentName !== 'Not specified' ? stu.parentName : `${stu.name}'s Guardian`,
           teacherName: req.user?.name || 'Class Faculty',
           teacherEmail: userEmail,
           subject: lastMsg?.subject || 'Class Progress',
@@ -211,27 +323,39 @@ exports.getThreads = async (req, res, next) => {
       return res.status(200).json({ success: true, count: threads.length, threads });
     }
 
-    // If Parent or Student: return subject faculty threads for their child
-    const student = await Student.findOne({ email: userEmail });
-    const childName = student?.name || req.user?.name || 'Student';
+    // If Parent or Student: resolve ONLY their approved linked child
+    const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+    if (awaitingApproval || !student) {
+      return res.status(200).json({
+        success: true,
+        awaitingApproval: true,
+        count: 0,
+        threads: [],
+      });
+    }
 
-    const Teacher = require('../models/Teacher');
+    const childEmail = String(student.email || '').toLowerCase().trim();
+    const childName = student.name || 'Student';
     const dbTeachers = await Teacher.find({ status: 'Active' });
 
-    const allMyMessages = await CommunicationMessage.find({ studentEmail: userEmail }).sort({ createdAt: -1 });
+    const allMyMessages = await CommunicationMessage.find({
+      studentEmail: { $regex: new RegExp(`^${escapeRegex(childEmail)}$`, 'i') },
+    }).sort({ createdAt: -1 });
 
     const threads = dbTeachers.map((t, idx) => {
-      const teacherEmail = t.email.toLowerCase().trim();
+      const teacherEmail = String(t.email || '').toLowerCase().trim();
       const lastMsg = allMyMessages.find(
-        (m) => m.teacherEmail.toLowerCase() === teacherEmail || (m.subject && m.subject.toLowerCase() === t.department.toLowerCase())
+        (m) =>
+          String(m.teacherEmail || '').toLowerCase().trim() === teacherEmail ||
+          (m.subject && t.department && m.subject.toLowerCase() === t.department.toLowerCase())
       );
       const unreadCount = allMyMessages.filter(
-        (m) => m.teacherEmail.toLowerCase() === teacherEmail && !m.isRead && m.senderRole === 'TEACHER'
+        (m) => String(m.teacherEmail || '').toLowerCase().trim() === teacherEmail && !m.isRead && m.senderRole === 'TEACHER'
       ).length;
 
       return {
         id: t._id || `FAC-${idx + 1}`,
-        studentEmail: userEmail,
+        studentEmail: childEmail,
         studentName: childName,
         teacherName: t.name,
         teacherEmail: t.email,
@@ -243,7 +367,7 @@ exports.getThreads = async (req, res, next) => {
       };
     });
 
-    return res.status(200).json({ success: true, count: threads.length, threads });
+    return res.status(200).json({ success: true, awaitingApproval: false, count: threads.length, threads });
   } catch (error) {
     next(error);
   }

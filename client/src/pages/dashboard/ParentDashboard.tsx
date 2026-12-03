@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { StatCard } from '../../components/ui/StatCard';
 import { Badge } from '../../components/ui/Badge';
@@ -7,7 +7,7 @@ import {
   Award,
   FileText,
   Clock,
-  Sparkles,
+  ShieldCheck,
   Bell,
   Eye,
   GraduationCap,
@@ -19,7 +19,8 @@ import {
   X,
   Bus,
   Home,
-  Phone
+  Phone,
+  IndianRupee
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -30,12 +31,19 @@ export const ParentDashboard: React.FC = () => {
   const navigate = useNavigate();
 
   const [studentData, setStudentData] = useState<any>(null);
+  const [awaitingApproval, setAwaitingApproval] = useState(false);
   const [assignments, setAssignments] = useState<any[]>([]);
   const [notices, setNotices] = useState<any[]>([]);
   const [teacherMessages, setTeacherMessages] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [hostelRooms, setHostelRooms] = useState<any[]>([]);
   const [transportRoutes, setTransportRoutes] = useState<any[]>([]);
+  const [feeSummary, setFeeSummary] = useState<{ totalAssessed: number; totalPaid: number; totalPending: number; status: string }>({
+    totalAssessed: 0,
+    totalPaid: 0,
+    totalPending: 0,
+    status: 'NO_FEE_PLAN',
+  });
   const [selectedTeacherEmail, setSelectedTeacherEmail] = useState('');
   const [selectedTeacherName, setSelectedTeacherName] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('General Academics');
@@ -44,26 +52,45 @@ export const ParentDashboard: React.FC = () => {
   const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null);
 
   const [submittedAssignments, setSubmittedAssignments] = useState<Record<string, boolean>>({});
-
   const [loading, setLoading] = useState(true);
+  const initialLoadedRef = useRef(false);
+  const isFetchingRef = useRef(false);
 
-  const fetchChildPortalData = async () => {
-    setLoading(true);
+  const fetchChildPortalData = async (silent = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (!silent && !initialLoadedRef.current) {
+      setLoading(true);
+    }
+
     try {
-      // 1. Fetch authenticated child's profile via student endpoint
+      // 1. Fetch authenticated parent's linked student profile via strict backend resolver
       const stuRes = await API.get('/students/me');
-      const s = stuRes.data?.student;
+      const s = stuRes.data?.student || null;
+      const isPendingApproval = Boolean(stuRes.data?.awaitingApproval) || !s;
+
+      setAwaitingApproval(isPendingApproval);
       setStudentData(s);
 
-      const type = s?.studentType || 'Day Scholar';
-      localStorage.setItem('eduos_student_type', type);
+      if (isPendingApproval || !s) {
+        localStorage.removeItem('eduos_student_type');
+        setAssignments([]);
+        setTeacherMessages([]);
+        return;
+      }
 
-      const studentClass = s?.gradeClass || '';
-      const studentSection = s?.section || '';
-      const studentEmail = s?.email || user?.studentEmail || user?.email;
+      const type = s.studentType || 'Day Scholar';
+      if (localStorage.getItem('eduos_student_type') !== type) {
+        localStorage.setItem('eduos_student_type', type);
+        window.dispatchEvent(new CustomEvent('eduos_student_type_changed', { detail: { studentType: type } }));
+      }
 
-      // 2. Fetch live child data: Assignments, Submissions, Notices, Messages, Teachers, Hostel & Transport
-      const [asgRes, subRes, notRes, msgRes, tchRes, roomRes, routeRes] = await Promise.allSettled([
+      const studentClass = s.gradeClass || '';
+      const studentSection = s.section || '';
+      const studentEmail = s.email || '';
+
+      // 2. Fetch live child data in parallel
+      const [asgRes, subRes, notRes, msgRes, tchRes, roomRes, routeRes, feeRes] = await Promise.allSettled([
         API.get('/assignments'),
         API.get('/assignments/my-submissions'),
         API.get('/notices'),
@@ -71,6 +98,7 @@ export const ParentDashboard: React.FC = () => {
         API.get('/teachers'),
         API.get('/hostel/rooms'),
         API.get('/transport/routes'),
+        API.get('/finance/my-invoices'),
       ]);
 
       if (asgRes.status === 'fulfilled') {
@@ -123,7 +151,7 @@ export const ParentDashboard: React.FC = () => {
         if (list.length > 0 && !selectedTeacherEmail) {
           setSelectedTeacherEmail(list[0].email);
           setSelectedTeacherName(list[0].name);
-          setSelectedSubject(list[0].subject || 'General Academics');
+          setSelectedSubject(list[0].subject || list[0].department || 'General Academics');
         }
       }
 
@@ -134,43 +162,59 @@ export const ParentDashboard: React.FC = () => {
       if (routeRes.status === 'fulfilled') {
         setTransportRoutes(routeRes.value.data?.routes || []);
       }
+
+      if (feeRes.status === 'fulfilled' && feeRes.value.data?.feeSummary) {
+        setFeeSummary(feeRes.value.data.feeSummary);
+      }
     } catch (err) {
       console.error('Error fetching parent portal records:', err);
     } finally {
+      initialLoadedRef.current = true;
+      isFetchingRef.current = false;
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchChildPortalData();
+    if (!user?._id) return;
+    fetchChildPortalData(false);
 
-    // Instant real-time synchronization whenever student updates their profile or window gains focus
-    const handleProfileUpdate = () => {
-      fetchChildPortalData();
+    const handleSilentRefresh = () => fetchChildPortalData(true);
+    const handleStorage = (e: StorageEvent) => {
+      if (
+        e.key === 'eduos_student_profile_sync_ts' ||
+        e.key === 'eduos_notices_sync_ts' ||
+        e.key === 'eduos_messages_sync_ts' ||
+        e.key === 'eduos_fee_sync_ts'
+      ) {
+        fetchChildPortalData(true);
+      }
     };
 
-    window.addEventListener('focus', handleProfileUpdate);
-    window.addEventListener('eduos_student_profile_updated', handleProfileUpdate);
-    window.addEventListener('eduos_student_type_changed', handleProfileUpdate);
-    window.addEventListener('eduos_notices_updated', handleProfileUpdate);
-    window.addEventListener('eduos_events_updated', handleProfileUpdate);
-    window.addEventListener('storage', handleProfileUpdate);
+    window.addEventListener('focus', handleSilentRefresh);
+    window.addEventListener('eduos_student_profile_updated', handleSilentRefresh);
+    window.addEventListener('eduos_student_type_changed', handleSilentRefresh);
+    window.addEventListener('eduos_notices_updated', handleSilentRefresh);
+    window.addEventListener('eduos_events_updated', handleSilentRefresh);
+    window.addEventListener('eduos_messages_updated', handleSilentRefresh);
+    window.addEventListener('storage', handleStorage);
 
-    // Refresh every 15 seconds to ensure any newly uploaded student data appears automatically
+    // Silent background sync every 15s (never toggles loading spinner, zero blinking)
     const timer = setInterval(() => {
-      fetchChildPortalData();
+      fetchChildPortalData(true);
     }, 15000);
 
     return () => {
-      window.removeEventListener('focus', handleProfileUpdate);
-      window.removeEventListener('eduos_student_profile_updated', handleProfileUpdate);
-      window.removeEventListener('eduos_student_type_changed', handleProfileUpdate);
-      window.removeEventListener('eduos_notices_updated', handleProfileUpdate);
-      window.removeEventListener('eduos_events_updated', handleProfileUpdate);
-      window.removeEventListener('storage', handleProfileUpdate);
+      window.removeEventListener('focus', handleSilentRefresh);
+      window.removeEventListener('eduos_student_profile_updated', handleSilentRefresh);
+      window.removeEventListener('eduos_student_type_changed', handleSilentRefresh);
+      window.removeEventListener('eduos_notices_updated', handleSilentRefresh);
+      window.removeEventListener('eduos_events_updated', handleSilentRefresh);
+      window.removeEventListener('eduos_messages_updated', handleSilentRefresh);
+      window.removeEventListener('storage', handleStorage);
       clearInterval(timer);
     };
-  }, [user]);
+  }, [user?._id]);
 
   const handleSendQuickReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,6 +234,8 @@ export const ParentDashboard: React.FC = () => {
       if (res.data?.data) {
         setTeacherMessages((prev) => [...prev, res.data.data]);
         setQuickReply('');
+        localStorage.setItem('eduos_messages_sync_ts', String(Date.now()));
+        window.dispatchEvent(new Event('eduos_messages_updated'));
       }
     } catch (err) {
       console.error('Error sending message to teacher:', err);
@@ -221,6 +267,33 @@ export const ParentDashboard: React.FC = () => {
 
 
 
+  if (!loading && awaitingApproval) {
+    return (
+      <div className="max-w-2xl mx-auto py-12 space-y-6">
+        <ElevatedCard hoverable={false} className="p-8 text-center space-y-4 border border-amber-200 bg-amber-50/40">
+          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+            <ShieldCheck className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-xl font-black text-slate-900">Awaiting Administrator Approval</h2>
+            <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+              Welcome <strong>{user?.name}</strong> ({user?.email}). For student privacy, parent portals display{' '}
+              <strong>only</strong> your own child&apos;s verified records once approved and linked by the Institution Administrator.
+            </p>
+          </div>
+          <div className="pt-2 flex justify-center gap-3">
+            <PillButton variant="outline" size="sm" onClick={() => fetchChildPortalData(false)}>
+              Check Approval Status
+            </PillButton>
+            <PillButton variant="green" size="sm" onClick={() => navigate('/communication/notices')}>
+              View Public Notice Board
+            </PillButton>
+          </div>
+        </ElevatedCard>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8 pb-12">
       {/* Top Banner (No "Select Ward" button - securely bound to child's verified account) */}
@@ -229,7 +302,7 @@ export const ParentDashboard: React.FC = () => {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Parent & Guardian Portal</h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Child Verified
+              <ShieldCheck className="w-3 h-3 text-emerald-600" /> Child Verified
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
               <CheckCircle2 className="w-3 h-3 text-blue-600" /> Live Academic Sync
@@ -374,6 +447,42 @@ export const ParentDashboard: React.FC = () => {
           colorScheme="indigo"
         />
       </div>
+
+      {/* Live Fees & Payment Status Card (INR) */}
+      <ElevatedCard hoverable={false} className="p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <IndianRupee className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-black text-slate-900">Fees &amp; Payment Standing</h3>
+              <p className="text-xs text-slate-500">
+                Total Assessed: <strong>₹{feeSummary.totalAssessed.toLocaleString('en-IN')}</strong> • Paid:{' '}
+                <strong className="text-emerald-700">₹{feeSummary.totalPaid.toLocaleString('en-IN')}</strong> • Pending Due:{' '}
+                <strong className={feeSummary.totalPending > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                  ₹{feeSummary.totalPending.toLocaleString('en-IN')}
+                </strong>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Badge variant={feeSummary.totalPending === 0 && feeSummary.totalAssessed > 0 ? 'green' : feeSummary.totalPending > 0 ? 'amber' : 'neutral'}>
+              {feeSummary.status === 'PAID'
+                ? 'Fees Paid'
+                : feeSummary.status === 'PARTIALLY_PAID'
+                ? 'Partially Paid'
+                : feeSummary.status === 'UNPAID'
+                ? 'Payment Pending'
+                : 'No Invoice'}
+            </Badge>
+            <PillButton variant="outline" size="sm" onClick={() => navigate('/finance/invoices')}>
+              View Fee Ledger &amp; Receipts →
+            </PillButton>
+          </div>
+        </div>
+      </ElevatedCard>
 
       {/* Parent-Teacher Direct Communication & Faculty Messages */}
       <ElevatedCard

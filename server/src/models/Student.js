@@ -35,6 +35,17 @@ const studentSchema = new mongoose.Schema({
     type: String,
     default: 'Not specified',
   },
+  parentEmail: {
+    type: String,
+    lowercase: true,
+    trim: true,
+    default: '',
+  },
+  parentUserId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
   phone: {
     type: String,
     default: '',

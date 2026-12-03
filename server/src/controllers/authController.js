@@ -101,6 +101,7 @@ exports.register = async (req, res, next) => {
       role: assignedRole,
       institutionId: instId,
       phone: phone ? phone.trim() : '',
+      parentApproved: assignedRole === 'PARENT' ? false : true,
     });
 
     // Automatically create corresponding Student or Teacher record in MongoDB
@@ -176,7 +177,7 @@ exports.login = async (req, res, next) => {
     const isReady = await checkDbConnection(res);
     if (!isReady) return;
 
-    const { email, password, portal } = req.body;
+    const { email, password } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Please provide both email and password.' });
@@ -192,14 +193,10 @@ exports.login = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Your account has been deactivated. Please contact your administrator.' });
     }
 
-    // Determine session role: if user explicitly signs in to the Parent Portal with student credentials, grant PARENT portal role
-    let effectiveRole = user.role;
-    if (portal === 'PARENT') {
-      effectiveRole = 'PARENT';
-    }
+    const effectiveRole = user.role;
 
-    // Ensure student record exists for student user
-    if (user.role === 'STUDENT' || effectiveRole === 'PARENT') {
+    // Ensure student record exists only for STUDENT user (never auto-create/leak for unapproved PARENT)
+    if (effectiveRole === 'STUDENT') {
       const existingStudent = await Student.findOne({ email: user.email });
       if (!existingStudent) {
         const studentCount = await Student.countDocuments();
@@ -233,7 +230,9 @@ exports.login = async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: effectiveRole,
-        studentEmail: user.email,
+        studentEmail: effectiveRole === 'PARENT' ? (user.linkedStudentEmail || '') : user.email,
+        linkedStudentId: user.linkedStudentId || null,
+        parentApproved: user.parentApproved !== false,
         institutionId: user.institutionId,
         isActive: user.isActive,
       },

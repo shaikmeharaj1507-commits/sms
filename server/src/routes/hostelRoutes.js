@@ -28,6 +28,8 @@ const {
   createAnnouncement,
   deleteAnnouncement,
   getReportsData,
+  saveReportSnapshot,
+  deleteReportSnapshot,
 } = require('../controllers/hostelController');
 
 const router = express.Router();
@@ -99,5 +101,7 @@ router.delete('/announcements/:id', optionalAuth, deleteAnnouncement);
 
 // 10. Reports
 router.get('/reports', optionalAuth, getReportsData);
+router.post('/reports', optionalAuth, saveReportSnapshot);
+router.delete('/reports/:id', optionalAuth, deleteReportSnapshot);
 
 module.exports = router;

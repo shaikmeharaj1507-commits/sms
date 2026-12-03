@@ -7,7 +7,6 @@ import { PillButton } from '../../components/ui/PillButton';
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [portalMode, setPortalMode] = useState<'STANDARD' | 'PARENT'>('STANDARD');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -20,12 +19,12 @@ export const LoginPage: React.FC = () => {
     setError('');
 
     try {
-      await login(email.trim(), password, portalMode === 'PARENT' ? 'PARENT' : undefined);
+      await login(email.trim(), password);
 
       // Check current stored user role after login
       const storedUser = localStorage.getItem('user');
       const userObj = storedUser ? JSON.parse(storedUser) : null;
-      const role = userObj?.role || (portalMode === 'PARENT' ? 'PARENT' : 'INSTITUTION_ADMIN');
+      const role = userObj?.role || 'INSTITUTION_ADMIN';
 
       switch (role) {
         case 'SUPER_ADMIN': navigate('/dashboard/super-admin'); break;
@@ -80,37 +79,6 @@ export const LoginPage: React.FC = () => {
               <KeyRound className="w-3 h-3 text-emerald-600" /> Secure Auth
             </span>
           </div>
-
-          <div className="flex p-1 mb-5 bg-slate-100/90 rounded-full border border-slate-200/80 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setPortalMode('STANDARD')}
-              className={`flex-1 py-1.5 rounded-full transition-all text-center ${
-                portalMode === 'STANDARD'
-                  ? 'bg-white text-slate-800 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Student & Staff
-            </button>
-            <button
-              type="button"
-              onClick={() => setPortalMode('PARENT')}
-              className={`flex-1 py-1.5 rounded-full transition-all text-center ${
-                portalMode === 'PARENT'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Parent Portal
-            </button>
-          </div>
-
-          {portalMode === 'PARENT' && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 text-[11px] text-emerald-800 font-medium">
-              Parents: Enter your child's student email & password to access their academic and attendance details.
-            </div>
-          )}
 
           {error && (
             <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">

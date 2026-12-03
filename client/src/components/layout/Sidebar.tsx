@@ -50,6 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     subtitle: 'School & College System',
   });
   const [studentType, setStudentType] = useState<string>(() => {
+    if (role === 'PARENT') return 'NONE';
     return localStorage.getItem('eduos_student_type') || user?.studentType || 'Day Scholar';
   });
 
@@ -86,6 +87,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
       const fetchStudentType = async () => {
         try {
           const res = await API.get('/students/me');
+          if (role === 'PARENT' && (res.data?.awaitingApproval || !res.data?.student)) {
+            setStudentType('NONE');
+            localStorage.removeItem('eduos_student_type');
+            return;
+          }
           const type = res.data?.student?.studentType || 'Day Scholar';
           setStudentType(type);
           localStorage.setItem('eduos_student_type', type);
@@ -99,18 +105,28 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
         } else if (e.detail?.student?.studentType) {
           setStudentType(e.detail.student.studentType);
         } else {
-          const saved = localStorage.getItem('eduos_student_type');
-          if (saved) setStudentType(saved);
+          fetchStudentType();
+        }
+      };
+      const handleStorage = (e: StorageEvent) => {
+        if (e.key === 'eduos_student_profile_sync_ts' || e.key === 'eduos_student_type') {
+          fetchStudentType();
         }
       };
       window.addEventListener('eduos_student_type_changed', handleTypeUpdate);
       window.addEventListener('eduos_student_profile_updated', handleTypeUpdate);
+      window.addEventListener('storage', handleStorage);
+      window.addEventListener('focus', fetchStudentType);
+      const timer = setInterval(fetchStudentType, 12000);
       return () => {
         window.removeEventListener('eduos_student_type_changed', handleTypeUpdate);
         window.removeEventListener('eduos_student_profile_updated', handleTypeUpdate);
+        window.removeEventListener('storage', handleStorage);
+        window.removeEventListener('focus', fetchStudentType);
+        clearInterval(timer);
       };
     }
-  }, [role, user]);
+  }, [role, user?._id]);
 
   const getDashboardPath = () => {
     switch (role) {
@@ -208,7 +224,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
         // If student/parent chooses Hostel: show Hostel, do NOT show Transport.
         // If student/parent chooses Day Scholar: show Transport, do NOT show Hostel.
         if (isStudentOrParent) {
-          if (studentType === 'Hostel') {
+          if (studentType === 'NONE') {
+            if (item.label === 'Transport' || item.label === 'Hostel') return false;
+          } else if (studentType === 'Hostel') {
             if (item.label === 'Transport') return false;
           } else {
             // Day Scholar (default)

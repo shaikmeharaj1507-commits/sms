@@ -7,6 +7,7 @@ const HostelComplaint = require('../models/HostelComplaint');
 const HostelVisitor = require('../models/HostelVisitor');
 const HostelMess = require('../models/HostelMess');
 const HostelAnnouncement = require('../models/HostelAnnouncement');
+const HostelReport = require('../models/HostelReport');
 const Student = require('../models/Student');
 
 const checkDbConnection = (res) => {
@@ -972,26 +973,126 @@ exports.deleteAnnouncement = async (req, res, next) => {
 // -------------------------------------------------------------
 // 10. REPORTS & EXPORTS
 // -------------------------------------------------------------
+const computeHostelReportStats = async () => {
+  const [residents, rooms, attendances, outpasses, complaints] = await Promise.all([
+    HostelAllocation.find().sort({ studentName: 1 }),
+    HostelRoom.find().sort({ blockName: 1, roomNo: 1 }),
+    HostelAttendance.find().sort({ date: -1 }).limit(30),
+    HostelOutpass.find().sort({ createdAt: -1 }),
+    HostelComplaint.find().sort({ createdAt: -1 }),
+  ]);
+
+  const activeResidents = residents.filter((r) => r.status === 'ACTIVE_RESIDENT');
+  const totalBeds = rooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
+  const occupiedBeds = rooms.reduce((sum, r) => sum + (r.occupied || 0), 0);
+  const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+
+  let attTotal = 0;
+  let attPresent = 0;
+  attendances.forEach((doc) => {
+    (doc.records || []).forEach((rec) => {
+      attTotal += 1;
+      if (rec.status === 'PRESENT') attPresent += 1;
+    });
+  });
+  const curfewComplianceRate = attTotal > 0 ? Number(((attPresent / attTotal) * 100).toFixed(1)) : null;
+
+  const resolvedComplaints = complaints.filter((c) => c.status === 'RESOLVED').length;
+
+  return {
+    residents,
+    rooms,
+    attendances,
+    outpasses,
+    complaints,
+    metrics: {
+      totalResidents: activeResidents.length,
+      totalRooms: rooms.length,
+      totalBeds,
+      occupiedBeds,
+      occupancyRate,
+      curfewComplianceRate,
+      attendanceLogsCount: attTotal,
+      resolvedComplaints,
+      totalComplaints: complaints.length,
+      totalOutpasses: outpasses.length,
+    },
+  };
+};
+
 exports.getReportsData = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const [residents, rooms, attendances, outpasses, complaints] = await Promise.all([
-      HostelAllocation.find().sort({ studentName: 1 }),
-      HostelRoom.find().sort({ blockName: 1, roomNo: 1 }),
-      HostelAttendance.find().sort({ date: -1 }).limit(10),
-      HostelOutpass.find().sort({ createdAt: -1 }),
-      HostelComplaint.find().sort({ createdAt: -1 }),
+    const [computed, savedReports] = await Promise.all([
+      computeHostelReportStats(),
+      HostelReport.find().sort({ createdAt: -1 }),
     ]);
 
     res.status(200).json({
       success: true,
-      residents,
-      rooms,
-      attendances,
-      outpasses,
-      complaints,
+      ...computed,
+      savedReports,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.saveReportSnapshot = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+
+    const { title, reportType, blockFilter, notes, generatedBy } = req.body;
+    const computed = await computeHostelReportStats();
+
+    let seq = (await HostelReport.countDocuments()) + 1;
+    let reportId = `HRP-${new Date().getFullYear()}-${String(seq).padStart(3, '0')}`;
+    while (await HostelReport.exists({ reportId })) {
+      seq += 1;
+      reportId = `HRP-${new Date().getFullYear()}-${String(seq).padStart(3, '0')}`;
+    }
+
+    const report = await HostelReport.create({
+      reportId,
+      title: (title || `${reportType || 'FULL_AUDIT'} Hostel Report (${new Date().toISOString().split('T')[0]})`).trim(),
+      reportType: reportType || 'FULL_AUDIT',
+      blockFilter: blockFilter || 'ALL',
+      generatedBy: generatedBy || req.user?.name || 'Hostel Warden',
+      generatedDate: new Date().toISOString().split('T')[0],
+      summary: {
+        totalResidents: computed.metrics.totalResidents,
+        totalRooms: computed.metrics.totalRooms,
+        totalBeds: computed.metrics.totalBeds,
+        occupiedBeds: computed.metrics.occupiedBeds,
+        occupancyRate: computed.metrics.occupancyRate,
+        curfewComplianceRate: computed.metrics.curfewComplianceRate,
+        resolvedComplaints: computed.metrics.resolvedComplaints,
+        totalComplaints: computed.metrics.totalComplaints,
+        totalOutpasses: computed.metrics.totalOutpasses,
+      },
+      notes: notes ? notes.trim() : '',
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `Hostel report snapshot ${reportId} saved to database!`,
+      report,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.deleteReportSnapshot = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+
+    const removed = await HostelReport.findByIdAndDelete(req.params.id);
+    if (!removed) {
+      return res.status(404).json({ success: false, message: 'Hostel report snapshot not found.' });
+    }
+    res.status(200).json({ success: true, message: 'Saved report removed from archive.' });
   } catch (error) {
     next(error);
   }

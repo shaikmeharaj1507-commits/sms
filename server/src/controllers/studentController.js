@@ -2,6 +2,10 @@ const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const User = require('../models/User');
 const Attendance = require('../models/Attendance');
+const FeeInvoice = require('../models/FeeInvoice');
+const FeePayment = require('../models/FeePayment');
+const HostelAllocation = require('../models/HostelAllocation');
+const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 
 const computeStudentAttendanceMap = async (emails) => {
@@ -81,26 +85,32 @@ exports.getStudents = async (req, res, next) => {
   }
 };
 
-// Get the authenticated student's profile
+// Get the authenticated student's or approved parent's linked student profile
 exports.getMyProfile = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const userEmail = (req.user?.studentEmail || req.user?.email || '').toLowerCase().trim();
-    let student = await Student.findOne({
-      $or: [
-        { email: userEmail },
-        { email: { $regex: new RegExp(`^${userEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i') } }
-      ]
-    });
+    const { student: resolved, awaitingApproval } = await resolveStudentForUser(req.user);
 
-    // If parent and not found by direct email, check by parentName or linked student
-    if (!student && req.user?.role === 'PARENT') {
-      student = await Student.findOne({ parentName: req.user.name }) || await Student.findOne();
+    if (req.user?.role === 'PARENT') {
+      if (awaitingApproval || !resolved) {
+        return res.status(200).json({
+          success: true,
+          awaitingApproval: true,
+          student: null,
+          message: 'Parent account is pending administrator approval and student linking.',
+        });
+      }
+      const attMap = resolved.email ? await computeStudentAttendanceMap([resolved.email]) : {};
+      const studentObj = resolved.toObject ? resolved.toObject() : { ...resolved };
+      const emailKey = (studentObj.email || '').toLowerCase().trim();
+      studentObj.attendancePercent = Object.prototype.hasOwnProperty.call(attMap, emailKey) ? attMap[emailKey] : null;
+      return res.status(200).json({ success: true, awaitingApproval: false, student: studentObj });
     }
 
-    if (!student) {
-      // Auto-create initial profile for the student if missing
+    let student = resolved;
+    const userEmail = (req.user?.email || '').toLowerCase().trim();
+    if (!student && req.user?.role === 'STUDENT') {
       const count = await Student.countDocuments();
       const uniqueSuffix = Date.now().toString().slice(-4);
       student = await Student.create({
@@ -111,7 +121,7 @@ exports.getMyProfile = async (req, res, next) => {
         gradeClass: 'Grade 10',
         section: 'A',
         rollNo: `${1040 + count}`,
-        parentName: req.user.role === 'PARENT' ? req.user.name : 'Not specified',
+        parentName: 'Not specified',
         address: '',
         studentType: 'Day Scholar',
         busRoute: '',
@@ -123,6 +133,10 @@ exports.getMyProfile = async (req, res, next) => {
         status: 'Active',
         institutionId: req.user.institutionId,
       });
+    }
+
+    if (!student) {
+      return res.status(200).json({ success: true, student: null });
     }
 
     const attMap = student.email ? await computeStudentAttendanceMap([student.email]) : {};
@@ -141,7 +155,15 @@ exports.updateMyProfile = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const userEmail = (req.user?.studentEmail || req.user?.email || '').toLowerCase().trim();
+    const { student: resolved, awaitingApproval } = await resolveStudentForUser(req.user);
+    if (req.user?.role === 'PARENT' && (awaitingApproval || !resolved)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your parent account must be approved and linked to your child by Administration first.',
+      });
+    }
+
+    const userEmail = (resolved?.email || req.user?.email || '').toLowerCase().trim();
     const {
       name,
       phone,
@@ -158,18 +180,8 @@ exports.updateMyProfile = async (req, res, next) => {
       hostelRoom,
     } = req.body;
 
-    let student = await Student.findOne({
-      $or: [
-        { email: userEmail },
-        { email: { $regex: new RegExp(`^${userEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i') } }
-      ]
-    });
-
-    if (!student && req.user?.role === 'PARENT') {
-      student = await Student.findOne({ parentName: req.user.name }) || await Student.findOne();
-    }
-
-    if (!student) {
+    let student = resolved;
+    if (!student && req.user?.role === 'STUDENT') {
       const count = await Student.countDocuments();
       const uniqueSuffix = Date.now().toString().slice(-4);
       student = await Student.create({
@@ -180,7 +192,7 @@ exports.updateMyProfile = async (req, res, next) => {
         gradeClass: gradeClass || 'Grade 10',
         section: section || 'A',
         rollNo: rollNo || `${1040 + count}`,
-        parentName: parentName || (req.user.role === 'PARENT' ? req.user.name : 'Not specified'),
+        parentName: parentName || 'Not specified',
         address: address || '',
         studentType: studentType || 'Day Scholar',
         busRoute: busRoute || '',
@@ -192,7 +204,7 @@ exports.updateMyProfile = async (req, res, next) => {
         status: 'Active',
         institutionId: req.user.institutionId,
       });
-    } else {
+    } else if (student) {
       if (name) student.name = name;
       if (phone !== undefined) student.phone = phone;
       if (gradeClass) student.gradeClass = gradeClass;
@@ -210,10 +222,9 @@ exports.updateMyProfile = async (req, res, next) => {
       await student.save();
     }
 
-    // Also update User document name & phone
-    if (name || phone) {
+    if (student && (name || phone)) {
       await User.updateMany(
-        { email: { $regex: new RegExp(`^${userEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i') } },
+        { email: { $regex: new RegExp(`^${escapeRegex(student.email)}$`, 'i') } },
         {
           ...(name ? { name } : {}),
           ...(phone ? { phone } : {}),
@@ -244,6 +255,10 @@ exports.updateStudentById = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Student record not found.' });
     }
 
+    const oldRoll = student.rollNo;
+    const oldEmail = student.email;
+    const oldName = student.name;
+
     const {
       name,
       email,
@@ -252,6 +267,7 @@ exports.updateStudentById = async (req, res, next) => {
       section,
       rollNo,
       parentName,
+      parentEmail,
       address,
       studentType,
       busRoute,
@@ -270,6 +286,7 @@ exports.updateStudentById = async (req, res, next) => {
     if (section) student.section = section;
     if (rollNo) student.rollNo = rollNo;
     if (parentName !== undefined) student.parentName = parentName;
+    if (parentEmail !== undefined) student.parentEmail = String(parentEmail || '').toLowerCase().trim();
     if (address !== undefined) student.address = address;
     if (studentType) student.studentType = studentType;
     if (busRoute !== undefined) student.busRoute = busRoute;
@@ -280,22 +297,91 @@ exports.updateStudentById = async (req, res, next) => {
     if (status) student.status = status;
     if (attendancePercent !== undefined) student.attendancePercent = attendancePercent;
 
+    // If Admin assigned a parentEmail, link/approve that Parent User exclusively to this Student
+    if (student.parentEmail) {
+      const parentAccount = await User.findOne({
+        email: { $regex: new RegExp(`^${escapeRegex(student.parentEmail)}$`, 'i') },
+      });
+      if (parentAccount) {
+        parentAccount.role = 'PARENT';
+        parentAccount.parentApproved = true;
+        parentAccount.isActive = true;
+        parentAccount.linkedStudentId = student._id;
+        parentAccount.linkedStudentEmail = student.email;
+        await parentAccount.save();
+        student.parentUserId = parentAccount._id;
+      }
+    }
+
     await student.save();
 
-    if (name || phone || email) {
-      await User.updateMany(
-        { email: student.email },
+    // Propagate Admin changes to Student User & Linked Parent Users
+    await User.updateMany(
+      { email: { $regex: new RegExp(`^${escapeRegex(oldEmail)}$`, 'i') } },
+      {
+        ...(name ? { name } : {}),
+        ...(phone ? { phone } : {}),
+        ...(email ? { email: student.email } : {}),
+      }
+    ).catch(() => {});
+
+    await User.updateMany(
+      { linkedStudentId: student._id },
+      { linkedStudentEmail: student.email }
+    ).catch(() => {});
+
+    // Propagate student details to Fee Invoices & Payments so Fee status stays synced for every student
+    const feeMatchConditions = [{ studentId: student._id }];
+    if (oldRoll) feeMatchConditions.push({ studentRoll: oldRoll });
+    if (oldName) feeMatchConditions.push({ studentName: oldName });
+
+    await FeeInvoice.updateMany(
+      { $or: feeMatchConditions },
+      {
+        $set: {
+          studentId: student._id,
+          studentName: student.name,
+          studentRoll: student.rollNo,
+          gradeClass: student.gradeClass,
+          section: student.section,
+        },
+      }
+    ).catch(() => {});
+
+    await FeePayment.updateMany(
+      { $or: feeMatchConditions },
+      {
+        $set: {
+          studentId: student._id,
+          studentName: student.name,
+          studentRoll: student.rollNo,
+          gradeClass: student.gradeClass,
+        },
+      }
+    ).catch(() => {});
+
+    // Propagate hostel details if resident
+    if (student.studentType === 'Hostel' && student.hostelBlock) {
+      await HostelAllocation.updateMany(
+        { $or: [{ studentId: student._id }, { studentRoll: oldRoll || student.rollNo }] },
         {
-          ...(name ? { name } : {}),
-          ...(phone ? { phone } : {}),
-          ...(email ? { email: student.email } : {}),
+          $set: {
+            studentId: student._id,
+            studentName: student.name,
+            studentRoll: student.rollNo,
+            studentEmail: student.email,
+            gradeClass: student.gradeClass,
+            section: student.section,
+            blockName: student.hostelBlock,
+            ...(student.hostelRoom ? { roomNo: student.hostelRoom } : {}),
+          },
         }
       ).catch(() => {});
     }
 
     res.status(200).json({
       success: true,
-      message: 'Student record updated successfully!',
+      message: 'Student record updated and synchronized across portals!',
       student,
     });
   } catch (error) {

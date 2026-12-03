@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Attendance = require('../models/Attendance');
 const Student = require('../models/Student');
+const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 
 const checkDbConnection = (res) => {
@@ -102,20 +103,107 @@ exports.getClassAttendance = async (req, res, next) => {
   }
 };
 
-// Get authenticated student's attendance records (for Student Dashboard)
+// Get date-by-date summary of all completed daily attendance sessions
+exports.getAttendanceDatesSummary = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+
+    const { gradeClass, section } = req.query;
+    const query = {};
+    if (gradeClass && gradeClass !== 'ALL') query.gradeClass = gradeClass;
+    if (section && section !== 'ALL') query.section = section;
+
+    const allRecords = await Attendance.find(query).sort({ date: -1, rollNo: 1, studentName: 1 }).lean();
+
+    const groupsMap = new Map();
+    for (const r of allRecords) {
+      const key = `${r.date}__${r.gradeClass || 'General'}__${r.section || 'A'}`;
+      if (!groupsMap.has(key)) {
+        groupsMap.set(key, {
+          id: key,
+          date: r.date,
+          gradeClass: r.gradeClass || 'General',
+          section: r.section || 'A',
+          markedBy: r.markedBy || 'Faculty',
+          totalStudents: 0,
+          presentCount: 0,
+          absentCount: 0,
+          lateCount: 0,
+          halfDayCount: 0,
+          attendanceRate: 0,
+          lastUpdatedAt: r.updatedAt || r.createdAt,
+          records: [],
+        });
+      }
+      const g = groupsMap.get(key);
+      g.totalStudents += 1;
+      if (r.status === 'Present') g.presentCount += 1;
+      else if (r.status === 'Absent') g.absentCount += 1;
+      else if (r.status === 'Late') g.lateCount += 1;
+      else if (r.status === 'Half Day') g.halfDayCount += 1;
+      g.records.push({
+        _id: r._id,
+        studentId: r.studentId,
+        studentName: r.studentName,
+        studentEmail: r.studentEmail,
+        rollNo: r.rollNo,
+        status: r.status,
+        remarks: r.remarks || '',
+      });
+    }
+
+    const dailySessions = Array.from(groupsMap.values())
+      .map((g) => ({
+        ...g,
+        attendanceRate:
+          g.totalStudents > 0
+            ? Number((((g.presentCount + g.lateCount) / g.totalStudents) * 100).toFixed(1))
+            : 0,
+      }))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+    res.status(200).json({
+      success: true,
+      count: dailySessions.length,
+      sessions: dailySessions,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get authenticated student's or approved parent's linked child's attendance records
 exports.getMyAttendance = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const studentEmail = (req.user?.studentEmail || req.user?.email || '').toLowerCase().trim();
-    let records = await Attendance.find({ studentEmail }).sort({ date: -1 });
+    const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+    if (req.user?.role === 'PARENT' && (awaitingApproval || !student)) {
+      return res.status(200).json({
+        success: true,
+        awaitingApproval: true,
+        studentName: req.user?.name || 'Parent',
+        gradeClass: '',
+        section: '',
+        totalDays: 0,
+        presentCount: 0,
+        lateCount: 0,
+        absentCount: 0,
+        percentage: null,
+        records: [],
+      });
+    }
 
-    const Student = require('../models/Student');
-    const student = await Student.findOne({ email: studentEmail });
+    const studentEmail = (student?.email || req.user?.email || '').toLowerCase().trim();
+    const attConditions = [{ studentEmail }];
+    if (student?.rollNo) attConditions.push({ rollNo: student.rollNo });
+    if (student?.studentId) attConditions.push({ studentId: student.studentId });
+
+    const records = await Attendance.find({ $or: attConditions }).sort({ date: -1 });
+
     const studentName = student?.name || req.user?.name || 'Student';
     const studentClass = student?.gradeClass || 'Grade 10';
     const section = student?.section || 'A';
-    const rollNo = student?.rollNo || '1041';
 
     const totalDays = records.length;
     const presentCount = records.filter(r => r.status === 'Present').length;
@@ -126,6 +214,7 @@ exports.getMyAttendance = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
+      awaitingApproval: false,
       studentName,
       gradeClass: studentClass,
       section,

@@ -130,10 +130,82 @@ exports.getUsers = async (req, res) => {
       ];
     }
 
-    const users = await User.find(query).select('-password').sort({ createdAt: -1 });
+    const users = await User.find(query)
+      .select('-password')
+      .populate('linkedStudentId', 'name rollNo studentId gradeClass section studentType email')
+      .sort({ createdAt: -1 });
     res.status(200).json({ success: true, data: users });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to fetch users', error: err.message });
+  }
+};
+
+exports.approveAndLinkParent = async (req, res) => {
+  try {
+    const { studentId, approved = true } = req.body;
+    const parentUser = await User.findById(req.params.id);
+    if (!parentUser) {
+      return res.status(404).json({ success: false, message: 'Parent user account not found.' });
+    }
+    if (!studentId && approved) {
+      return res.status(400).json({ success: false, message: 'Please select a student to link with this parent.' });
+    }
+
+    if (!approved) {
+      parentUser.parentApproved = false;
+      parentUser.linkedStudentId = null;
+      parentUser.linkedStudentEmail = '';
+      await parentUser.save();
+      await Student.updateMany(
+        { parentUserId: parentUser._id },
+        { $set: { parentUserId: null } }
+      ).catch(() => {});
+      return res.status(200).json({
+        success: true,
+        message: `Parent approval revoked for ${parentUser.name}.`,
+        data: parentUser,
+      });
+    }
+
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Selected student not found.' });
+    }
+
+    parentUser.role = 'PARENT';
+    parentUser.parentApproved = true;
+    parentUser.isActive = true;
+    parentUser.linkedStudentId = student._id;
+    parentUser.linkedStudentEmail = student.email;
+    await parentUser.save();
+
+    student.parentUserId = parentUser._id;
+    student.parentEmail = parentUser.email;
+    if (!student.parentName || student.parentName === 'Not specified') {
+      student.parentName = parentUser.name;
+    }
+    await student.save();
+
+    await logAudit({
+      actor: req.user?.name || 'Admin',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'INSTITUTION_ADMIN',
+      action: 'APPROVE_LINK_PARENT',
+      resource: `Parent ${parentUser.email} -> Student ${student.name} (Roll ${student.rollNo})`,
+      req,
+    });
+
+    const updated = await User.findById(parentUser._id)
+      .select('-password')
+      .populate('linkedStudentId', 'name rollNo studentId gradeClass section studentType email');
+
+    res.status(200).json({
+      success: true,
+      message: `${parentUser.name} approved and linked exclusively to ${student.name} (Roll ${student.rollNo})!`,
+      data: updated,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to approve and link parent', error: err.message });
   }
 };
 

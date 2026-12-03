@@ -7,7 +7,6 @@ import {
   Search,
   MessageSquare,
   User,
-  Sparkles,
   Loader2,
   AlertCircle,
   BookOpen,
@@ -80,6 +79,7 @@ export const MessagesPage: React.FC = () => {
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [loadingThreads, setLoadingThreads] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [awaitingApproval, setAwaitingApproval] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [inputText, setInputText] = useState('');
   const [category, setCategory] = useState('Academic Progress Report');
@@ -87,6 +87,11 @@ export const MessagesPage: React.FC = () => {
   const [sendError, setSendError] = useState('');
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const activeStudentRef = useRef<string>('');
+  const activeTeacherRef = useRef<string>('');
+
+  activeStudentRef.current = selectedStudentEmail;
+  activeTeacherRef.current = selectedTeacherEmail;
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -101,6 +106,10 @@ export const MessagesPage: React.FC = () => {
           API.get('/communication/threads'),
           API.get('/teachers'),
         ]);
+        const isPending =
+          threadRes.status === 'fulfilled' && Boolean(threadRes.value.data?.awaitingApproval);
+        setAwaitingApproval(isPending);
+
         const list: ThreadItem[] = threadRes.status === 'fulfilled' ? (threadRes.value.data?.threads || []) : [];
         const dbTeachers = tchRes.status === 'fulfilled' ? (tchRes.value.data?.teachers || []) : [];
         setThreads(list);
@@ -115,14 +124,12 @@ export const MessagesPage: React.FC = () => {
 
         if (list.length > 0) {
           if (isParent) {
-            // For parent: each thread is a Subject Teacher
             const initialThread = list[0];
             setSelectedTeacherEmail(initialThread.teacherEmail || dbTeachers[0]?.email || '');
             setSelectedTeacherName(initialThread.teacherName || dbTeachers[0]?.name || '');
             setSelectedSubject(initialThread.subject || dbTeachers[0]?.department || 'General Academics');
-            setSelectedStudentEmail(user?.studentEmail || user?.email || initialThread.studentEmail);
+            setSelectedStudentEmail(initialThread.studentEmail || '');
           } else {
-            // For teacher: each thread is a Student
             setSelectedStudentEmail(list[0].studentEmail);
           }
         }
@@ -134,31 +141,87 @@ export const MessagesPage: React.FC = () => {
     };
 
     fetchThreads();
-  }, [user, isParent]);
+  }, [user?._id, isParent]);
+
+  // Helper: silent or initial message fetch
+  const fetchMessagesForActive = async (silent = false) => {
+    const stuEmail = activeStudentRef.current;
+    if (!stuEmail) return;
+    if (!silent) setLoadingMessages(true);
+    try {
+      const params: any = { studentEmail: stuEmail };
+      if (isParent && activeTeacherRef.current) {
+        params.teacherEmail = activeTeacherRef.current;
+      }
+      const res = await API.get('/communication/messages', { params });
+      setMessages(res.data?.messages || []);
+    } catch (err) {
+      if (!silent) console.error('Error fetching messages:', err);
+    } finally {
+      if (!silent) setLoadingMessages(false);
+    }
+  };
 
   // 2. Fetch messages whenever selectedStudentEmail or selectedTeacherEmail changes
   useEffect(() => {
-    const stuEmail = selectedStudentEmail || (isParent ? (user?.studentEmail || user?.email) : '');
-    if (!stuEmail) return;
+    if (!selectedStudentEmail) return;
+    fetchMessagesForActive(false);
+  }, [selectedStudentEmail, selectedTeacherEmail, isParent]);
 
-    const fetchMessages = async () => {
-      setLoadingMessages(true);
+  // 3. Real-time SSE live stream + 3s silent sync fallback
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    const baseUrl = String(API.defaults.baseURL || 'http://localhost:5000/api/v1').replace(/\/$/, '');
+    let es: EventSource | null = null;
+
+    if (token) {
       try {
-        const params: any = { studentEmail: stuEmail };
-        if (isParent && selectedTeacherEmail) {
-          params.teacherEmail = selectedTeacherEmail;
-        }
-        const res = await API.get('/communication/messages', { params });
-        setMessages(res.data?.messages || []);
-      } catch (err) {
-        console.error('Error fetching messages:', err);
-      } finally {
-        setLoadingMessages(false);
-      }
-    };
+        es = new EventSource(`${baseUrl}/communication/stream?token=${encodeURIComponent(token)}`);
+        es.addEventListener('message', (event: MessageEvent) => {
+          try {
+            const incoming: MessageItem = JSON.parse(event.data);
+            const curStu = activeStudentRef.current.toLowerCase();
+            const curTch = activeTeacherRef.current.toLowerCase();
+            const incStu = String(incoming.studentEmail || '').toLowerCase();
+            const incTch = String(incoming.teacherEmail || '').toLowerCase();
 
-    fetchMessages();
-  }, [selectedStudentEmail, selectedTeacherEmail, isParent, user]);
+            const matchesActiveThread =
+              curStu &&
+              incStu === curStu &&
+              (!isParent || !curTch || incTch === curTch);
+
+            if (matchesActiveThread) {
+              setMessages((prev) =>
+                prev.some((m) => m._id === incoming._id) ? prev : [...prev, incoming]
+              );
+            }
+
+            setThreads((prev) =>
+              prev.map((t) => {
+                const match = isParent
+                  ? String(t.teacherEmail || '').toLowerCase() === incTch
+                  : String(t.studentEmail || '').toLowerCase() === incStu;
+                return match
+                  ? { ...t, lastMessage: incoming.message, lastTimestamp: incoming.createdAt }
+                  : t;
+              })
+            );
+          } catch {}
+        });
+      } catch {}
+    }
+
+    const pollTimer = setInterval(() => {
+      if (activeStudentRef.current) {
+        fetchMessagesForActive(true);
+      }
+    }, 3000);
+
+    return () => {
+      if (es) es.close();
+      clearInterval(pollTimer);
+    };
+  }, [isParent, user?._id]);
 
   useEffect(() => {
     scrollToBottom();
@@ -209,8 +272,10 @@ export const MessagesPage: React.FC = () => {
       const newMsg = res.data?.data;
 
       if (newMsg) {
-        setMessages((prev) => [...prev, newMsg]);
+        setMessages((prev) => (prev.some((m) => m._id === newMsg._id) ? prev : [...prev, newMsg]));
         setInputText('');
+        localStorage.setItem('eduos_messages_sync_ts', String(Date.now()));
+        window.dispatchEvent(new Event('eduos_messages_updated'));
 
         // Update last message in thread list
         setThreads((prev) =>
@@ -259,7 +324,7 @@ export const MessagesPage: React.FC = () => {
               Parent-Teacher Communication & Subject Chat Desk
             </h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Active Sync
+              <MessageSquare className="w-3 h-3 text-emerald-600" /> Real-Time Chat
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
@@ -269,6 +334,16 @@ export const MessagesPage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {isParent && awaitingApproval && (
+        <ElevatedCard hoverable={false} className="p-8 text-center space-y-2 border border-amber-200 bg-amber-50/40">
+          <AlertCircle className="w-8 h-8 text-amber-600 mx-auto" />
+          <h3 className="text-sm font-black text-slate-900">Parent Account Pending Admin Approval</h3>
+          <p className="text-xs text-slate-600 max-w-md mx-auto">
+            Direct teacher chat will activate automatically once Administration approves and links your parent account to your child.
+          </p>
+        </ElevatedCard>
+      )}
 
       {/* Main Container */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-[660px]">

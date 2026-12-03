@@ -44,6 +44,21 @@ const userSchema = new mongoose.Schema({
     type: String,
     trim: true,
   },
+  linkedStudentId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Student',
+    default: null,
+  },
+  linkedStudentEmail: {
+    type: String,
+    lowercase: true,
+    trim: true,
+    default: '',
+  },
+  parentApproved: {
+    type: Boolean,
+    default: true,
+  },
   avatar: {
     type: String,
   },

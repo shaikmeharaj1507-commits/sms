@@ -53,6 +53,7 @@ export const StudentProfilePage: React.FC = () => {
     section: '',
     rollNo: '',
     parentName: '',
+    parentEmail: '',
     address: '',
     studentType: 'Day Scholar',
     busRoute: '',
@@ -72,6 +73,7 @@ export const StudentProfilePage: React.FC = () => {
       section: s.section || '',
       rollNo: s.rollNo || '',
       parentName: s.parentName === 'Not specified' ? '' : s.parentName || '',
+      parentEmail: s.parentEmail || '',
       address: s.address || '',
       studentType: s.studentType || 'Day Scholar',
       busRoute: s.busRoute || '',
@@ -135,7 +137,8 @@ export const StudentProfilePage: React.FC = () => {
         setStudentFees(
           allFees.filter(
             (f: any) =>
-              (f.studentId && (f.studentId === s.studentId || f.studentId === String(s._id))) ||
+              (f.studentId && (String(f.studentId) === String(s._id) || f.studentId === s.studentId)) ||
+              (f.studentRoll && s.rollNo && String(f.studentRoll).trim() === String(s.rollNo).trim()) ||
               (f.studentEmail && f.studentEmail.toLowerCase() === (s.email || '').toLowerCase()) ||
               (f.studentName && f.studentName.toLowerCase() === (s.name || '').toLowerCase())
           )
@@ -146,6 +149,8 @@ export const StudentProfilePage: React.FC = () => {
         setReceipts(
           allRec.filter(
             (r: any) =>
+              (r.studentId && (String(r.studentId) === String(s._id) || r.studentId === s.studentId)) ||
+              (r.studentRoll && s.rollNo && String(r.studentRoll).trim() === String(s.rollNo).trim()) ||
               (r.studentEmail && r.studentEmail.toLowerCase() === (s.email || '').toLowerCase()) ||
               (r.studentName && r.studentName.toLowerCase() === (s.name || '').toLowerCase())
           )
@@ -205,6 +210,7 @@ export const StudentProfilePage: React.FC = () => {
           );
         }
         localStorage.setItem('eduos_student_profile', JSON.stringify(s));
+        localStorage.setItem('eduos_student_profile_sync_ts', String(Date.now()));
         window.dispatchEvent(
           new CustomEvent('eduos_student_profile_updated', { detail: { student: s } })
         );
@@ -450,6 +456,17 @@ export const StudentProfilePage: React.FC = () => {
                   type="text"
                   value={editForm.parentName}
                   onChange={(e) => setEditForm({ ...editForm, parentName: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Approved Parent Login Email</label>
+                <input
+                  type="email"
+                  placeholder="parent@email.com"
+                  value={editForm.parentEmail}
+                  onChange={(e) => setEditForm({ ...editForm, parentEmail: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                 />
               </div>

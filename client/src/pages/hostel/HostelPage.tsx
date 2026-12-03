@@ -91,6 +91,24 @@ export const HostelPage: React.FC = () => {
     );
   }
 
+  // If unapproved parent or unlinked parent, show pending approval notice
+  if (isParent && !student) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Hostel & Residency Management</h1>
+          <p className="text-xs font-semibold text-slate-500 mt-1">Hostel blocks, warden assignments, and room bed allocations</p>
+        </div>
+        <ElevatedCard className="p-8 text-center space-y-2 border border-amber-200 bg-amber-50/40">
+          <h3 className="text-base font-black text-slate-900">Awaiting Administrator Approval</h3>
+          <p className="text-xs text-slate-600 max-w-md mx-auto">
+            Child hostel residency details will unlock automatically once Administration approves and links your parent account to your child.
+          </p>
+        </ElevatedCard>
+      </div>
+    );
+  }
+
   // If student is Day Scholar, show prompt
   if (isStudentOrParent && student?.studentType === 'Day Scholar') {
     return (

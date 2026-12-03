@@ -6,6 +6,7 @@ const Expense = require('../models/Expense');
 const FeeRefund = require('../models/FeeRefund');
 const FinanceNotification = require('../models/FinanceNotification');
 const Student = require('../models/Student');
+const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 
 // -------------------------------------------------------------
@@ -101,8 +102,16 @@ exports.assignFeePlan = async (req, res) => {
   try {
     const { studentName, studentRoll, gradeClass, section, feeStructureName, totalAmount, discountAmount, dueDate, breakdown } = req.body;
 
-    const count = await FeeInvoice.countDocuments();
-    const invoiceNumber = `INV-2026-${String(count + 1).padStart(3, '0')}`;
+    let invSeq = (await FeeInvoice.countDocuments()) + 1;
+    let invoiceNumber = `INV-2026-${String(invSeq).padStart(3, '0')}`;
+    while (await FeeInvoice.exists({ invoiceNumber })) {
+      invSeq += 1;
+      invoiceNumber = `INV-2026-${String(invSeq).padStart(3, '0')}`;
+    }
+
+    const matchedStudent = studentRoll
+      ? await Student.findOne({ rollNo: String(studentRoll).trim() }).lean().catch(() => null)
+      : null;
 
     const total = Number(totalAmount) || 0;
     const discount = Number(discountAmount) || 0;
@@ -110,10 +119,11 @@ exports.assignFeePlan = async (req, res) => {
 
     const invoice = new FeeInvoice({
       invoiceNumber,
-      studentName,
-      studentRoll,
-      gradeClass: gradeClass || 'Grade 10',
-      section: section || 'A',
+      studentId: matchedStudent?._id || null,
+      studentName: studentName || matchedStudent?.name,
+      studentRoll: studentRoll || matchedStudent?.rollNo,
+      gradeClass: gradeClass || matchedStudent?.gradeClass || 'Grade 10',
+      section: section || matchedStudent?.section || 'A',
       feeStructureName: feeStructureName || 'Annual Standard Fee',
       academicYear: '2026-2027',
       totalAmount: total,
@@ -321,35 +331,92 @@ exports.getReceipts = async (req, res) => {
   }
 };
 
-// Student / Parent specific invoices & payment history
+// Student / Approved Parent specific invoices & payment history
 exports.getMyInvoices = async (req, res) => {
   try {
-    const userEmail = (req.user?.studentEmail || req.user?.email || '').toLowerCase().trim();
-    const student = await Student.findOne({ email: userEmail });
+    const { student, awaitingApproval } = await resolveStudentForUser(req.user);
 
-    let invoiceQuery = {};
-    let paymentQuery = {};
-    if (student) {
-      invoiceQuery = {
-        $or: [
-          ...(student.rollNo ? [{ studentRoll: student.rollNo }] : []),
-          ...(student.name ? [{ studentName: { $regex: `^${student.name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, $options: 'i' } }] : []),
-        ],
-      };
-      paymentQuery = {
-        $or: [
-          ...(student.rollNo ? [{ studentRoll: student.rollNo }] : []),
-          ...(student.name ? [{ studentName: { $regex: `^${student.name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, $options: 'i' } }] : []),
-        ],
-      };
+    if (req.user?.role === 'PARENT' && (awaitingApproval || !student)) {
+      return res.status(200).json({
+        success: true,
+        awaitingApproval: true,
+        student: null,
+        invoices: [],
+        payments: [],
+        applicableStructure: null,
+        feeSummary: { totalAssessed: 0, totalPaid: 0, totalPending: 0, status: 'PENDING_APPROVAL' },
+      });
     }
 
-    const [invoices, payments] = await Promise.all([
-      student && invoiceQuery.$or?.length ? FeeInvoice.find(invoiceQuery).sort({ createdAt: -1 }) : Promise.resolve([]),
-      student && paymentQuery.$or?.length ? FeePayment.find(paymentQuery).sort({ createdAt: -1 }) : Promise.resolve([]),
-    ]);
+    let invoices = [];
+    let payments = [];
+    let applicableStructure = null;
 
-    res.status(200).json({ success: true, student, invoices, payments });
+    if (student) {
+      const orConditions = [{ studentId: student._id }];
+      if (student.rollNo) orConditions.push({ studentRoll: String(student.rollNo).trim() });
+      if (student.name) {
+        orConditions.push({
+          studentName: { $regex: `^${escapeRegex(student.name.trim())}$`, $options: 'i' },
+        });
+      }
+
+      const [invList, payList, structures] = await Promise.all([
+        FeeInvoice.find({ $or: orConditions }).sort({ createdAt: -1 }),
+        FeePayment.find({ $or: orConditions, status: 'COMPLETED' }).sort({ createdAt: -1 }),
+        student.gradeClass
+          ? FeeStructure.find({
+              isActive: true,
+              gradeClass: { $regex: new RegExp(`^${escapeRegex(student.gradeClass.split('-')[0].trim())}`, 'i') },
+            }).sort({ createdAt: -1 })
+          : Promise.resolve([]),
+      ]);
+
+      invoices = invList;
+      payments = payList;
+      applicableStructure = structures[0] || null;
+    }
+
+    const paidFromInvoices = invoices.reduce((sum, inv) => sum + Number(inv.paidAmount || 0), 0);
+    const paidFromPayments = payments.reduce((sum, p) => sum + Number(p.amountPaid || 0), 0);
+    const totalPaid = Math.max(paidFromInvoices, paidFromPayments);
+
+    let totalAssessed = invoices.reduce(
+      (sum, inv) => sum + Math.max(0, Number(inv.totalAmount || 0) - Number(inv.discountAmount || 0)),
+      0
+    );
+    let totalPending = invoices.reduce((sum, inv) => sum + Number(inv.dueAmount || 0), 0);
+
+    // If student has an applicable class FeeStructure uploaded by Admin/Accountant but no individual invoice yet,
+    // reflect that FeeStructure as totalAssessed so pending vs paid balance is visible for every student!
+    if (invoices.length === 0 && applicableStructure) {
+      totalAssessed = Number(applicableStructure.totalAmount || 0);
+      totalPending = Math.max(0, totalAssessed - totalPaid);
+    }
+
+    const status =
+      totalAssessed === 0 && totalPaid === 0
+        ? 'NO_FEE_PLAN'
+        : totalPending === 0
+        ? 'PAID'
+        : totalPaid > 0
+        ? 'PARTIALLY_PAID'
+        : 'UNPAID';
+
+    res.status(200).json({
+      success: true,
+      awaitingApproval: false,
+      student,
+      invoices,
+      payments,
+      applicableStructure,
+      feeSummary: {
+        totalAssessed,
+        totalPaid,
+        totalPending,
+        status,
+      },
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to load student invoices', error: err.message });
   }
