@@ -46,9 +46,6 @@ export const TransportDashboard: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <PillButton variant="outline" size="sm" onClick={() => navigate('/transport/vehicles')}>
-            Fleet Telemetry
-          </PillButton>
           <PillButton variant="green" size="sm" onClick={() => navigate('/transport/routes')}>
             Manage Routes
           </PillButton>

@@ -289,7 +289,7 @@ export const FeeStructurePage: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Grade 11 - Science Composite Annual Fee"
+                  placeholder="e.g. Grade 10 Composite Annual Fee"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
@@ -306,7 +306,6 @@ export const FeeStructurePage: React.FC = () => {
                   >
                     <option value="Grade 9">Grade 9</option>
                     <option value="Grade 10">Grade 10</option>
-                    <option value="Grade 11">Grade 11</option>
                     <option value="Grade 12">Grade 12</option>
                   </select>
                 </div>

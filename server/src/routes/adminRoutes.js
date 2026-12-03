@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/adminController');
+const { protect, authorize } = require('../middleware/authMiddleware');
 
 // 1. Dashboard Overview
 router.get('/dashboard', adminController.getDashboardStats);
@@ -14,8 +15,9 @@ router.put('/users/:id/reset-password', adminController.resetUserPassword);
 
 // 3. Events & Academic Calendar
 router.get('/events', adminController.getEvents);
-router.post('/events', adminController.createEvent);
-router.delete('/events/:id', adminController.deleteEvent);
+router.post('/events', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), adminController.createEvent);
+router.put('/events/:id', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), adminController.updateEvent);
+router.delete('/events/:id', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), adminController.deleteEvent);
 
 // 4. Complaints & Requests (Central Grievance Desk)
 router.get('/complaints', adminController.getComplaints);

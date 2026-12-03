@@ -110,7 +110,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
       <div className="min-h-screen flex items-center justify-center bg-[#F7FAF8]">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs font-bold text-slate-600">Loading EduOS Platform...</p>
+          <p className="text-xs font-bold text-slate-600">Loading Edu Sync AI Platform...</p>
         </div>
       </div>
     );
@@ -235,6 +235,7 @@ export const AppContent: React.FC = () => {
 
       {/* Module 10: Communication, Admissions, Leaves */}
       <Route path="/communication/notices" element={<ProtectedRoute><NoticeBoardPage /></ProtectedRoute>} />
+      <Route path="/events" element={<ProtectedRoute><EventsCalendarPage /></ProtectedRoute>} />
       <Route path="/communication/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
       <Route path="/admissions/applications" element={<ProtectedRoute><AdmissionsPage /></ProtectedRoute>} />
       <Route path="/admissions/apply" element={<ProtectedRoute><AdmissionsApplicationFormPage /></ProtectedRoute>} />

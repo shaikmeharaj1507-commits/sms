@@ -171,6 +171,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Hostel Reports', path: '/hostel/reports', icon: BarChart3, roles: ['WARDEN'] },
     { label: 'Admissions', path: '/admissions/applications', icon: UserPlus, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Notice Board', path: '/communication/notices', icon: Bell, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
+    { label: 'Academic Calendar', path: '/events', icon: Calendar, roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
     { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT'] },
     { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
     { label: 'Documents & Vault', path: '/documents', icon: FileCheck, roles: ['SUPER_ADMIN', 'PRINCIPAL', 'STUDENT'] },
@@ -223,11 +224,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
       <div>
         {/* Brand Header */}
         <div className="h-16 px-6 flex items-center gap-3 border-b border-slate-100">
-          <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
-            <Building2 className="w-5 h-5" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="Edu Sync AI Logo"
+            className="w-9 h-9 rounded-2xl object-cover shadow-md shadow-emerald-500/20 border border-slate-200/70 shrink-0"
+          />
           <div>
-            <h1 className="text-base font-black text-slate-900 tracking-tight leading-none">EduOS</h1>
+            <h1 className="text-base font-black text-slate-900 tracking-tight leading-none">Edu Sync AI</h1>
             <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mt-1">Management Platform</p>
           </div>
         </div>

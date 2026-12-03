@@ -3,7 +3,6 @@ import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import {
-  Plus,
   Mail,
   GraduationCap,
   Trash2,
@@ -75,15 +74,9 @@ export const DepartmentListPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Academic Departments</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Faculty divisions, Heads of Department (HODs), student enrollment distribution
+            Faculty divisions and student enrollment distribution
           </p>
         </div>
-
-        {isAdmin && (
-          <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setShowModal(true)}>
-            Add Department
-          </PillButton>
-        )}
       </div>
 
       {error && (

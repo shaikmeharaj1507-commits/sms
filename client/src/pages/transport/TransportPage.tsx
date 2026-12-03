@@ -187,9 +187,6 @@ export const TransportPage: React.FC = () => {
 
         {canManage && (
           <div className="flex items-center gap-2">
-            <PillButton variant="outline" size="sm" onClick={() => navigate('/transport/vehicles')}>
-              Vehicle Tracking
-            </PillButton>
             <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setShowAddRoute(true)}>
               Add Bus Route
             </PillButton>

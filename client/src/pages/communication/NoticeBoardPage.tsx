@@ -66,6 +66,22 @@ export const NoticeBoardPage: React.FC = () => {
 
   useEffect(() => {
     fetchNotices();
+    const handleSync = () => fetchNotices();
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'eduos_notices_sync_ts') fetchNotices();
+    };
+    window.addEventListener('eduos_notices_updated', handleSync);
+    window.addEventListener('eduos_events_updated', handleSync);
+    window.addEventListener('focus', handleSync);
+    window.addEventListener('storage', handleStorage);
+    const interval = setInterval(fetchNotices, 20000);
+    return () => {
+      window.removeEventListener('eduos_notices_updated', handleSync);
+      window.removeEventListener('eduos_events_updated', handleSync);
+      window.removeEventListener('focus', handleSync);
+      window.removeEventListener('storage', handleStorage);
+      clearInterval(interval);
+    };
   }, []);
 
   const handleOpenModal = () => {
@@ -104,6 +120,7 @@ export const NoticeBoardPage: React.FC = () => {
       setPriority('Normal');
       setNoticeDate(new Date().toISOString().split('T')[0]);
       setIsModalOpen(false);
+      localStorage.setItem('eduos_notices_sync_ts', String(Date.now()));
       window.dispatchEvent(new Event('eduos_notices_updated'));
       await fetchNotices();
     } catch (err: any) {
@@ -124,6 +141,7 @@ export const NoticeBoardPage: React.FC = () => {
     try {
       await API.delete(`/notices/${id}`);
       setFeedback({ type: 'success', message: 'Notice circular removed from Notice Board & Calendar.' });
+      localStorage.setItem('eduos_notices_sync_ts', String(Date.now()));
       window.dispatchEvent(new Event('eduos_notices_updated'));
       await fetchNotices();
     } catch (err: any) {
@@ -164,7 +182,7 @@ export const NoticeBoardPage: React.FC = () => {
         {/* Post New Circular Button */}
         {canPostCircular && (
           <div className="flex items-center gap-2">
-            {user?.role === 'INSTITUTION_ADMIN' && (
+            {user?.role === 'INSTITUTION_ADMIN' ? (
               <PillButton
                 variant="outline"
                 size="sm"
@@ -172,6 +190,15 @@ export const NoticeBoardPage: React.FC = () => {
                 onClick={() => navigate('/admin/events')}
               >
                 View Calendar
+              </PillButton>
+            ) : (
+              <PillButton
+                variant="outline"
+                size="sm"
+                icon={<Calendar className="w-4 h-4" />}
+                onClick={() => navigate('/events')}
+              >
+                Academic Calendar
               </PillButton>
             )}
             <PillButton

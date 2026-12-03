@@ -1,4 +1,5 @@
 const Admission = require('../models/Admission');
+const Student = require('../models/Student');
 const { logAudit } = require('../utils/auditLogger');
 
 exports.getAdmissions = async (req, res, next) => {
@@ -77,25 +78,76 @@ exports.createAdmission = async (req, res, next) => {
 
 exports.updateAdmissionStatus = async (req, res, next) => {
   try {
-    const { status } = req.body;
+    const { status, interviewDate, interviewTime, interviewMode, interviewNotes } = req.body;
     const valid = ['UNDER_REVIEW', 'INTERVIEW_SCHEDULED', 'OFFER_ACCEPTED', 'REJECTED'];
     if (!valid.includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid admission status.' });
     }
 
-    const app = await Admission.findByIdAndUpdate(req.params.id, { status }, { new: true });
-    if (!app) return res.status(404).json({ success: false, message: 'Admission application not found.' });
+    const existingApp = await Admission.findById(req.params.id);
+    if (!existingApp) {
+      return res.status(404).json({ success: false, message: 'Admission application not found.' });
+    }
+
+    existingApp.status = status;
+    if (status === 'INTERVIEW_SCHEDULED') {
+      existingApp.interviewDate = interviewDate || new Date().toISOString().split('T')[0];
+      existingApp.interviewTime = interviewTime || '10:30 AM';
+      existingApp.interviewMode = interviewMode || 'Campus Admissions Office';
+      existingApp.interviewNotes = interviewNotes || 'Admissions assessment & parent interaction';
+    }
+
+    let enrolledStudent = null;
+    if (status === 'OFFER_ACCEPTED' && !existingApp.enrolledStudentId) {
+      const cleanName = String(existingApp.applicantName || '').trim();
+      const baseSlug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/(^\.|\.$)/g, '') || 'student';
+      let candidateEmail = `${baseSlug}@student.edu`;
+      const emailTaken = await Student.findOne({ email: candidateEmail });
+      if (emailTaken) {
+        candidateEmail = `${baseSlug}.${existingApp.applicationId.toLowerCase()}@student.edu`;
+      }
+
+      const count = await Student.countDocuments();
+      let rollNum = 1040 + count;
+      while (await Student.exists({ rollNo: String(rollNum) })) {
+        rollNum += 1;
+      }
+
+      enrolledStudent = await Student.create({
+        studentId: `STU-${1001 + count}-${Date.now().toString().slice(-3)}`,
+        name: cleanName,
+        email: candidateEmail,
+        rollNo: String(rollNum),
+        gradeClass: existingApp.applyingFor || 'Grade 10',
+        section: 'A',
+        parentName: existingApp.parentName || 'Not specified',
+        phone: existingApp.parentPhone || '',
+        address: existingApp.address || '',
+        studentType: 'Day Scholar',
+        status: 'Active',
+      });
+      existingApp.enrolledStudentId = enrolledStudent._id;
+    }
+
+    await existingApp.save();
 
     await logAudit({
       actor: req.user?.name || 'Admin',
       actorEmail: req.user?.email,
       actorRole: req.user?.role,
-      action: 'UPDATE_ADMISSION_STATUS',
-      resource: `${app.applicationId} -> ${status}`,
+      action: status === 'OFFER_ACCEPTED' ? 'ENROLL_ADMISSION_STUDENT' : 'UPDATE_ADMISSION_STATUS',
+      resource: `${existingApp.applicationId} -> ${status}${enrolledStudent ? ` (Roll ${enrolledStudent.rollNo})` : ''}`,
       req,
     });
 
-    res.status(200).json({ success: true, message: `Application status updated to ${status}`, data: app });
+    const msg =
+      status === 'INTERVIEW_SCHEDULED'
+        ? `Interview scheduled for ${existingApp.applicantName} on ${existingApp.interviewDate} at ${existingApp.interviewTime}`
+        : status === 'OFFER_ACCEPTED'
+        ? `${existingApp.applicantName} accepted & enrolled${enrolledStudent ? ` (Roll #${enrolledStudent.rollNo})` : ''}!`
+        : `Application status updated to ${status}`;
+
+    res.status(200).json({ success: true, message: msg, data: existingApp, enrolledStudent });
   } catch (err) {
     next(err);
   }

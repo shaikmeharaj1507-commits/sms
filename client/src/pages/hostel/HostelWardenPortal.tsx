@@ -219,7 +219,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
     studentRoll: '',
     studentEmail: '',
     studentPhone: '+91 98765 43210',
-    gradeClass: 'Grade 11',
+    gradeClass: 'Grade 10',
     section: 'A',
     blockName: 'Tagore Boys Hostel (Block A)',
     roomNo: 'Room 102',
@@ -246,6 +246,12 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
     setSubmittingAllocate(true);
     try {
       const res = await API.post('/hostel/residents', allocateForm);
+      const created = res.data?.allocation || res.data?.data;
+      if (created) {
+        setResidents((prev) => [created, ...prev.filter((r) => r._id !== created._id)]);
+      }
+      setResidentBlockFilter('ALL');
+      setStudentSearch('');
       showNotification(res.data?.message || 'Resident allocated successfully!');
       setShowAllocateModal(false);
       setAllocateForm({
@@ -253,7 +259,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
         studentRoll: '',
         studentEmail: '',
         studentPhone: '+91 98765 43210',
-        gradeClass: 'Grade 11',
+        gradeClass: 'Grade 10',
         section: 'A',
         blockName: 'Tagore Boys Hostel (Block A)',
         roomNo: 'Room 102',
@@ -263,7 +269,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
         guardianPhone: '+91 98765 00000',
         guardianRelation: 'Parent',
       });
-      fetchAllData();
+      await fetchAllData();
     } catch (err: any) {
       showNotification(err.response?.data?.message || 'Failed to allocate bed.', 'error');
     } finally {

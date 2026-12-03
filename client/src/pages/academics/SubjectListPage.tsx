@@ -64,6 +64,18 @@ export const SubjectListPage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+    const handleSync = () => fetchData();
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'eduos_academics_sync_ts') fetchData();
+    };
+    window.addEventListener('eduos_academics_updated', handleSync);
+    window.addEventListener('focus', handleSync);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('eduos_academics_updated', handleSync);
+      window.removeEventListener('focus', handleSync);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, []);
 
   const handleAddSubject = async (e: React.FormEvent) => {

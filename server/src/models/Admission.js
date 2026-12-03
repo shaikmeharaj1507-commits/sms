@@ -60,6 +60,27 @@ const admissionSchema = new mongoose.Schema({
     enum: ['UNDER_REVIEW', 'INTERVIEW_SCHEDULED', 'OFFER_ACCEPTED', 'REJECTED'],
     default: 'UNDER_REVIEW',
   },
+  interviewDate: {
+    type: String,
+    default: '',
+  },
+  interviewTime: {
+    type: String,
+    default: '',
+  },
+  interviewMode: {
+    type: String,
+    default: '',
+  },
+  interviewNotes: {
+    type: String,
+    default: '',
+  },
+  enrolledStudentId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Student',
+    default: null,
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Admission', admissionSchema);

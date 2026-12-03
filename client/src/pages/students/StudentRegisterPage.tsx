@@ -159,7 +159,7 @@ export const StudentRegisterPage: React.FC = () => {
                   className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white"
                 />
                 <datalist id="grade-options">
-                  {Array.from(new Set(['Grade 8', 'Grade 9', 'Grade 10', 'Grade 11-Science', 'Grade 12', ...classGrades])).map((g) => (
+                  {Array.from(new Set(['Grade 8', 'Grade 9', 'Grade 10', 'Grade 12', ...classGrades.filter((c) => !/grade\s*11|class\s*11/i.test(c))])).map((g) => (
                     <option key={g} value={g} />
                   ))}
                 </datalist>

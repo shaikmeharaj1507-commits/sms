@@ -46,24 +46,77 @@ export const FeeCollectionPage: React.FC = () => {
   };
 
   const handleSearchStudent = async () => {
-    if (!searchRoll.trim()) {
+    const q = searchRoll.trim();
+    if (!q) {
       showToast('Please enter a student roll number.', 'error');
       return;
     }
     setSearching(true);
     try {
-      const res = await API.get('/finance/student-fees', { params: { search: searchRoll } });
-      const found = res.data?.data?.[0];
-      if (found) {
-        setStudentInvoice(found);
+      const [feeRes, stuRes] = await Promise.allSettled([
+        API.get('/finance/student-fees', { params: { search: q } }),
+        API.get('/students', { params: { search: q } }),
+      ]);
+
+      const invoices: any[] = feeRes.status === 'fulfilled' ? (feeRes.value.data?.data || []) : [];
+      const students: any[] = stuRes.status === 'fulfilled' ? (stuRes.value.data?.students || []) : [];
+
+      const qLower = q.toLowerCase();
+      const matchedStudent =
+        students.find((s: any) => String(s.rollNo || '').toLowerCase() === qLower) ||
+        students.find((s: any) => String(s.studentId || '').toLowerCase() === qLower) ||
+        students.find((s: any) =>
+          String(s.name || '').toLowerCase().includes(qLower) ||
+          String(s.rollNo || '').toLowerCase().includes(qLower)
+        ) ||
+        null;
+
+      const matchedInvoice =
+        invoices.find((inv: any) => String(inv.studentRoll || '').toLowerCase() === qLower) ||
+        invoices[0] ||
+        null;
+
+      if (matchedInvoice) {
+        const merged = {
+          ...matchedInvoice,
+          studentId: matchedStudent?.studentId || matchedInvoice.studentId,
+          email: matchedStudent?.email || '',
+          phone: matchedStudent?.phone || '',
+          parentName: matchedStudent?.parentName || '',
+          studentType: matchedStudent?.studentType || 'Day Scholar',
+          section: matchedInvoice.section || matchedStudent?.section || 'A',
+          hasInvoice: true,
+        };
+        setStudentInvoice(merged);
         setCollectionForm((prev) => ({
           ...prev,
-          amountPaid: String(found.dueAmount > 0 ? found.dueAmount : found.totalAmount),
+          amountPaid: String(merged.dueAmount > 0 ? merged.dueAmount : merged.totalAmount || ''),
         }));
-        showToast(`Located account for ${found.studentName} (${found.studentRoll})`);
+        showToast(`Located account for ${merged.studentName} (Roll: ${merged.studentRoll})`);
+      } else if (matchedStudent) {
+        const directAccount = {
+          _id: null,
+          hasInvoice: false,
+          studentName: matchedStudent.name,
+          studentRoll: matchedStudent.rollNo || q,
+          studentId: matchedStudent.studentId,
+          gradeClass: matchedStudent.gradeClass || 'Grade 10',
+          section: matchedStudent.section || 'A',
+          email: matchedStudent.email || '',
+          phone: matchedStudent.phone || '',
+          parentName: matchedStudent.parentName || 'Not specified',
+          studentType: matchedStudent.studentType || 'Day Scholar',
+          feeStructureName: 'Direct Counter Payment (No prior invoice)',
+          totalAmount: 0,
+          paidAmount: 0,
+          dueAmount: 0,
+        };
+        setStudentInvoice(directAccount);
+        setCollectionForm((prev) => ({ ...prev, amountPaid: prefillAmount || prev.amountPaid || '' }));
+        showToast(`Located student ${matchedStudent.name} (Roll: ${matchedStudent.rollNo})`);
       } else {
         setStudentInvoice(null);
-        showToast('No student fee account found matching that roll number.', 'error');
+        showToast('No student found matching that roll number or name.', 'error');
       }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Error searching student ledger.', 'error');
@@ -93,10 +146,11 @@ export const FeeCollectionPage: React.FC = () => {
     setSubmitting(true);
     try {
       const payload = {
-        invoiceId: studentInvoice._id,
+        invoiceId: studentInvoice._id || null,
         studentName: studentInvoice.studentName,
         studentRoll: studentInvoice.studentRoll,
-        gradeClass: studentInvoice.gradeClass,
+        gradeClass: studentInvoice.gradeClass || 'Grade 10',
+        section: studentInvoice.section || 'A',
         amountPaid: amt,
         paymentMode: collectionForm.paymentMode,
         transactionReference: collectionForm.transactionReference || 'Counter Cash Desk',
@@ -109,10 +163,10 @@ export const FeeCollectionPage: React.FC = () => {
       setGeneratedReceipt(res.data?.data);
       setShowReceiptModal(true);
 
-      // Re-fetch updated ledger
-      handleSearchStudent();
+      // Re-fetch updated ledger cleanly
+      await handleSearchStudent();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to record payment.', 'error');
+      showToast(err.response?.data?.message || err.response?.data?.error || 'Failed to record payment.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -177,35 +231,61 @@ export const FeeCollectionPage: React.FC = () => {
               </div>
 
               {studentInvoice ? (
-                <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 space-y-3">
+                <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 space-y-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
                       <User className="w-5 h-5" />
                     </div>
-                    <div>
-                      <h4 className="text-sm font-black text-slate-900">{studentInvoice.studentName}</h4>
-                      <p className="text-xs text-slate-500 font-mono">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-black text-slate-900 truncate">{studentInvoice.studentName}</h4>
+                      <p className="text-xs text-slate-600 font-mono">
                         Roll: {studentInvoice.studentRoll} • {studentInvoice.gradeClass} ({studentInvoice.section || 'A'})
                       </p>
+                      {studentInvoice.studentId && (
+                        <p className="text-[11px] text-slate-500 font-mono">ID: {studentInvoice.studentId}</p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-indigo-100 text-xs space-y-1.5">
+                  {(studentInvoice.parentName || studentInvoice.phone || studentInvoice.email) && (
+                    <div className="pt-2 border-t border-emerald-200/60 text-[11px] space-y-1 text-slate-600">
+                      {studentInvoice.parentName && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">Guardian:</span>
+                          <span className="font-semibold text-slate-800">{studentInvoice.parentName}</span>
+                        </div>
+                      )}
+                      {studentInvoice.phone && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">Contact:</span>
+                          <span className="font-semibold text-slate-800">{studentInvoice.phone}</span>
+                        </div>
+                      )}
+                      {studentInvoice.email && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">Email:</span>
+                          <span className="font-semibold text-slate-800 truncate">{studentInvoice.email}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-emerald-200/60 text-xs space-y-1.5">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Plan:</span>
-                      <span className="font-semibold text-slate-800 truncate max-w-[150px]">{studentInvoice.feeStructureName}</span>
+                      <span className="font-semibold text-slate-800 truncate max-w-[165px]">{studentInvoice.feeStructureName}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Total Fee:</span>
-                      <span className="font-bold text-slate-900">₹{(studentInvoice.totalAmount || 0).toLocaleString()}</span>
+                      <span className="text-slate-500">Total Fee (INR):</span>
+                      <span className="font-bold text-slate-900">₹{(studentInvoice.totalAmount || 0).toLocaleString('en-IN')}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Paid Amount:</span>
-                      <span className="font-bold text-emerald-700">₹{(studentInvoice.paidAmount || 0).toLocaleString()}</span>
+                      <span className="font-bold text-emerald-700">₹{(studentInvoice.paidAmount || 0).toLocaleString('en-IN')}</span>
                     </div>
-                    <div className="flex justify-between text-sm pt-1 border-t border-indigo-100">
-                      <span className="font-black text-amber-800">Current Balance Due:</span>
-                      <span className="font-black text-amber-800">₹{(studentInvoice.dueAmount || 0).toLocaleString()}</span>
+                    <div className="flex justify-between text-sm pt-1 border-t border-emerald-200/60">
+                      <span className="font-black text-amber-800">Balance Due:</span>
+                      <span className="font-black text-amber-800">₹{(studentInvoice.dueAmount || 0).toLocaleString('en-IN')}</span>
                     </div>
                   </div>
                 </div>

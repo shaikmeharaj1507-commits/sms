@@ -91,7 +91,6 @@ exports.getDashboardStats = async (req, res, next) => {
 exports.getResidents = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
-    await ensureDefaultRooms();
 
     const { search, block, status } = req.query;
     const query = {};
@@ -110,7 +109,7 @@ exports.getResidents = async (req, res, next) => {
       query.status = status;
     }
 
-    let residents = await HostelAllocation.find(query).sort({ studentName: 1 });
+    let residents = await HostelAllocation.find(query).sort({ createdAt: -1, studentName: 1 });
 
     // If zero allocations exist, check Student DB where studentType === 'Hostel' and auto-sync
     if (residents.length === 0 && !search && (!block || block === 'ALL')) {
@@ -187,19 +186,32 @@ exports.allocateResident = async (req, res, next) => {
       });
     }
 
+    // Enrich with Student record if enrolled in DB
+    const matchedStudent = await Student.findOne({
+      rollNo: { $regex: `^${String(studentRoll).trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, $options: 'i' },
+    }).lean().catch(() => null);
+
+    const resolvedName = (studentName || matchedStudent?.name || '').trim();
+    const resolvedEmail = (studentEmail || matchedStudent?.email || '').trim();
+    const resolvedPhone = (studentPhone || matchedStudent?.phone || '+91 98765 43210').trim();
+    const resolvedGrade = (gradeClass || matchedStudent?.gradeClass || 'Grade 10').trim();
+    const resolvedSection = (section || matchedStudent?.section || 'A').trim();
+    const resolvedGuardian = (guardianName || (matchedStudent?.parentName && matchedStudent.parentName !== 'Not specified' ? matchedStudent.parentName : '') || 'Parent').trim();
+
     const allocation = await HostelAllocation.create({
-      studentName: studentName.trim(),
+      studentId: matchedStudent?._id || undefined,
+      studentName: resolvedName,
       studentRoll: studentRoll.trim(),
-      studentEmail: studentEmail ? studentEmail.trim() : '',
-      studentPhone: studentPhone ? studentPhone.trim() : '+91 98765 43210',
-      gradeClass: gradeClass || 'Grade 10',
-      section: section || 'A',
+      studentEmail: resolvedEmail,
+      studentPhone: resolvedPhone,
+      gradeClass: resolvedGrade,
+      section: resolvedSection,
       blockName: blockName.trim(),
       roomNo: roomNo.trim(),
       bedNo: bedNo ? bedNo.trim() : 'Bed 1',
       checkInDate: checkInDate || new Date().toISOString().split('T')[0],
-      guardianName: guardianName ? guardianName.trim() : 'Parent',
-      guardianPhone: guardianPhone ? guardianPhone.trim() : '+91 98765 00000',
+      guardianName: resolvedGuardian,
+      guardianPhone: guardianPhone ? guardianPhone.trim() : resolvedPhone,
       guardianRelation: guardianRelation || 'Parent / Guardian',
       status: 'ACTIVE_RESIDENT',
     });
@@ -218,7 +230,8 @@ exports.allocateResident = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: `Resident ${studentName} successfully registered into ${blockName} (${roomNo})!`,
+      message: `Resident ${resolvedName} successfully registered into ${blockName} (${roomNo})!`,
+      data: allocation,
       allocation,
     });
   } catch (error) {

@@ -188,10 +188,18 @@ export const StudentDashboard: React.FC = () => {
 
     window.addEventListener('eduos_student_profile_updated', handleProfileUpdate);
     window.addEventListener('eduos_student_type_changed', handleProfileUpdate);
+    window.addEventListener('eduos_notices_updated', handleProfileUpdate);
+    window.addEventListener('eduos_events_updated', handleProfileUpdate);
+    window.addEventListener('eduos_academics_updated', handleProfileUpdate);
+    window.addEventListener('storage', handleProfileUpdate);
 
     return () => {
       window.removeEventListener('eduos_student_profile_updated', handleProfileUpdate);
       window.removeEventListener('eduos_student_type_changed', handleProfileUpdate);
+      window.removeEventListener('eduos_notices_updated', handleProfileUpdate);
+      window.removeEventListener('eduos_events_updated', handleProfileUpdate);
+      window.removeEventListener('eduos_academics_updated', handleProfileUpdate);
+      window.removeEventListener('storage', handleProfileUpdate);
     };
   }, [user]);
 

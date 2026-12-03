@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const TeacherAllocation = require('../models/TeacherAllocation');
 const Teacher = require('../models/Teacher');
+const AcademicClass = require('../models/AcademicClass');
+const Subject = require('../models/Subject');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -13,7 +15,7 @@ const checkDbConnection = (res) => {
   return true;
 };
 
-// Default system structure for classes, sections, and subjects
+// Default system structure for classes, sections, and subjects (Grade 11 excluded)
 const ACADEMIC_METADATA = {
   classes: [
     { className: 'Grade 6', totalSections: 2, sections: ['Section A', 'Section B'] },
@@ -21,7 +23,6 @@ const ACADEMIC_METADATA = {
     { className: 'Grade 8', totalSections: 3, sections: ['Section A', 'Section B', 'Section C'] },
     { className: 'Grade 9', totalSections: 3, sections: ['Section A', 'Section B', 'Section C'] },
     { className: 'Grade 10', totalSections: 4, sections: ['Section A', 'Section B', 'Section C', 'Section D'] },
-    { className: 'Grade 11', totalSections: 3, sections: ['Section A', 'Section B', 'Section C'] },
     { className: 'Grade 12', totalSections: 3, sections: ['Section A', 'Section B', 'Section C'] },
   ],
   standardSubjects: [
@@ -41,12 +42,52 @@ const ACADEMIC_METADATA = {
   semesters: ['Semester 1', 'Semester 2'],
 };
 
-// Get academic metadata (classes, section counts, subjects)
+// Get academic metadata (dynamically merged with Admin-uploaded classes & subjects)
 exports.getMetadata = async (req, res) => {
-  res.status(200).json({
-    success: true,
-    metadata: ACADEMIC_METADATA,
-  });
+  try {
+    const [dbClasses, dbSubjects] = await Promise.all([
+      AcademicClass.find().lean().catch(() => []),
+      Subject.find().lean().catch(() => []),
+    ]);
+
+    const classMap = new Map();
+    ACADEMIC_METADATA.classes.forEach((c) => {
+      classMap.set(c.className, new Set(c.sections));
+    });
+
+    dbClasses.forEach((cls) => {
+      const grade = String(cls.grade || '').trim();
+      if (!grade || /grade\s*11|class\s*11/i.test(grade)) return;
+      if (!classMap.has(grade)) classMap.set(grade, new Set());
+      const sec = String(cls.section || 'A').trim();
+      const formattedSec = /^section\s+/i.test(sec) ? sec : `Section ${sec}`;
+      classMap.get(grade).add(formattedSec);
+    });
+
+    const mergedClasses = Array.from(classMap.entries()).map(([className, secSet]) => ({
+      className,
+      totalSections: secSet.size,
+      sections: Array.from(secSet),
+    }));
+
+    const mergedSubjects = Array.from(
+      new Set([...ACADEMIC_METADATA.standardSubjects, ...dbSubjects.map((s) => s.name).filter(Boolean)])
+    );
+
+    res.status(200).json({
+      success: true,
+      metadata: {
+        ...ACADEMIC_METADATA,
+        classes: mergedClasses,
+        standardSubjects: mergedSubjects,
+      },
+    });
+  } catch (err) {
+    res.status(200).json({
+      success: true,
+      metadata: ACADEMIC_METADATA,
+    });
+  }
 };
 
 // Check if a specific class + section + subject is already allocated

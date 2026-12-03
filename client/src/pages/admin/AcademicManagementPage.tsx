@@ -17,7 +17,7 @@ import {
 import API from '../../services/api';
 
 export const AcademicManagementPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'DEPARTMENTS' | 'CLASSES' | 'SUBJECTS'>('DEPARTMENTS');
+  const [activeTab, setActiveTab] = useState<'CLASSES' | 'SUBJECTS' | 'DEPARTMENTS'>('CLASSES');
   const [loading, setLoading] = useState(true);
 
   // Real Academics state from MongoDB
@@ -26,11 +26,16 @@ export const AcademicManagementPage: React.FC = () => {
   const [subjects, setSubjects] = useState<any[]>([]);
 
   // Modals
-  const [modalType, setModalType] = useState<'DEPT' | 'CLASS' | 'SUBJECT' | null>(null);
-  const [newDept, setNewDept] = useState({ name: '', code: '', head: '' });
+  const [modalType, setModalType] = useState<'CLASS' | 'SUBJECT' | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [newClass, setNewClass] = useState({ grade: '', section: '', room: '', classTeacher: '', capacity: '40' });
   const [newSubject, setNewSubject] = useState({ name: '', code: '', department: '', credits: '4', type: 'Core' });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const broadcastAcademicsSync = () => {
+    localStorage.setItem('eduos_academics_sync_ts', String(Date.now()));
+    window.dispatchEvent(new Event('eduos_academics_updated'));
+  };
 
   const fetchAllAcademics = async () => {
     setLoading(true);
@@ -41,14 +46,20 @@ export const AcademicManagementPage: React.FC = () => {
         API.get('/academics/subjects'),
       ]);
       if (deptRes.status === 'fulfilled') {
-        const list = deptRes.value.data?.data || [];
+        const list = deptRes.value.data?.data || deptRes.value.data?.departments || [];
         setDepartments(list);
         if (list.length > 0 && !newSubject.department) {
           setNewSubject((s) => ({ ...s, department: list[0].name }));
         }
       }
-      if (clsRes.status === 'fulfilled') setClasses(clsRes.value.data?.data || []);
-      if (subRes.status === 'fulfilled') setSubjects(subRes.value.data?.data || []);
+      if (clsRes.status === 'fulfilled') {
+        const clsList = clsRes.value.data?.data || clsRes.value.data?.classes || [];
+        setClasses(clsList);
+      }
+      if (subRes.status === 'fulfilled') {
+        const subList = subRes.value.data?.data || subRes.value.data?.subjects || [];
+        setSubjects(subList);
+      }
     } catch (err) {
       console.error('Academics fetch err:', err);
     } finally {
@@ -65,52 +76,68 @@ export const AcademicManagementPage: React.FC = () => {
     setTimeout(() => setToastMsg(null), 3500);
   };
 
-  const handleAddDept = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newDept.name || !newDept.code) return;
-    try {
-      await API.post('/academics/departments', {
-        name: newDept.name,
-        code: newDept.code,
-        hodName: newDept.head || 'To be appointed',
-      });
-      setNewDept({ name: '', code: '', head: '' });
-      setModalType(null);
-      triggerToast(`Department "${newDept.name}" registered in database!`);
-      fetchAllAcademics();
-    } catch (err: any) {
-      triggerToast(err.response?.data?.message || 'Failed to register department');
-    }
-  };
-
   const handleAddClass = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newClass.grade || !newClass.section) return;
+    if (!newClass.grade.trim() || !newClass.section.trim()) {
+      triggerToast('Class / Grade and Section are required.');
+      return;
+    }
+    if (/grade\s*11|class\s*11/i.test(newClass.grade)) {
+      triggerToast('Class 11 has been removed from institutional curriculum.');
+      return;
+    }
+    setSubmitting(true);
     try {
-      await API.post('/academics/classes', newClass);
+      const res = await API.post('/academics/classes', {
+        ...newClass,
+        grade: newClass.grade.trim(),
+        section: newClass.section.trim(),
+      });
+      const created = res.data?.data;
+      if (created) {
+        setClasses((prev) => [created, ...prev]);
+      }
       setNewClass({ grade: '', section: '', room: '', classTeacher: '', capacity: '40' });
       setModalType(null);
-      triggerToast(`Class "${newClass.grade} - Section ${newClass.section}" created in database!`);
-      fetchAllAcademics();
+      setActiveTab('CLASSES');
+      triggerToast(`Class "${newClass.grade} - Section ${newClass.section}" created & synced!`);
+      broadcastAcademicsSync();
+      await fetchAllAcademics();
     } catch (err: any) {
       triggerToast(err.response?.data?.message || 'Failed to create class');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newSubject.name || !newSubject.code) return;
+    if (!newSubject.name.trim() || !newSubject.code.trim()) {
+      triggerToast('Subject name and course code are required.');
+      return;
+    }
+    setSubmitting(true);
     try {
-      await API.post('/academics/subjects', {
+      const res = await API.post('/academics/subjects', {
         ...newSubject,
-        department: newSubject.department || departments[0]?.name || 'General Academics',
+        name: newSubject.name.trim(),
+        code: newSubject.code.trim().toUpperCase(),
+        department: (newSubject.department || departments[0]?.name || 'General Academics').trim(),
       });
+      const created = res.data?.data;
+      if (created) {
+        setSubjects((prev) => [created, ...prev]);
+      }
       setNewSubject({ name: '', code: '', department: departments[0]?.name || '', credits: '4', type: 'Core' });
       setModalType(null);
-      triggerToast(`Course "${newSubject.name}" added to database!`);
-      fetchAllAcademics();
+      setActiveTab('SUBJECTS');
+      triggerToast(`Course "${newSubject.name}" added & synced across portals!`);
+      broadcastAcademicsSync();
+      await fetchAllAcademics();
     } catch (err: any) {
       triggerToast(err.response?.data?.message || 'Failed to add course');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -119,7 +146,8 @@ export const AcademicManagementPage: React.FC = () => {
     try {
       await API.delete(`/academics/${type}/${id}`);
       triggerToast('Academic entry deleted successfully.');
-      fetchAllAcademics();
+      broadcastAcademicsSync();
+      await fetchAllAcademics();
     } catch (err: any) {
       triggerToast(err.response?.data?.message || 'Failed to delete entry');
     }
@@ -162,9 +190,6 @@ export const AcademicManagementPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <PillButton variant="outline" size="sm" icon={<FileSpreadsheet className="w-4 h-4" />} onClick={exportCurriculumCSV}>
             Export Curriculum
-          </PillButton>
-          <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setModalType('DEPT')}>
-            Add Department
           </PillButton>
           <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setModalType('CLASS')}>
             Add Class / Section
@@ -233,16 +258,6 @@ export const AcademicManagementPage: React.FC = () => {
       {/* Tab Navigation */}
       <div className="flex items-center gap-2 border-b border-slate-200">
         <button
-          onClick={() => setActiveTab('DEPARTMENTS')}
-          className={`pb-3 px-4 text-xs font-black transition-all border-b-2 ${
-            activeTab === 'DEPARTMENTS'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Departments & Heads ({departments.length})
-        </button>
-        <button
           onClick={() => setActiveTab('CLASSES')}
           className={`pb-3 px-4 text-xs font-black transition-all border-b-2 ${
             activeTab === 'CLASSES'
@@ -262,6 +277,16 @@ export const AcademicManagementPage: React.FC = () => {
         >
           Course Catalog ({subjects.length})
         </button>
+        <button
+          onClick={() => setActiveTab('DEPARTMENTS')}
+          className={`pb-3 px-4 text-xs font-black transition-all border-b-2 ${
+            activeTab === 'DEPARTMENTS'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Departments ({departments.length})
+        </button>
       </div>
 
       {/* Tab 1: Departments */}
@@ -270,7 +295,7 @@ export const AcademicManagementPage: React.FC = () => {
           {loading ? (
             <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading...</div>
           ) : departments.length === 0 ? (
-            <div className="py-12 text-center text-xs text-slate-400">No departments created yet. Click &quot;Add Department&quot; to add one.</div>
+            <div className="py-12 text-center text-xs text-slate-400">No academic departments recorded yet.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
@@ -393,62 +418,6 @@ export const AcademicManagementPage: React.FC = () => {
         </ElevatedCard>
       )}
 
-      {/* Modal: Add Department */}
-      {modalType === 'DEPT' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Add Academic Department</h3>
-              <button onClick={() => setModalType(null)} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddDept} className="space-y-4 mt-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Department Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Biological & Life Sciences"
-                  value={newDept.name}
-                  onChange={(e) => setNewDept({ ...newDept, name: e.target.value })}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Department Code</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. BIO-SCI"
-                  value={newDept.code}
-                  onChange={(e) => setNewDept({ ...newDept, code: e.target.value })}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Head of Department (HOD)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Dr. Ramesh Chander"
-                  value={newDept.head}
-                  onChange={(e) => setNewDept({ ...newDept, head: e.target.value })}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div className="pt-2 flex justify-end gap-2">
-                <PillButton type="button" variant="outline" size="sm" onClick={() => setModalType(null)}>
-                  Cancel
-                </PillButton>
-                <PillButton type="submit" variant="green" size="sm">
-                  Save Department
-                </PillButton>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* Modal: Add Class */}
       {modalType === 'CLASS' && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -506,8 +475,8 @@ export const AcademicManagementPage: React.FC = () => {
                 <PillButton type="button" variant="outline" size="sm" onClick={() => setModalType(null)}>
                   Cancel
                 </PillButton>
-                <PillButton type="submit" variant="green" size="sm">
-                  Create Section
+                <PillButton type="submit" variant="green" size="sm" disabled={submitting}>
+                  {submitting ? 'Creating...' : 'Create Section'}
                 </PillButton>
               </div>
             </form>
@@ -594,8 +563,8 @@ export const AcademicManagementPage: React.FC = () => {
                 <PillButton type="button" variant="outline" size="sm" onClick={() => setModalType(null)}>
                   Cancel
                 </PillButton>
-                <PillButton type="submit" variant="green" size="sm">
-                  Save Course
+                <PillButton type="submit" variant="green" size="sm" disabled={submitting}>
+                  {submitting ? 'Saving...' : 'Save Course'}
                 </PillButton>
               </div>
             </form>

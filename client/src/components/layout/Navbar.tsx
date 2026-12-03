@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Bell, User as UserIcon, LogOut, GraduationCap } from 'lucide-react';
+import { Search, Bell, User as UserIcon, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { User } from '../../types';
 import API from '../../services/api';
@@ -51,8 +51,8 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
       <div className="flex items-center gap-4">
         {/* Platform Edition Badge */}
         <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-          <GraduationCap className="w-3.5 h-3.5 text-emerald-600" />
-          <span>EduOS v1.0</span>
+          <img src="/logo.png" alt="Edu Sync AI" className="w-4 h-4 rounded-md object-cover" />
+          <span>Edu Sync AI</span>
         </span>
 
         {/* Notification Bell with Dynamic Circulars Badge */}

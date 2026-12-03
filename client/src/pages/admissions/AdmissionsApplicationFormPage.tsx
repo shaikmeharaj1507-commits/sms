@@ -16,7 +16,7 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
   const [applicantName, setApplicantName] = useState('');
   const [dob, setDob] = useState('2010-05-15');
   const [gender, setGender] = useState('Male');
-  const [applyingForGrade, setApplyingForGrade] = useState('Grade 11 - Science');
+  const [applyingForGrade, setApplyingForGrade] = useState('Grade 10');
   const [previousSchool, setPreviousSchool] = useState('');
   const [previousMarks, setPreviousMarks] = useState('');
 
@@ -116,9 +116,7 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
                   <option value="Grade 8">Grade 8</option>
                   <option value="Grade 9">Grade 9</option>
                   <option value="Grade 10">Grade 10</option>
-                  <option value="Grade 11 - Science">Grade 11 - Science</option>
-                  <option value="Grade 11 - Commerce">Grade 11 - Commerce</option>
-                  <option value="Grade 11 - Humanities">Grade 11 - Humanities</option>
+                  <option value="Grade 12">Grade 12</option>
                 </select>
               </div>
 

@@ -72,6 +72,17 @@ export const TeacherDashboard: React.FC = () => {
       }
     };
     fetchTeacherPortalData();
+    const handleSync = () => fetchTeacherPortalData();
+    window.addEventListener('eduos_notices_updated', handleSync);
+    window.addEventListener('eduos_events_updated', handleSync);
+    window.addEventListener('eduos_academics_updated', handleSync);
+    window.addEventListener('focus', handleSync);
+    return () => {
+      window.removeEventListener('eduos_notices_updated', handleSync);
+      window.removeEventListener('eduos_events_updated', handleSync);
+      window.removeEventListener('eduos_academics_updated', handleSync);
+      window.removeEventListener('focus', handleSync);
+    };
   }, [user?.email]);
 
   const teacherName = user?.name || 'Faculty Member';

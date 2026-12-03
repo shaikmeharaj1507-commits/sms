@@ -193,27 +193,81 @@ exports.deleteFeeStructure = async (req, res) => {
 // -------------------------------------------------------------
 exports.collectPayment = async (req, res) => {
   try {
-    const { invoiceId, studentName, studentRoll, gradeClass, amountPaid, paymentMode, transactionReference, remarks, collectedBy } = req.body;
+    const mongoose = require('mongoose');
+    const { invoiceId, studentName, studentRoll, gradeClass, section, amountPaid, paymentMode, transactionReference, remarks, collectedBy } = req.body;
 
     const amount = Number(amountPaid);
     if (!amount || amount <= 0) {
       return res.status(400).json({ success: false, message: 'Valid payment amount is required.' });
     }
+    if (!studentName || !studentRoll) {
+      return res.status(400).json({ success: false, message: 'Student name and roll number are required.' });
+    }
 
-    const count = await FeePayment.countDocuments();
-    const receiptNumber = `REC-2026-${String(count + 1).padStart(4, '0')}`;
+    // Generate collision-proof unique receipt number
+    let seq = (await FeePayment.countDocuments()) + 1;
+    let receiptNumber = `REC-2026-${String(seq).padStart(4, '0')}`;
+    while (await FeePayment.exists({ receiptNumber })) {
+      seq += 1;
+      receiptNumber = `REC-2026-${String(seq).padStart(4, '0')}`;
+    }
+
+    const validInvoiceId = invoiceId && mongoose.Types.ObjectId.isValid(String(invoiceId)) ? invoiceId : null;
+    const matchedStudent = await Student.findOne({ rollNo: String(studentRoll).trim() }).lean().catch(() => null);
+
+    // Find existing invoice or auto-create a ledger invoice if none exists for direct collection
+    let invoice = null;
+    if (validInvoiceId) {
+      invoice = await FeeInvoice.findById(validInvoiceId);
+    } else {
+      invoice = await FeeInvoice.findOne({ studentRoll: String(studentRoll).trim(), dueAmount: { $gt: 0 } }).sort({ dueDate: 1 });
+    }
+
+    if (!invoice) {
+      let invSeq = (await FeeInvoice.countDocuments()) + 1;
+      let invoiceNumber = `INV-2026-${String(invSeq).padStart(3, '0')}`;
+      while (await FeeInvoice.exists({ invoiceNumber })) {
+        invSeq += 1;
+        invoiceNumber = `INV-2026-${String(invSeq).padStart(3, '0')}`;
+      }
+      invoice = new FeeInvoice({
+        invoiceNumber,
+        studentId: matchedStudent?._id || null,
+        studentName: String(studentName).trim(),
+        studentRoll: String(studentRoll).trim(),
+        gradeClass: gradeClass || matchedStudent?.gradeClass || 'Grade 10',
+        section: section || matchedStudent?.section || 'A',
+        feeStructureName: 'Counter Direct Fee Collection',
+        academicYear: '2026-2027',
+        totalAmount: amount,
+        discountAmount: 0,
+        paidAmount: amount,
+        dueAmount: 0,
+        status: 'PAID',
+        dueDate: new Date().toISOString().split('T')[0],
+        breakdown: [{ head: 'Fee Collection', amount }],
+        remarks: remarks || 'Direct counter fee collection',
+      });
+      await invoice.save();
+    } else {
+      invoice.paidAmount += amount;
+      invoice.dueAmount = Math.max(0, invoice.totalAmount - (invoice.discountAmount || 0) - invoice.paidAmount);
+      invoice.status = invoice.dueAmount === 0 ? 'PAID' : 'PARTIALLY_PAID';
+      await invoice.save();
+    }
 
     const payment = new FeePayment({
       receiptNumber,
-      invoiceId: invoiceId || null,
-      studentName,
-      studentRoll,
-      gradeClass: gradeClass || 'General',
+      invoiceId: invoice._id,
+      studentId: matchedStudent?._id || null,
+      studentName: String(studentName).trim(),
+      studentRoll: String(studentRoll).trim(),
+      gradeClass: gradeClass || matchedStudent?.gradeClass || 'General',
       amountPaid: amount,
       paymentMode: paymentMode || 'CASH',
       transactionReference: transactionReference || 'Counter Cash Desk',
       paymentDate: new Date().toISOString().split('T')[0],
-      collectedBy: collectedBy || 'Cashier Desk',
+      collectedBy: collectedBy || req.user?.name || 'Cashier Desk',
       status: 'COMPLETED',
       remarks: remarks || 'Fee payment collected and receipt generated',
     });
@@ -225,28 +279,13 @@ exports.collectPayment = async (req, res) => {
       actorEmail: req.user?.email,
       actorRole: req.user?.role || 'ACCOUNTANT',
       action: 'COLLECT_FEE',
-      resource: `${receiptNumber} (${studentName} - ₹${amount.toLocaleString()})`,
+      resource: `${receiptNumber} (${studentName} - ₹${amount.toLocaleString('en-IN')})`,
       req,
     });
 
-    // Update the invoice if invoiceId is provided
-    let invoice = null;
-    if (invoiceId) {
-      invoice = await FeeInvoice.findById(invoiceId);
-    } else if (studentRoll) {
-      invoice = await FeeInvoice.findOne({ studentRoll, dueAmount: { $gt: 0 } }).sort({ dueDate: 1 });
-    }
-
-    if (invoice) {
-      invoice.paidAmount += amount;
-      invoice.dueAmount = Math.max(0, invoice.totalAmount - invoice.discountAmount - invoice.paidAmount);
-      invoice.status = invoice.dueAmount === 0 ? 'PAID' : 'PARTIALLY_PAID';
-      await invoice.save();
-    }
-
     res.status(201).json({
       success: true,
-      message: `Payment of ₹${amount.toLocaleString()} collected! Receipt #${receiptNumber} generated.`,
+      message: `Payment of ₹${amount.toLocaleString('en-IN')} collected! Receipt #${receiptNumber} generated.`,
       data: payment,
       invoice,
     });

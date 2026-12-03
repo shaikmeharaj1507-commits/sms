@@ -74,6 +74,38 @@ exports.createNotice = async (req, res, next) => {
   }
 };
 
+// Update a notice (Only Principal or Admin)
+exports.updateNotice = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+
+    const { title, content, audience, priority, date } = req.body;
+    const notice = await Notice.findById(req.params.id);
+    if (!notice) {
+      return res.status(404).json({
+        success: false,
+        message: 'Notice not found.',
+      });
+    }
+
+    if (title !== undefined) notice.title = String(title).trim();
+    if (content !== undefined) notice.content = String(content).trim();
+    if (audience !== undefined) notice.audience = String(audience).trim();
+    if (priority !== undefined) notice.priority = priority;
+    if (date !== undefined && String(date).trim()) notice.date = String(date).trim();
+
+    await notice.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Notice "${notice.title}" updated successfully.`,
+      notice,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Delete a notice (Only Principal or Admin)
 exports.deleteNotice = async (req, res, next) => {
   try {

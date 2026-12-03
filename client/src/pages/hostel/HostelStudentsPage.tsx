@@ -16,6 +16,8 @@ import API from '../../services/api';
 
 export const HostelStudentsPage: React.FC = () => {
   const [residents, setResidents] = useState<any[]>([]);
+  const [registeredStudents, setRegisteredStudents] = useState<any[]>([]);
+  const [lastAllocatedResident, setLastAllocatedResident] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [studentSearch, setStudentSearch] = useState('');
   const [residentBlockFilter, setResidentBlockFilter] = useState('ALL');
@@ -32,7 +34,7 @@ export const HostelStudentsPage: React.FC = () => {
     studentRoll: '',
     studentEmail: '',
     studentPhone: '+91 98765 43210',
-    gradeClass: 'Grade 11',
+    gradeClass: 'Grade 10',
     section: 'A',
     blockName: 'Tagore Boys Hostel (Block A)',
     roomNo: 'Room 102',
@@ -57,8 +59,16 @@ export const HostelStudentsPage: React.FC = () => {
   const fetchResidents = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/hostel/residents');
-      setResidents(res.data?.data || res.data?.residents || []);
+      const [resRes, stuRes] = await Promise.allSettled([
+        API.get('/hostel/residents'),
+        API.get('/students'),
+      ]);
+      if (resRes.status === 'fulfilled') {
+        setResidents(resRes.value.data?.data || resRes.value.data?.residents || []);
+      }
+      if (stuRes.status === 'fulfilled') {
+        setRegisteredStudents(stuRes.value.data?.students || []);
+      }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to fetch residents', 'error');
     } finally {
@@ -70,6 +80,22 @@ export const HostelStudentsPage: React.FC = () => {
     fetchResidents();
   }, []);
 
+  const handleSelectRegisteredStudent = (studentId: string) => {
+    const stu = registeredStudents.find((s) => s._id === studentId);
+    if (!stu) return;
+    setAllocateForm((prev) => ({
+      ...prev,
+      studentName: stu.name || prev.studentName,
+      studentRoll: stu.rollNo || prev.studentRoll,
+      studentEmail: stu.email || prev.studentEmail,
+      studentPhone: stu.phone || prev.studentPhone,
+      gradeClass: stu.gradeClass || 'Grade 10',
+      section: stu.section || 'A',
+      guardianName: stu.parentName && stu.parentName !== 'Not specified' ? stu.parentName : prev.guardianName,
+      guardianPhone: stu.phone || prev.guardianPhone,
+    }));
+  };
+
   const handleAllocateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!allocateForm.studentName || !allocateForm.studentRoll) {
@@ -79,6 +105,13 @@ export const HostelStudentsPage: React.FC = () => {
     setSubmittingAllocate(true);
     try {
       const res = await API.post('/hostel/residents', allocateForm);
+      const created = res.data?.allocation || res.data?.data;
+      if (created) {
+        setLastAllocatedResident(created);
+        setResidents((prev) => [created, ...prev.filter((r) => r._id !== created._id)]);
+      }
+      setResidentBlockFilter('ALL');
+      setStudentSearch('');
       showToast(res.data?.message || 'Resident allocated successfully!');
       setShowAllocateModal(false);
       setAllocateForm({
@@ -86,7 +119,7 @@ export const HostelStudentsPage: React.FC = () => {
         studentRoll: '',
         studentEmail: '',
         studentPhone: '+91 98765 43210',
-        gradeClass: 'Grade 11',
+        gradeClass: 'Grade 10',
         section: 'A',
         blockName: 'Tagore Boys Hostel (Block A)',
         roomNo: 'Room 102',
@@ -96,7 +129,7 @@ export const HostelStudentsPage: React.FC = () => {
         guardianPhone: '+91 98765 00000',
         guardianRelation: 'Parent',
       });
-      fetchResidents();
+      await fetchResidents();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to allocate bed.', 'error');
     } finally {
@@ -195,6 +228,60 @@ export const HostelStudentsPage: React.FC = () => {
           </PillButton>
         </div>
       </div>
+
+      {/* Recently Allocated Student Details Confirmation Card */}
+      {lastAllocatedResident && (
+        <ElevatedCard hoverable={false} className="bg-emerald-50/70 border border-emerald-200 p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-2 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase">
+                  <CheckCircle2 className="w-3 h-3" /> Allocated Resident Details
+                </span>
+                <span className="text-xs font-mono font-bold text-emerald-900">
+                  Roll #{lastAllocatedResident.studentRoll}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-1">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Student</span>
+                  <span className="font-black text-slate-900">{lastAllocatedResident.studentName}</span>
+                  <span className="text-[11px] text-slate-600 block">
+                    {lastAllocatedResident.gradeClass} ({lastAllocatedResident.section})
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Hostel & Room</span>
+                  <span className="font-bold text-slate-900">{lastAllocatedResident.blockName}</span>
+                  <span className="text-[11px] text-emerald-700 font-semibold block">
+                    {lastAllocatedResident.roomNo} • {lastAllocatedResident.bedNo}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Contact</span>
+                  <span className="font-semibold text-slate-800 block">{lastAllocatedResident.studentPhone}</span>
+                  {lastAllocatedResident.studentEmail && (
+                    <span className="text-[11px] text-slate-500 block truncate">{lastAllocatedResident.studentEmail}</span>
+                  )}
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Guardian & Check-In</span>
+                  <span className="font-semibold text-slate-800 block">{lastAllocatedResident.guardianName} ({lastAllocatedResident.guardianPhone})</span>
+                  <span className="text-[11px] text-slate-500 block">Checked in: {lastAllocatedResident.checkInDate}</span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLastAllocatedResident(null)}
+              className="p-1 text-slate-400 hover:text-slate-700 rounded-full"
+              title="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </ElevatedCard>
+      )}
 
       {/* Directory Card */}
       <ElevatedCard
@@ -336,6 +423,26 @@ export const HostelStudentsPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleAllocateSubmit} className="space-y-3 text-xs">
+              {registeredStudents.length > 0 && (
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Quick Fill from Enrolled Students (Optional)
+                  </label>
+                  <select
+                    defaultValue=""
+                    onChange={(e) => handleSelectRegisteredStudent(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value="">-- Select student by name or roll number --</option>
+                    {registeredStudents.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.rollNo} — {s.name} ({s.gradeClass}{s.section ? `-${s.section}` : ''})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>
@@ -355,9 +462,59 @@ export const HostelStudentsPage: React.FC = () => {
                     required
                     placeholder="e.g. 1042"
                     value={allocateForm.studentRoll}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, studentRoll: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const match = registeredStudents.find(
+                        (s) => String(s.rollNo || '').toLowerCase() === val.trim().toLowerCase()
+                      );
+                      if (match) {
+                        setAllocateForm((prev) => ({
+                          ...prev,
+                          studentRoll: val,
+                          studentName: match.name || prev.studentName,
+                          studentEmail: match.email || prev.studentEmail,
+                          studentPhone: match.phone || prev.studentPhone,
+                          gradeClass: match.gradeClass || prev.gradeClass,
+                          section: match.section || prev.section,
+                          guardianName:
+                            match.parentName && match.parentName !== 'Not specified'
+                              ? match.parentName
+                              : prev.guardianName,
+                        }));
+                      } else {
+                        setAllocateForm({ ...allocateForm, studentRoll: val });
+                      }
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white font-mono"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Class / Grade</label>
+                  <select
+                    value={allocateForm.gradeClass}
+                    onChange={(e) => setAllocateForm({ ...allocateForm, gradeClass: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value="Grade 8">Grade 8</option>
+                    <option value="Grade 9">Grade 9</option>
+                    <option value="Grade 10">Grade 10</option>
+                    <option value="Grade 12">Grade 12</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Section</label>
+                  <select
+                    value={allocateForm.section}
+                    onChange={(e) => setAllocateForm({ ...allocateForm, section: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                    <option value="C">Section C</option>
+                  </select>
                 </div>
               </div>
 

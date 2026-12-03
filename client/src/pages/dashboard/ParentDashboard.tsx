@@ -152,6 +152,8 @@ export const ParentDashboard: React.FC = () => {
     window.addEventListener('focus', handleProfileUpdate);
     window.addEventListener('eduos_student_profile_updated', handleProfileUpdate);
     window.addEventListener('eduos_student_type_changed', handleProfileUpdate);
+    window.addEventListener('eduos_notices_updated', handleProfileUpdate);
+    window.addEventListener('eduos_events_updated', handleProfileUpdate);
     window.addEventListener('storage', handleProfileUpdate);
 
     // Refresh every 15 seconds to ensure any newly uploaded student data appears automatically
@@ -163,6 +165,8 @@ export const ParentDashboard: React.FC = () => {
       window.removeEventListener('focus', handleProfileUpdate);
       window.removeEventListener('eduos_student_profile_updated', handleProfileUpdate);
       window.removeEventListener('eduos_student_type_changed', handleProfileUpdate);
+      window.removeEventListener('eduos_notices_updated', handleProfileUpdate);
+      window.removeEventListener('eduos_events_updated', handleProfileUpdate);
       window.removeEventListener('storage', handleProfileUpdate);
       clearInterval(timer);
     };

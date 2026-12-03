@@ -309,6 +309,41 @@ exports.deleteEvent = async (req, res) => {
   }
 };
 
+exports.updateEvent = async (req, res) => {
+  try {
+    const { title, description, category, startDate, endDate, targetAudience, location, isHoliday, organizer } = req.body;
+    const event = await InstitutionEvent.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ success: false, message: 'Calendar event not found.' });
+    }
+
+    if (title !== undefined) event.title = String(title).trim();
+    if (description !== undefined) event.description = description;
+    if (category !== undefined) event.category = category;
+    if (startDate !== undefined) event.startDate = startDate;
+    if (endDate !== undefined) event.endDate = endDate || startDate;
+    if (targetAudience !== undefined) event.targetAudience = targetAudience;
+    if (location !== undefined) event.location = location;
+    if (isHoliday !== undefined) event.isHoliday = Boolean(isHoliday);
+    if (organizer !== undefined) event.organizer = organizer;
+
+    await event.save();
+
+    await logAudit({
+      actor: req.user?.name || 'Admin',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'INSTITUTION_ADMIN',
+      action: 'UPDATE_EVENT',
+      resource: `${event.title} (${event.startDate})`,
+      req,
+    });
+
+    res.status(200).json({ success: true, message: 'Calendar event updated!', data: event });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to update event', error: err.message });
+  }
+};
+
 // -------------------------------------------------------------
 // 4. COMPLAINTS & REQUESTS (CENTRALIZED GRIEVANCES)
 // -------------------------------------------------------------

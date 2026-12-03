@@ -27,7 +27,7 @@ const hostelAllocationSchema = new mongoose.Schema(
     },
     gradeClass: {
       type: String,
-      default: 'Grade 11',
+      default: 'Grade 10',
     },
     section: {
       type: String,

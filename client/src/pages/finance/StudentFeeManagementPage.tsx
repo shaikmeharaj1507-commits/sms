@@ -164,7 +164,6 @@ export const StudentFeeManagementPage: React.FC = () => {
             >
               <option value="ALL">All Grades</option>
               <option value="Grade 10">Grade 10</option>
-              <option value="Grade 11">Grade 11</option>
               <option value="Grade 12">Grade 12</option>
             </select>
 
@@ -345,7 +344,6 @@ export const StudentFeeManagementPage: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
                   >
                     <option value="Grade 10">Grade 10</option>
-                    <option value="Grade 11">Grade 11</option>
                     <option value="Grade 12">Grade 12</option>
                   </select>
                 </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Building2, Lock, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Lock, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { PillButton } from '../../components/ui/PillButton';
 import API from '../../services/api';
 
@@ -60,11 +60,13 @@ export const ResetPasswordPage: React.FC = () => {
 
       <div className="w-full max-w-md relative z-10">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-3xl bg-gradient-to-tr from-emerald-600 to-blue-600 text-white shadow-xl shadow-emerald-600/20 mb-4">
-            <Building2 className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">EduOS Platform</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">School & College Management System</p>
+          <img
+            src="/logo.png"
+            alt="Edu Sync AI Logo"
+            className="w-16 h-16 rounded-3xl object-cover shadow-xl shadow-emerald-600/20 mx-auto mb-4 border border-white"
+          />
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Edu Sync AI</h1>
+          <p className="text-xs font-semibold text-slate-500 mt-1">School &amp; College Management System</p>
         </div>
 
         <div className="card-3d p-8 bg-white/90 backdrop-blur-xl">

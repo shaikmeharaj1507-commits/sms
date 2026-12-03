@@ -1,4 +1,4 @@
-# 🎓 EduOS — Enterprise School & College Management System (SMS)
+# 🎓 Edu Sync AI — Enterprise School & College Management System (SMS)
 
 [![React](https://img.shields.io/badge/React-19.2.8-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -9,6 +9,8 @@
 [![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 
 A modern, full-stack, institutional-grade School and College ERP application built with **React 19**, **Node.js/Express**, and **MongoDB Atlas**. Designed with dedicated multi-role portals, real cloud database persistence, authentic PDF document & receipt generation, and fine-grained access control.
+
+**Lead Developer:** **Shaik Meharaj**
 
 ---
 
@@ -329,6 +331,14 @@ You can test any role immediately by logging in with the default credentials bel
 | `/api/v1/hostel/outpass` | GET, POST | Warden / Student | Student gate pass authorizations |
 | `/api/v1/notices` | GET, POST | Admin / All | Public circulars & announcements |
 | `/api/v1/communication/messages` | GET, POST | Parent / Teacher | Consultative messaging desk |
+
+---
+
+## 👨‍💻 Developer & Maintainer
+
+- **Developer:** **Shaik Meharaj**
+- **Platform:** **Edu Sync AI** — Enterprise School & College Management System
+- **GitHub Repository:** [shaikmeharaj1507-commits/sms](https://github.com/shaikmeharaj1507-commits/sms)
 
 ---
 

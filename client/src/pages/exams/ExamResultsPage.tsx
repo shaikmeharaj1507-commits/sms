@@ -269,7 +269,7 @@ export const ExamResultsPage: React.FC = () => {
               <option value="ALL">All Classes</option>
               <option value="Grade 10-A">Grade 10 - Section A</option>
               <option value="Grade 10-B">Grade 10 - Section B</option>
-              <option value="Grade 11-Science">Grade 11 - Science</option>
+              <option value="Grade 12-A">Grade 12 - Section A</option>
             </select>
           </div>
 

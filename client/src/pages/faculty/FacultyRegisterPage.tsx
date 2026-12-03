@@ -23,7 +23,7 @@ export const FacultyRegisterPage: React.FC = () => {
   const [department, setDepartment] = useState('Computer Science');
   const [designation, setDesignation] = useState('Senior Faculty');
   const [status, setStatus] = useState('Active');
-  const [assignedClassesInput, setAssignedClassesInput] = useState('Grade 10-A, Grade 11-Science');
+  const [assignedClassesInput, setAssignedClassesInput] = useState('Grade 10-A, Grade 12-A');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -216,7 +216,7 @@ export const FacultyRegisterPage: React.FC = () => {
               type="text"
               value={assignedClassesInput}
               onChange={(e) => setAssignedClassesInput(e.target.value)}
-              placeholder="Grade 10-A, Grade 11-Science, Grade 12-A"
+              placeholder="Grade 10-A, Grade 12-A"
               className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white"
             />
             <p className="text-[11px] text-slate-400 mt-1">Specify which sections this faculty member instructs.</p>

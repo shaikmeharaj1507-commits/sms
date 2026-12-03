@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../types';
-import { Building2, Mail, Lock, User, Phone, ShieldCheck, UserPlus, ArrowRight } from 'lucide-react';
+import { Mail, Lock, User, Phone, ShieldCheck, UserPlus, ArrowRight } from 'lucide-react';
 import { PillButton } from '../../components/ui/PillButton';
 
 export const RegisterPage: React.FC = () => {
@@ -90,10 +90,12 @@ export const RegisterPage: React.FC = () => {
 
       <div className="w-full max-w-lg relative z-10">
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-3xl bg-gradient-to-tr from-emerald-600 to-blue-600 text-white shadow-xl shadow-emerald-600/20 mb-3">
-            <Building2 className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Create EduOS Account</h1>
+          <img
+            src="/logo.png"
+            alt="Edu Sync AI Logo"
+            className="w-16 h-16 rounded-3xl object-cover shadow-xl shadow-emerald-600/20 mx-auto mb-3 border border-white"
+          />
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Create Edu Sync AI Account</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">Real-Time User Registration</p>
         </div>
 
