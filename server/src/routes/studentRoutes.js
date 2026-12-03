@@ -8,17 +8,21 @@ const {
   createStudent,
   deleteStudent,
 } = require('../controllers/studentController');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
 
 const router = express.Router();
+const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
+const STAFF_ROLES = [...ADMIN_ROLES, 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER'];
 
-router.get('/me', protect, getMyProfile);
-router.put('/me', protect, updateMyProfile);
+router.use(protect);
 
-router.get('/', getStudents);
-router.post('/', createStudent);
+router.get('/me', getMyProfile);
+router.put('/me', updateMyProfile);
+
+router.get('/', authorize(...STAFF_ROLES), getStudents);
+router.post('/', authorize(...ADMIN_ROLES), createStudent);
 router.get('/:id', getStudentById);
-router.put('/:id', updateStudentById);
-router.delete('/:id', deleteStudent);
+router.put('/:id', authorize(...ADMIN_ROLES), updateStudentById);
+router.delete('/:id', authorize(...ADMIN_ROLES), deleteStudent);
 
 module.exports = router;

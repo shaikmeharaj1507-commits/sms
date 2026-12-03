@@ -3,36 +3,43 @@ const router = express.Router();
 const adminController = require('../controllers/adminController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
+const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'];
+
+router.use(protect);
+
 // 1. Dashboard Overview
-router.get('/dashboard', adminController.getDashboardStats);
+router.get('/dashboard', authorize(...ADMIN_ROLES), adminController.getDashboardStats);
 
-// 2. Role & User Management
-router.get('/users', adminController.getUsers);
-router.post('/users', adminController.createUser);
-router.put('/users/:id/role', adminController.updateUserRole);
-router.put('/users/:id/status', adminController.toggleUserStatus);
-router.put('/users/:id/reset-password', adminController.resetUserPassword);
+// 2. Unified Live Search
+router.get('/search', adminController.globalSearch);
 
-// 3. Events & Academic Calendar
+// 3. Role & User Management
+router.get('/users', authorize(...ADMIN_ROLES), adminController.getUsers);
+router.post('/users', authorize(...ADMIN_ROLES), adminController.createUser);
+router.put('/users/:id/role', authorize(...ADMIN_ROLES), adminController.updateUserRole);
+router.put('/users/:id/status', authorize(...ADMIN_ROLES), adminController.toggleUserStatus);
+router.put('/users/:id/reset-password', authorize(...ADMIN_ROLES), adminController.resetUserPassword);
+
+// 4. Events & Academic Calendar
 router.get('/events', adminController.getEvents);
-router.post('/events', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), adminController.createEvent);
-router.put('/events/:id', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), adminController.updateEvent);
-router.delete('/events/:id', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), adminController.deleteEvent);
+router.post('/events', authorize(...ADMIN_ROLES), adminController.createEvent);
+router.put('/events/:id', authorize(...ADMIN_ROLES), adminController.updateEvent);
+router.delete('/events/:id', authorize(...ADMIN_ROLES), adminController.deleteEvent);
 
-// 4. Complaints & Requests (Central Grievance Desk)
+// 5. Complaints & Requests (Central Grievance Desk)
 router.get('/complaints', adminController.getComplaints);
 router.post('/complaints', adminController.createComplaint);
-router.put('/complaints/:id/resolve', adminController.resolveComplaint);
+router.put('/complaints/:id/resolve', authorize(...ADMIN_ROLES), adminController.resolveComplaint);
 
-// 5. Institution Settings
+// 6. Institution Settings (readable by authenticated users for branding/session; mutable by admins)
 router.get('/settings', adminController.getSettings);
-router.put('/settings', adminController.updateSettings);
+router.put('/settings', authorize(...ADMIN_ROLES), adminController.updateSettings);
 
-// 6. Academic Management Overview
-router.get('/academics', adminController.getAcademicOverview);
+// 7. Academic Management Overview
+router.get('/academics', authorize(...ADMIN_ROLES, 'TEACHER'), adminController.getAcademicOverview);
 
-// 7. System Audit Logs & Analytics Studio
-router.get('/audit-logs', adminController.getAuditLogs);
-router.get('/analytics', adminController.getAnalytics);
+// 8. System Audit Logs & Analytics Studio
+router.get('/audit-logs', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ADMIN'), adminController.getAuditLogs);
+router.get('/analytics', authorize(...ADMIN_ROLES, 'ACCOUNTANT'), adminController.getAnalytics);
 
 module.exports = router;

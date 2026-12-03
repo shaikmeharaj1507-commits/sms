@@ -8,12 +8,17 @@ node_modules/
 **/.env
 **/.env*
 *.env*
+!.env.example
+!**/.env.example
 
 # Production Builds
 dist/
 dist-ssr/
 build/
 **/dist/
+**/.expo/
+**/web-build/
+**/.expo-verify/
 
 # Logs
 npm-debug.log*

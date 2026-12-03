@@ -1,6 +1,5 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const { protect, authorize } = require('../middleware/authMiddleware');
 const {
   getDashboardStats,
   getResidents,
@@ -31,73 +30,58 @@ const {
 } = require('../controllers/hostelController');
 
 const router = express.Router();
+const WARDEN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'];
 
-// Optional authentication middleware that populates req.user if token is present
-const optionalAuth = async (req, res, next) => {
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    try {
-      const token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET || 'super_secret_jwt_access_key_sms_2026_dev_env_only');
-      const user = await User.findById(decoded.id).select('-password');
-      if (user) {
-        req.user = user;
-        if (decoded.role) req.user.role = decoded.role;
-      }
-    } catch (e) {
-      // Ignored for optional auth
-    }
-  }
-  next();
-};
+router.use(protect);
 
 // 1. Dashboard
-router.get('/dashboard', optionalAuth, getDashboardStats);
+router.get('/dashboard', authorize(...WARDEN_ROLES), getDashboardStats);
 
 // 2. Hostel Students
-router.get('/residents', optionalAuth, getResidents);
-router.post('/residents', optionalAuth, allocateResident);
-router.put('/residents/:id/reallocate', optionalAuth, reallocateResident);
-router.put('/residents/:id/vacate', optionalAuth, vacateResident);
+router.get('/residents', getResidents);
+router.post('/residents', authorize(...WARDEN_ROLES), allocateResident);
+router.put('/residents/:id/reallocate', authorize(...WARDEN_ROLES), reallocateResident);
+router.put('/residents/:id/vacate', authorize(...WARDEN_ROLES), vacateResident);
 
 // 3. Hostel & Room Management
-router.get('/rooms', optionalAuth, getRooms);
-router.post('/rooms', optionalAuth, createRoom);
-router.put('/rooms/:id', optionalAuth, updateRoom);
-router.put('/rooms/:id/status', optionalAuth, updateRoom);
-router.delete('/rooms/:id', optionalAuth, deleteRoom);
+router.get('/rooms', getRooms);
+router.post('/rooms', authorize(...WARDEN_ROLES), createRoom);
+router.put('/rooms/:id', authorize(...WARDEN_ROLES), updateRoom);
+router.put('/rooms/:id/status', authorize(...WARDEN_ROLES), updateRoom);
+router.delete('/rooms/:id', authorize(...WARDEN_ROLES), deleteRoom);
 
 // 4. Hostel Attendance
-router.get('/attendance', optionalAuth, getAttendance);
-router.post('/attendance', optionalAuth, saveAttendance);
+router.get('/attendance', getAttendance);
+router.post('/attendance', authorize(...WARDEN_ROLES), saveAttendance);
 
 // 5. Leave & Outpass
-router.get('/outpass', optionalAuth, getOutpasses);
-router.get('/outpasses', optionalAuth, getOutpasses);
-router.post('/outpass', optionalAuth, createOutpass);
-router.post('/outpasses', optionalAuth, createOutpass);
-router.put('/outpass/:id/status', optionalAuth, updateOutpassStatus);
-router.put('/outpasses/:id/status', optionalAuth, updateOutpassStatus);
+router.get('/outpass', getOutpasses);
+router.get('/outpasses', getOutpasses);
+router.post('/outpass', createOutpass);
+router.post('/outpasses', createOutpass);
+router.put('/outpass/:id/status', authorize(...WARDEN_ROLES), updateOutpassStatus);
+router.put('/outpasses/:id/status', authorize(...WARDEN_ROLES), updateOutpassStatus);
 
 // 6. Complaints & Maintenance
-router.get('/complaints', optionalAuth, getComplaints);
-router.post('/complaints', optionalAuth, createComplaint);
-router.put('/complaints/:id/status', optionalAuth, updateComplaintStatus);
+router.get('/complaints', getComplaints);
+router.post('/complaints', createComplaint);
+router.put('/complaints/:id/status', authorize(...WARDEN_ROLES), updateComplaintStatus);
 
 // 7. Visitor Management
-router.get('/visitors', optionalAuth, getVisitors);
-router.post('/visitors', optionalAuth, createVisitor);
-router.put('/visitors/:id/checkout', optionalAuth, checkOutVisitor);
+router.get('/visitors', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getVisitors);
+router.post('/visitors', authorize(...WARDEN_ROLES), createVisitor);
+router.put('/visitors/:id/checkout', authorize(...WARDEN_ROLES), checkOutVisitor);
 
 // 8. Mess Management
-router.get('/mess', optionalAuth, getMessMenu);
-router.put('/mess', optionalAuth, updateMessMenu);
+router.get('/mess', getMessMenu);
+router.put('/mess', authorize(...WARDEN_ROLES), updateMessMenu);
 
 // 9. Announcements & Notifications
-router.get('/announcements', optionalAuth, getAnnouncements);
-router.post('/announcements', optionalAuth, createAnnouncement);
-router.delete('/announcements/:id', optionalAuth, deleteAnnouncement);
+router.get('/announcements', getAnnouncements);
+router.post('/announcements', authorize(...WARDEN_ROLES), createAnnouncement);
+router.delete('/announcements/:id', authorize(...WARDEN_ROLES), deleteAnnouncement);
 
 // 10. Reports
-router.get('/reports', optionalAuth, getReportsData);
+router.get('/reports', authorize(...WARDEN_ROLES), getReportsData);
 
 module.exports = router;

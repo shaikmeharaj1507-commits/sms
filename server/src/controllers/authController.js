@@ -6,17 +6,18 @@ const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
 
 const connectDB = require('../config/db');
+const { getAccessSecret, getRefreshSecret } = require('../config/jwt');
 
 const generateTokens = (id, role) => {
   const accessToken = jwt.sign(
     { id, role },
-    process.env.JWT_ACCESS_SECRET || 'super_secret_jwt_access_key_sms_2026_dev_env_only',
+    getAccessSecret(),
     { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m' }
   );
 
   const refreshToken = jwt.sign(
-    { id },
-    process.env.JWT_REFRESH_SECRET || 'super_secret_jwt_refresh_key_sms_2026_dev_env_only',
+    { id, role },
+    getRefreshSecret(),
     { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d' }
   );
 
@@ -93,7 +94,26 @@ exports.register = async (req, res, next) => {
       }
     }
 
-    const assignedRole = role || 'STUDENT';
+    const requestedRole = role ? String(role).toUpperCase().trim() : 'STUDENT';
+    if (requestedRole === 'SUPER_ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'Super Admin accounts cannot be self-registered.',
+      });
+    }
+
+    const publicSelfServiceRoles = ['STUDENT', 'PARENT'];
+    const allowStaffSelfRegister =
+      process.env.ALLOW_STAFF_SELF_REGISTER === 'true' || process.env.NODE_ENV !== 'production';
+
+    if (!allowStaffSelfRegister && !publicSelfServiceRoles.includes(requestedRole)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Staff and admin accounts must be provisioned by an Institution Administrator.',
+      });
+    }
+
+    const assignedRole = requestedRole;
     const user = await User.create({
       name: name.trim(),
       email: normalizedEmail,
@@ -192,9 +212,15 @@ exports.login = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Your account has been deactivated. Please contact your administrator.' });
     }
 
-    // Determine session role: if user explicitly signs in to the Parent Portal with student credentials, grant PARENT portal role
+    // Determine session role: students/parents signing into Parent Portal get PARENT session role
     let effectiveRole = user.role;
     if (portal === 'PARENT') {
+      if (user.role !== 'STUDENT' && user.role !== 'PARENT') {
+        return res.status(403).json({
+          success: false,
+          message: 'Parent Portal sign-in requires a Student or Parent account.',
+        });
+      }
       effectiveRole = 'PARENT';
     }
 
@@ -250,17 +276,19 @@ exports.refreshToken = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Refresh token is required' });
     }
 
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.JWT_REFRESH_SECRET || 'super_secret_jwt_refresh_key_sms_2026_dev_env_only'
-    );
+    const decoded = jwt.verify(refreshToken, getRefreshSecret());
 
     const user = await User.findById(decoded.id);
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'User no longer exists' });
+    if (!user || !user.isActive) {
+      return res.status(401).json({ success: false, message: 'User no longer exists or is inactive' });
     }
 
-    const tokens = generateTokens(user._id, user.role);
+    const sessionRole =
+      decoded.role === 'PARENT' && (user.role === 'STUDENT' || user.role === 'PARENT')
+        ? 'PARENT'
+        : user.role;
+
+    const tokens = generateTokens(user._id, sessionRole);
     res.status(200).json({
       success: true,
       token: tokens.accessToken,
@@ -326,11 +354,15 @@ exports.forgotPassword = async (req, res, next) => {
       }
     );
 
-    return res.status(200).json({
+    const responsePayload = {
       success: true,
       message: 'Password reset link sent to your email address.',
-      resetToken,
-    });
+    };
+    if (process.env.NODE_ENV !== 'production') {
+      responsePayload.resetToken = resetToken;
+    }
+
+    return res.status(200).json(responsePayload);
   } catch (error) {
     next(error);
   }

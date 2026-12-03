@@ -9,14 +9,18 @@ export const SuperAdminDashboard: React.FC = () => {
   const [institutions, setInstitutions] = useState<any[]>([]);
   const [studentCount, setStudentCount] = useState<number>(0);
   const [teacherCount, setTeacherCount] = useState<number>(0);
+  const [criticalAlertsCount, setCriticalAlertsCount] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     const fetchPlatformData = async () => {
+      setLoading(true);
       try {
-        const [instRes, stuRes, tchRes] = await Promise.allSettled([
+        const [instRes, stuRes, tchRes, dashRes] = await Promise.allSettled([
           API.get('/institutions'),
           API.get('/students'),
           API.get('/teachers'),
+          API.get('/admin/dashboard'),
         ]);
 
         if (instRes.status === 'fulfilled') {
@@ -28,8 +32,14 @@ export const SuperAdminDashboard: React.FC = () => {
         if (tchRes.status === 'fulfilled') {
           setTeacherCount(tchRes.value.data.count || tchRes.value.data.teachers?.length || 0);
         }
+        if (dashRes.status === 'fulfilled' && dashRes.value.data?.data?.stats) {
+          const stats = dashRes.value.data.data.stats;
+          setCriticalAlertsCount(stats.criticalAlertsCount ?? stats.activeComplaints ?? 0);
+        }
       } catch (err) {
         console.error('Error loading platform data:', err);
+      } finally {
+        setLoading(false);
       }
     };
     fetchPlatformData();
@@ -52,27 +62,27 @@ export const SuperAdminDashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Active Institutions"
-          value={String(institutions.length || 1)}
+          value={loading ? '...' : String(institutions.length)}
           icon={<Building2 className="w-6 h-6" />}
           colorScheme="blue"
         />
         <StatCard
           title="Total Platform Students"
-          value={String(studentCount)}
+          value={loading ? '...' : String(studentCount)}
           icon={<Activity className="w-6 h-6" />}
           colorScheme="green"
         />
         <StatCard
           title="Total Faculty"
-          value={String(teacherCount)}
+          value={loading ? '...' : String(teacherCount)}
           icon={<IndianRupee className="w-6 h-6" />}
           colorScheme="indigo"
         />
         <StatCard
-          title="System Alerts"
-          value="0 Critical"
+          title="Open Alerts"
+          value={loading ? '...' : `${criticalAlertsCount} Active`}
           icon={<ShieldAlert className="w-6 h-6" />}
-          badgeText="Healthy"
+          badgeText={criticalAlertsCount > 0 ? 'Action Needed' : 'Healthy'}
           colorScheme="amber"
         />
       </div>
@@ -106,7 +116,9 @@ export const SuperAdminDashboard: React.FC = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5} className="py-4 text-center text-slate-500">Loading institutions...</td>
+                  <td colSpan={5} className="py-4 text-center text-slate-500">
+                    {loading ? 'Loading institutions...' : 'No institutions registered in database yet.'}
+                  </td>
                 </tr>
               )}
             </tbody>
