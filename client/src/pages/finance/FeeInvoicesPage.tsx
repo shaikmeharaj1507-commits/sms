@@ -2,132 +2,72 @@ import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { Badge } from '../../components/ui/Badge';
 import { PillButton } from '../../components/ui/PillButton';
-import { CheckCircle2, Sparkles, User, Loader2, Download } from 'lucide-react';
+import { CheckCircle2, Sparkles, User, Loader2, Download, IndianRupee } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { downloadReceiptPdf } from '../../utils/receiptPdf';
 
-interface FeeInvoice {
-  id: string;
-  student: string;
-  rollNo?: string;
-  class: string;
-  category: string;
-  amount: string;
-  dueDate: string;
-  paidDate?: string;
-  status: 'Paid' | 'Pending' | 'Overdue';
-  receiptNo?: string;
-}
-
 export const FeeInvoicesPage: React.FC = () => {
   const { user } = useAuth();
   const [studentData, setStudentData] = useState<any>(null);
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const isStudentOrParent = user?.role === 'STUDENT' || user?.role === 'PARENT';
 
   useEffect(() => {
-    if (isStudentOrParent) {
-      API.get('/students/me')
-        .then((res) => {
+    const fetchFees = async () => {
+      setLoading(true);
+      try {
+        if (isStudentOrParent) {
+          const res = await API.get('/finance/my-invoices');
           setStudentData(res.data?.student || null);
-        })
-        .catch((err) => {
-          console.error('Error fetching student fee profile:', err);
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    } else {
-      setLoading(false);
-    }
+          setInvoices(res.data?.invoices || []);
+          setPayments(res.data?.payments || []);
+        } else {
+          const [invRes, recRes] = await Promise.allSettled([
+            API.get('/finance/student-fees'),
+            API.get('/finance/receipts'),
+          ]);
+          if (invRes.status === 'fulfilled') setInvoices(invRes.value.data?.data || []);
+          if (recRes.status === 'fulfilled') setPayments(recRes.value.data?.data || []);
+        }
+      } catch (err) {
+        console.error('Error fetching fee invoices:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchFees();
   }, [isStudentOrParent]);
 
   const studentName = studentData?.name || user?.name || 'Student';
-  const studentRoll = studentData?.rollNo || '1041';
+  const studentRoll = studentData?.rollNo || '';
   const studentClass = studentData
-    ? `${studentData.gradeClass || 'Grade 10'}${studentData.section ? `-${studentData.section}` : '-A'}`
-    : 'Grade 10-A';
+    ? `${studentData.gradeClass || 'Grade 10'}${studentData.section ? `-${studentData.section}` : ''}`
+    : '';
 
-  // Invoices specifically for the authenticated student
-  const studentInvoices: FeeInvoice[] = [
-    {
-      id: 'INV-2026-01',
-      student: studentName,
-      rollNo: studentRoll,
-      class: studentClass,
-      category: 'Academic Tuition & Instruction Fee (Term 1)',
-      amount: '$1,200.00',
-      dueDate: '2026-10-15',
-      paidDate: '2026-10-10',
-      status: 'Paid',
-      receiptNo: 'REC-8821',
-    },
-    {
-      id: 'INV-2026-02',
-      student: studentName,
-      rollNo: studentRoll,
-      class: studentClass,
-      category: 'Science & Computer Technology Lab Access',
-      amount: '$350.00',
-      dueDate: '2026-11-20',
-      paidDate: '2026-11-18',
-      status: 'Paid',
-      receiptNo: 'REC-9104',
-    },
-    {
-      id: 'INV-2026-03',
-      student: studentName,
-      rollNo: studentRoll,
-      class: studentClass,
-      category: 'Library & Digital Academic Learning Resources',
-      amount: '$150.00',
-      dueDate: '2026-12-15',
-      paidDate: '2026-12-05',
-      status: 'Paid',
-      receiptNo: 'REC-9340',
-    },
-    {
-      id: 'INV-2026-04',
-      student: studentName,
-      rollNo: studentRoll,
-      class: studentClass,
-      category: 'Term 2 Academic Tuition & Lab Dues',
-      amount: '$1,200.00',
-      dueDate: '2027-02-15',
-      status: 'Pending',
-      receiptNo: '-',
-    },
-  ];
+  const totalInvoiced = invoices.reduce((sum, inv) => sum + (Number(inv.totalAmount || 0) - Number(inv.discountAmount || 0)), 0);
+  const totalPaid = invoices.reduce((sum, inv) => sum + Number(inv.paidAmount || 0), 0);
+  const outstanding = invoices.reduce((sum, inv) => sum + Number(inv.dueAmount || 0), 0);
 
-  // Invoices for Accountant / Admin view
-  const adminInvoices: FeeInvoice[] = studentInvoices;
-
-  const displayedInvoices = isStudentOrParent ? studentInvoices : adminInvoices;
-
-  const totalInvoiced = displayedInvoices.reduce(
-    (sum, inv) => sum + parseFloat(inv.amount.replace('$', '').replace(',', '')),
-    0
-  );
-  const totalPaid = displayedInvoices
-    .filter((inv) => inv.status === 'Paid')
-    .reduce((sum, inv) => sum + parseFloat(inv.amount.replace('$', '').replace(',', '')), 0);
-  const outstanding = totalInvoiced - totalPaid;
-
-  const handleDownloadReceipt = (inv: FeeInvoice) => {
+  const handleDownloadReceipt = (inv: any) => {
+    const matchingPayment = payments.find(
+      (p) => p.invoiceId === inv._id || (p.studentRoll && p.studentRoll === inv.studentRoll)
+    );
     downloadReceiptPdf({
-      receiptNumber: inv.receiptNo || `REC-${inv.id}`,
-      invoiceId: inv.id,
-      studentName: inv.student,
-      studentRoll: inv.rollNo || studentRoll,
-      gradeClass: inv.class,
-      category: inv.category,
-      amountPaid: inv.amount,
-      paymentDate: inv.paidDate || inv.dueDate || new Date().toISOString().split('T')[0],
-      paymentMode: 'Institutional Accounts Portal',
-      collectedBy: 'Accounts & Finance Department',
-      transactionReference: `TXN-${inv.id}`,
+      receiptNumber: matchingPayment?.receiptNumber || `REC-${inv.invoiceNumber}`,
+      invoiceId: inv.invoiceNumber,
+      studentName: inv.studentName || studentName,
+      studentRoll: inv.studentRoll || studentRoll || 'N/A',
+      gradeClass: `${inv.gradeClass || ''}${inv.section ? `-${inv.section}` : ''}` || studentClass,
+      category: inv.feeStructureName || 'Academic Tuition & Fees',
+      amountPaid: inv.paidAmount || inv.totalAmount || 0,
+      paymentDate: matchingPayment?.paymentDate || inv.dueDate || new Date().toISOString().split('T')[0],
+      paymentMode: matchingPayment?.paymentMode || 'Institutional Accounts Portal',
+      collectedBy: matchingPayment?.collectedBy || 'Accounts & Finance Department',
+      transactionReference: matchingPayment?.transactionReference || `TXN-${inv.invoiceNumber}`,
     });
   };
 
@@ -146,7 +86,7 @@ export const FeeInvoicesPage: React.FC = () => {
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
             {isStudentOrParent
-              ? `Personal fee schedule and payment receipts for ${studentName} (${studentClass})`
+              ? `Personal fee schedule and payment receipts for ${studentName}${studentClass ? ` (${studentClass})` : ''}`
               : 'Institutional fee structures, invoice generation, and collection ledger'}
           </p>
         </div>
@@ -155,7 +95,7 @@ export const FeeInvoicesPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="px-3.5 py-1.5 text-xs font-black rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1.5 shadow-xs">
               <User className="w-3.5 h-3.5 text-emerald-600" />
-              Student: {studentName} ({studentClass})
+              Student: {studentName} {studentClass ? `(${studentClass})` : ''}
             </span>
           </div>
         )}
@@ -166,15 +106,15 @@ export const FeeInvoicesPage: React.FC = () => {
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Assessed</span>
           <p className="text-2xl font-black text-slate-900 mt-1">
-            ${totalInvoiced.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            ₹{totalInvoiced.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
-          <span className="text-[11px] font-semibold text-slate-500 mt-0.5 block">Session 2026-27</span>
+          <span className="text-[11px] font-semibold text-slate-500 mt-0.5 block">Current Academic Session</span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Paid</span>
           <p className="text-2xl font-black text-emerald-600 mt-1">
-            ${totalPaid.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            ₹{totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
           <span className="text-[11px] font-semibold text-emerald-700 mt-0.5 block flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" /> Receipts Verified
@@ -184,20 +124,20 @@ export const FeeInvoicesPage: React.FC = () => {
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Outstanding Balance</span>
           <p className={`text-2xl font-black mt-1 ${outstanding > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
-            ${outstanding.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            ₹{outstanding.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
           <span className="text-[11px] font-semibold text-slate-500 mt-0.5 block">
-            {outstanding > 0 ? 'Upcoming Term 2 Dues' : 'All Dues Cleared'}
+            {outstanding > 0 ? 'Balance Due' : 'All Dues Cleared'}
           </span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Account Standing</span>
           <p className="text-lg font-black text-blue-700 mt-1">
-            {outstanding === 0 ? 'Fully Cleared' : 'Current & In Good Standing'}
+            {invoices.length === 0 ? 'No Invoices Issued' : outstanding === 0 ? 'Fully Cleared' : 'Dues Pending'}
           </p>
           <span className="text-[11px] font-semibold text-emerald-700 mt-0.5 block">
-            No overdue penalties
+            Live Treasury Sync
           </span>
         </ElevatedCard>
       </div>
@@ -209,7 +149,7 @@ export const FeeInvoicesPage: React.FC = () => {
             {isStudentOrParent ? `Fee Invoices for ${studentName}` : 'Institutional Fee Ledger'}
           </h3>
           <span className="text-xs font-semibold text-slate-400">
-            {displayedInvoices.length} Invoice(s) recorded
+            {invoices.length} Invoice(s) recorded
           </span>
         </div>
 
@@ -217,6 +157,14 @@ export const FeeInvoicesPage: React.FC = () => {
           <div className="py-12 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
             <span>Loading fee invoice details...</span>
+          </div>
+        ) : invoices.length === 0 ? (
+          <div className="py-12 text-center space-y-2 text-slate-500">
+            <IndianRupee className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-xs font-bold text-slate-700">No Fee Invoices Issued Yet</p>
+            <p className="text-[11px] text-slate-400">
+              Invoices assigned by the Accounts Office will automatically display here with downloadable PDF receipts.
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -226,39 +174,41 @@ export const FeeInvoicesPage: React.FC = () => {
                   <th className="py-3 px-4">Invoice #</th>
                   <th className="py-3 px-4">Student Name</th>
                   <th className="py-3 px-4">Class</th>
-                  <th className="py-3 px-4">Fee Category</th>
+                  <th className="py-3 px-4">Fee Plan</th>
                   <th className="py-3 px-4">Due Date</th>
-                  <th className="py-3 px-4">Amount</th>
+                  <th className="py-3 px-4">Total</th>
+                  <th className="py-3 px-4">Paid</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Receipt</th>
+                  <th className="py-3 px-4 text-right">PDF Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {displayedInvoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{inv.id}</td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-900">{inv.student}</td>
-                    <td className="py-3.5 px-4">{inv.class}</td>
-                    <td className="py-3.5 px-4 text-slate-700">{inv.category}</td>
+                {invoices.map((inv) => (
+                  <tr key={inv._id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{inv.invoiceNumber}</td>
+                    <td className="py-3.5 px-4 font-semibold text-slate-900">{inv.studentName}</td>
+                    <td className="py-3.5 px-4">{inv.gradeClass}{inv.section ? `-${inv.section}` : ''}</td>
+                    <td className="py-3.5 px-4 text-slate-700">{inv.feeStructureName}</td>
                     <td className="py-3.5 px-4 text-slate-500">{inv.dueDate}</td>
-                    <td className="py-3.5 px-4 font-bold text-slate-900">{inv.amount}</td>
+                    <td className="py-3.5 px-4 font-bold text-slate-900">₹{Number(inv.totalAmount || 0).toLocaleString()}</td>
+                    <td className="py-3.5 px-4 font-bold text-emerald-700">₹{Number(inv.paidAmount || 0).toLocaleString()}</td>
                     <td className="py-3.5 px-4">
-                      <Badge variant={inv.status === 'Paid' ? 'green' : inv.status === 'Overdue' ? 'red' : 'amber'}>
+                      <Badge variant={inv.status === 'PAID' ? 'green' : inv.status === 'OVERDUE' ? 'red' : 'amber'}>
                         {inv.status}
                       </Badge>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      {inv.status === 'Paid' ? (
+                      {Number(inv.paidAmount || 0) > 0 || inv.status === 'PAID' ? (
                         <PillButton
                           variant="ghost"
                           size="sm"
                           icon={<Download className="w-3.5 h-3.5 text-emerald-600" />}
                           onClick={() => handleDownloadReceipt(inv)}
                         >
-                          Receipt
+                          Receipt PDF
                         </PillButton>
                       ) : (
-                        <span className="text-[11px] font-semibold text-slate-400">Pending</span>
+                        <span className="text-[11px] font-semibold text-slate-400">Pending Payment</span>
                       )}
                     </td>
                   </tr>

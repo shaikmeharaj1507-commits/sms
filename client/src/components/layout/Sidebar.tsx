@@ -10,7 +10,7 @@ import {
   Calendar,
   CheckSquare,
   FileText,
-  DollarSign,
+  IndianRupee,
   Library,
   Bus,
   Home,
@@ -28,11 +28,14 @@ import {
   Utensils,
   UserCheck,
   AlertCircle,
+  AlertTriangle,
   CreditCard,
   Receipt,
   Award,
   Wallet,
-  RotateCcw
+  RotateCcw,
+  Folders,
+  Clock
 } from 'lucide-react';
 import type { UserRole } from '../../types';
 
@@ -42,9 +45,41 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) => {
   const { user } = useAuth();
+  const [institutionInfo, setInstitutionInfo] = useState<{ name: string; subtitle: string }>({
+    name: 'Campus Institution',
+    subtitle: 'School & College System',
+  });
   const [studentType, setStudentType] = useState<string>(() => {
     return localStorage.getItem('eduos_student_type') || user?.studentType || 'Day Scholar';
   });
+
+  useEffect(() => {
+    API.get('/admin/settings')
+      .then((res) => {
+        const s = res.data?.data;
+        if (s?.institutionName) {
+          setInstitutionInfo({
+            name: s.institutionName,
+            subtitle: s.academicYear ? `Session ${s.academicYear}` : 'School & College System',
+          });
+        }
+      })
+      .catch(() => {});
+
+    const handleSettingsUpdated = (e: any) => {
+      const s = e.detail;
+      if (s?.institutionName) {
+        setInstitutionInfo({
+          name: s.institutionName,
+          subtitle: s.academicYear ? `Session ${s.academicYear}` : 'School & College System',
+        });
+      }
+    };
+    window.addEventListener('eduos_institution_settings_updated', handleSettingsUpdated);
+    return () => {
+      window.removeEventListener('eduos_institution_settings_updated', handleSettingsUpdated);
+    };
+  }, []);
 
   useEffect(() => {
     if (role === 'STUDENT' || role === 'PARENT') {
@@ -104,19 +139,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Timetable', path: '/timetable/class', icon: Calendar, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
     { label: 'Assignments', path: '/assignments', icon: FileText, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT'] },
     { label: 'Examinations', path: '/exams', icon: FileSearch, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'] },
-    { label: 'Fees & Finance', path: '/finance/invoices', icon: DollarSign, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
+    { label: 'Fees & Finance', path: '/finance/invoices', icon: IndianRupee, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Student Fee Management', path: '/finance/student-fees', icon: Users, roles: ['ACCOUNTANT'] },
     { label: 'Fee Structure', path: '/finance/fee-structure', icon: Building2, roles: ['ACCOUNTANT'] },
     { label: 'Fee Collection & Payments', path: '/finance/collect', icon: CreditCard, roles: ['ACCOUNTANT'] },
     { label: 'Fee Receipts', path: '/finance/receipts', icon: Receipt, roles: ['ACCOUNTANT'] },
     { label: 'Pending & Due Fees', path: '/finance/dues', icon: AlertCircle, roles: ['ACCOUNTANT'] },
-    { label: 'Discounts & Scholarships', path: '/finance/scholarships', icon: Award, roles: ['ACCOUNTANT'] },
+    { label: 'Scholarships', path: '/finance/scholarships', icon: Award, roles: ['ACCOUNTANT'] },
     { label: 'Expenses', path: '/finance/expenses', icon: Wallet, roles: ['ACCOUNTANT'] },
-    { label: 'Refund Management', path: '/finance/refunds', icon: RotateCcw, roles: ['ACCOUNTANT'] },
     { label: 'Financial Reports', path: '/finance/reports', icon: BarChart3, roles: ['ACCOUNTANT'] },
     { label: 'Transactions & Audit', path: '/finance/transactions', icon: ShieldCheck, roles: ['ACCOUNTANT'] },
-    { label: 'Notifications', path: '/finance/notifications', icon: Bell, roles: ['ACCOUNTANT'] },
-    { label: 'Library', path: '/library/books', icon: Library, roles: ['INSTITUTION_ADMIN', 'LIBRARIAN', 'STUDENT'] },
+    { label: 'Library', path: '/library/books', icon: Library, roles: ['INSTITUTION_ADMIN', 'STUDENT'] },
+    { label: 'Book Catalog', path: '/library/books', icon: Library, roles: ['LIBRARIAN'] },
+    { label: 'Book Categories', path: '/library/categories', icon: Folders, roles: ['LIBRARIAN'] },
+    { label: 'Issue & Return', path: '/library/issue-return', icon: RotateCcw, roles: ['LIBRARIAN'] },
+    { label: 'Issued Books', path: '/library/issued', icon: BookOpen, roles: ['LIBRARIAN'] },
+    { label: 'Overdue Books', path: '/library/overdue', icon: Clock, roles: ['LIBRARIAN'] },
+    { label: 'Lost & Damaged', path: '/library/lost-damaged', icon: AlertTriangle, roles: ['LIBRARIAN'] },
+    { label: 'Fine Management', path: '/library/fines', icon: IndianRupee, roles: ['LIBRARIAN'] },
+    { label: 'Library Reports', path: '/library/analytics', icon: BarChart3, roles: ['LIBRARIAN'] },
     { label: 'Transport', path: '/transport/routes', icon: Bus, roles: ['INSTITUTION_ADMIN', 'TRANSPORT_MANAGER', 'STUDENT', 'PARENT'] },
     { label: 'Hostel', path: '/hostel/buildings', icon: Home, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Hostel Students', path: '/hostel/students', icon: Users, roles: ['WARDEN'] },
@@ -132,7 +173,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Notice Board', path: '/communication/notices', icon: Bell, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
     { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT'] },
     { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
-    { label: 'Documents & Vault', path: '/documents', icon: FileCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT'] },
+    { label: 'Documents & Vault', path: '/documents', icon: FileCheck, roles: ['SUPER_ADMIN', 'PRINCIPAL', 'STUDENT'] },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
     { label: 'Settings', path: '/settings', icon: Settings, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
@@ -144,16 +185,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Faculty & Staff', path: '/admin/faculty', icon: GraduationCap },
     { label: 'Academic Management', path: '/admin/academics', icon: BookOpen },
     { label: 'Admissions', path: '/admin/admissions', icon: UserPlus },
-    { label: 'Fees & Financial Overview', path: '/admin/finance', icon: DollarSign },
+    { label: 'Fees & Financial Overview', path: '/admin/finance', icon: IndianRupee },
     { label: 'Role & User Management', path: '/admin/users', icon: ShieldCheck },
     { label: 'Library Overview', path: '/admin/library', icon: Library },
     { label: 'Hostel Overview', path: '/admin/hostel', icon: Home },
     { label: 'Transport Management', path: '/admin/transport', icon: Bus },
     { label: 'Communication & Announcements', path: '/admin/communication', icon: Bell },
     { label: 'Events & Academic Calendar', path: '/admin/events', icon: Calendar },
-    { label: 'Documents & Certificates', path: '/admin/documents', icon: FileCheck },
     { label: 'Reports & Analytics', path: '/admin/reports', icon: BarChart3 },
-    { label: 'Complaints & Requests', path: '/admin/complaints', icon: AlertCircle },
     { label: 'Institution Settings', path: '/admin/settings', icon: Settings },
   ];
 
@@ -223,8 +262,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
         <NavLink to="/profile" className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/60 flex items-center gap-3 hover:bg-slate-100/80 transition-colors">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold text-slate-800 leading-tight truncate">Apex Academy</p>
-            <p className="text-[9px] font-semibold text-slate-400">School & College System</p>
+            <p className="text-[11px] font-bold text-slate-800 leading-tight truncate">{institutionInfo.name}</p>
+            <p className="text-[9px] font-semibold text-slate-400 truncate">{institutionInfo.subtitle}</p>
           </div>
           <User className="w-3.5 h-3.5 text-slate-400" />
         </NavLink>

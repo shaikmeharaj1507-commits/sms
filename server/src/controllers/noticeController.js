@@ -17,7 +17,13 @@ exports.getNotices = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const notices = await Notice.find({ status: 'Active' }).sort({ createdAt: -1 });
+    const { date } = req.query;
+    const query = { status: 'Active' };
+    if (date) {
+      query.date = String(date).trim();
+    }
+
+    const notices = await Notice.find(query).sort({ date: -1, createdAt: -1 });
 
     res.status(200).json({
       success: true,
@@ -34,7 +40,7 @@ exports.createNotice = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { title, content, audience = 'All Students & Faculty', priority = 'Normal' } = req.body;
+    const { title, content, audience = 'All Students & Faculty', priority = 'Normal', date } = req.body;
 
     if (!title || !content) {
       return res.status(400).json({
@@ -44,7 +50,8 @@ exports.createNotice = async (req, res, next) => {
     }
 
     const author = req.user?.role === 'PRINCIPAL' ? 'Principal Office' : (req.user?.name || 'Administration');
-    const authorEmail = req.user?.email || 'admin@apexacademy.edu';
+    const authorEmail = req.user?.email || 'admin@institution.edu';
+    const noticeDate = date && String(date).trim() ? String(date).trim() : new Date().toISOString().split('T')[0];
 
     const notice = await Notice.create({
       title: title.trim(),
@@ -53,13 +60,13 @@ exports.createNotice = async (req, res, next) => {
       author,
       authorEmail,
       priority,
-      date: new Date().toISOString().split('T')[0],
+      date: noticeDate,
       status: 'Active',
     });
 
     res.status(201).json({
       success: true,
-      message: 'Circular successfully posted to Notice Board.',
+      message: `Circular successfully posted for ${noticeDate}.`,
       notice,
     });
   } catch (error) {

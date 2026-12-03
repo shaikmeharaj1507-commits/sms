@@ -18,60 +18,56 @@ export const HostelPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const isStudentOrParent = user?.role === 'STUDENT' || user?.role === 'PARENT';
+  const isParent = user?.role === 'PARENT';
 
   const [student, setStudent] = useState<any>(null);
+  const [hostels, setHostels] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const hostels = [
-    {
-      id: '1',
-      name: 'Tagore Boys Hostel (Block A)',
-      warden: 'Shri K. L. Sharma',
-      phone: '+91 98765 11111',
-      totalBeds: 200,
-      occupied: 188,
-      vacant: 12,
-      messHall: 'Dining Hall 1',
-      curfew: '09:30 PM',
-    },
-    {
-      id: '2',
-      name: 'Sarojini Girls Hostel (Block B)',
-      warden: 'Mrs. Sunita Verma',
-      phone: '+91 98765 11112',
-      totalBeds: 180,
-      occupied: 172,
-      vacant: 8,
-      messHall: 'Dining Hall 2',
-      curfew: '09:00 PM',
-    },
-    {
-      id: '3',
-      name: 'Ramanujan Scholars Hostel (Block C)',
-      warden: 'Dr. Alok Nath',
-      phone: '+91 98765 11113',
-      totalBeds: 150,
-      occupied: 140,
-      vacant: 10,
-      messHall: 'Dining Hall 3',
-      curfew: '10:00 PM',
-    },
-  ];
-
   useEffect(() => {
-    const fetchStudentProfile = async () => {
+    const fetchData = async () => {
       try {
-        const res = await API.get('/students/me');
-        setStudent(res.data?.student);
+        const promises: any[] = [API.get('/hostel/rooms')];
+        if (isStudentOrParent) {
+          promises.push(API.get('/students/me'));
+        }
+        const results = await Promise.allSettled(promises);
+        if (results[0].status === 'fulfilled') {
+          const rooms: any[] = results[0].value.data?.data || results[0].value.data?.rooms || [];
+          const blockMap: Record<string, any> = {};
+          rooms.forEach((rm) => {
+            const bName = rm.blockName || 'Campus Hostel Block';
+            if (!blockMap[bName]) {
+              blockMap[bName] = {
+                id: bName,
+                name: bName,
+                warden: rm.wardenName || 'Hostel Warden',
+                phone: rm.wardenPhone || 'Campus Desk',
+                totalBeds: 0,
+                occupied: 0,
+                vacant: 0,
+                messHall: 'Campus Mess Hall',
+                curfew: rm.curfewTime || '09:30 PM',
+              };
+            }
+            blockMap[bName].totalBeds += rm.capacity || 0;
+            blockMap[bName].occupied += rm.occupied || 0;
+            blockMap[bName].vacant = Math.max(0, blockMap[bName].totalBeds - blockMap[bName].occupied);
+          });
+          setHostels(Object.values(blockMap));
+        }
+        if (isStudentOrParent && results[1] && results[1].status === 'fulfilled') {
+          setStudent(results[1].value.data?.student || null);
+        }
       } catch (err) {
-        console.error('Error fetching student hostel record:', err);
+        console.error('Error fetching hostel records:', err);
       } finally {
         setLoading(false);
       }
     };
 
     if (isStudentOrParent) {
-      fetchStudentProfile();
+      fetchData();
     } else {
       setLoading(false);
     }
@@ -81,8 +77,10 @@ export const HostelPage: React.FC = () => {
     return <HostelWardenPortal initialTab="rooms" />;
   }
 
-  const studentBlockName = student?.hostelBlock || 'Tagore Boys Hostel (Block A)';
-  const matchedHostel = hostels.find((h) => h.name.toLowerCase().includes(studentBlockName.toLowerCase())) || hostels[0];
+  const studentBlockName = student?.hostelBlock || '';
+  const matchedHostel = studentBlockName
+    ? hostels.find((h) => h.name.toLowerCase().includes(studentBlockName.toLowerCase())) || null
+    : hostels[0] || null;
 
   if (loading) {
     return (
@@ -109,7 +107,7 @@ export const HostelPage: React.FC = () => {
           <div>
             <h3 className="text-base font-black text-slate-900">Enrolled as Day Scholar Commuter</h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-              Your profile is registered as a <strong>Day Scholar</strong> commuting from home via institutional bus transport.
+              {isParent ? "Your child's profile" : 'Your profile'} is registered as a <strong>Day Scholar</strong> commuting from home via institutional bus transport.
               Hostel residency access is provided for resident hostel students.
             </p>
           </div>
@@ -117,7 +115,7 @@ export const HostelPage: React.FC = () => {
             <PillButton variant="green" size="sm" onClick={() => navigate('/transport/routes')}>
               View Your Bus Transport →
             </PillButton>
-            <PillButton variant="outline" size="sm" onClick={() => navigate('/dashboard/student')}>
+            <PillButton variant="outline" size="sm" onClick={() => navigate(isParent ? '/dashboard/parent' : '/dashboard/student')}>
               Update Category in Profile
             </PillButton>
           </div>
@@ -138,20 +136,24 @@ export const HostelPage: React.FC = () => {
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            {isStudentOrParent
-              ? `Allocated room details, residency rules, and warden emergency contacts for ${student?.name || 'Student'}`
-              : 'Hostel blocks, warden assignments, occupancy monitoring, and bed allocations'}
+            Allocated room details, residency rules, and warden emergency contacts for {student?.name || 'Student'}
           </p>
         </div>
       </div>
 
       {/* Hostel Resident Student Card */}
-      {isStudentOrParent && (
-        <ElevatedCard
-          title="Your Allocated Hostel Room & Residence Record"
-          subtitle="Verified campus residential assignment, room number, and warden desk contact"
-          className="border-2 border-purple-500/20"
-        >
+      <ElevatedCard
+        title="Allocated Hostel Room & Residence Record"
+        subtitle="Verified campus residential assignment, room number, and warden desk contact"
+        className="border-2 border-purple-500/20"
+      >
+        {!matchedHostel && !student?.hostelBlock ? (
+          <div className="py-10 text-center space-y-2 text-slate-500">
+            <Home className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-xs font-bold text-slate-700">No hostel room allocation assigned yet.</p>
+            <p className="text-[11px] text-slate-400">Once allocated by the Hostel Warden, room and warden details will display here.</p>
+          </div>
+        ) : (
           <div className="space-y-6">
             {/* Highlighted Banner */}
             <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-950 via-slate-900 to-purple-900 text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-md">
@@ -165,105 +167,115 @@ export const HostelPage: React.FC = () => {
                       Resident Scholar
                     </span>
                     <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300">
-                      Active Key Issued
+                      Active Allocation
                     </span>
                   </div>
-                  <h3 className="text-base font-black text-white mt-1">{matchedHostel.name}</h3>
+                  <h3 className="text-base font-black text-white mt-1">{matchedHostel?.name || student?.hostelBlock}</h3>
                   <p className="text-xs text-purple-200 mt-0.5">
-                    Room: <strong>{student?.hostelRoom || 'Room 204 (Second Floor)'}</strong> • Bed: <strong>Bed B-2</strong>
+                    Room: <strong>{student?.hostelRoom || 'Assigned on Check-In'}</strong>
                   </p>
                 </div>
               </div>
 
-              <div className="text-right">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300 block">Warden In-Charge</span>
-                <span className="text-xs font-black text-white mt-0.5 block">{matchedHostel.warden}</span>
-                <span className="text-[11px] text-purple-200 block">{matchedHostel.phone}</span>
-              </div>
+              {matchedHostel && (
+                <div className="text-right">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300 block">Warden In-Charge</span>
+                  <span className="text-xs font-black text-white mt-0.5 block">{matchedHostel.warden}</span>
+                  <span className="text-[11px] text-purple-200 block">{matchedHostel.phone}</span>
+                </div>
+              )}
             </div>
 
             {/* Residency Stats Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               <div className="p-4 bg-purple-50/80 rounded-2xl border border-purple-200">
                 <span className="text-[10px] font-black uppercase text-purple-800 tracking-wider block">Allocated Room</span>
-                <p className="text-xl font-black text-purple-950 mt-1">{student?.hostelRoom || 'Room 204'}</p>
-                <span className="text-[11px] font-semibold text-purple-700 mt-0.5 block">Air-Cooled Resident Unit</span>
+                <p className="text-xl font-black text-purple-950 mt-1">{student?.hostelRoom || 'Pending'}</p>
+                <span className="text-[11px] font-semibold text-purple-700 mt-0.5 block">Resident Unit</span>
               </div>
 
               <div className="p-4 bg-blue-50/80 rounded-2xl border border-blue-200">
                 <span className="text-[10px] font-black uppercase text-blue-800 tracking-wider block">Dining & Mess</span>
-                <p className="text-xl font-black text-blue-950 mt-1">{matchedHostel.messHall}</p>
-                <span className="text-[11px] font-semibold text-blue-700 mt-0.5 block">Breakfast, Lunch, Dinner</span>
+                <p className="text-xl font-black text-blue-950 mt-1">{matchedHostel?.messHall || 'Campus Mess'}</p>
+                <span className="text-[11px] font-semibold text-blue-700 mt-0.5 block">Daily Meals</span>
               </div>
 
               <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200">
                 <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider block">Night Curfew</span>
-                <p className="text-xl font-black text-emerald-950 mt-1">{matchedHostel.curfew}</p>
+                <p className="text-xl font-black text-emerald-950 mt-1">{matchedHostel?.curfew || '09:30 PM'}</p>
                 <span className="text-[11px] font-semibold text-emerald-700 mt-0.5 block">Biometric Attendance</span>
               </div>
 
               <div className="p-4 bg-amber-50/80 rounded-2xl border border-amber-200">
                 <span className="text-[10px] font-black uppercase text-amber-800 tracking-wider block">Security & Desk</span>
-                <p className="text-xl font-black text-amber-950 mt-1">24/7 Gate Patrol</p>
-                <span className="text-[11px] font-semibold text-amber-700 mt-0.5 block">CCTV & Infirmary Ready</span>
+                <p className="text-xl font-black text-amber-950 mt-1">24/7 Patrol</p>
+                <span className="text-[11px] font-semibold text-amber-700 mt-0.5 block">Campus Security</span>
               </div>
             </div>
           </div>
-        </ElevatedCard>
-      )}
+        )}
+      </ElevatedCard>
 
       {/* Institutional Hostel Blocks Overview */}
       <div className="space-y-4">
         <div>
           <h2 className="text-base font-black text-slate-900 tracking-tight">Institutional Residency Blocks</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Capacity, warden contacts, and occupancy across campus residency buildings</p>
+          <p className="text-xs text-slate-500 mt-0.5">Live capacity, warden contacts, and occupancy across campus residency buildings</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {hostels.map((h) => {
-            const isAllocated = isStudentOrParent && h.name === matchedHostel.name;
-            return (
-              <ElevatedCard
-                key={h.id}
-                hoverable
-                className={`space-y-3 ${isAllocated ? 'ring-2 ring-purple-500 bg-purple-50/20' : ''}`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-800 font-bold flex items-center justify-center">
-                      <Home className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-bold text-slate-900">{h.name}</h3>
-                        {isAllocated && (
-                          <Badge variant="blue" size="sm">Your Block</Badge>
-                        )}
+        {hostels.length === 0 ? (
+          <ElevatedCard hoverable={false} className="py-10 text-center text-xs text-slate-400">
+            No hostel blocks added by warden yet.
+          </ElevatedCard>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {hostels.map((h) => {
+              const isAllocated = isStudentOrParent && matchedHostel && h.name === matchedHostel.name;
+              return (
+                <ElevatedCard
+                  key={h.id}
+                  hoverable
+                  className={`space-y-3 ${isAllocated ? 'ring-2 ring-purple-500 bg-purple-50/20' : ''}`}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-800 font-bold flex items-center justify-center">
+                        <Home className="w-5 h-5" />
                       </div>
-                      <p className="text-xs text-slate-500">Warden: <strong>{h.warden}</strong></p>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-bold text-slate-900">{h.name}</h3>
+                          {isAllocated && (
+                            <Badge variant="blue" size="sm">Your Block</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500">Warden: <strong>{h.warden}</strong></p>
+                      </div>
+                    </div>
+                    <Badge variant="green">{h.vacant} Vacant</Badge>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 text-xs text-slate-600 space-y-1">
+                    <p className="flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-slate-400" />
+                      <span><strong className="text-slate-800">Warden Contact:</strong> {h.phone}</span>
+                    </p>
+                    <p className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span><strong className="text-slate-800">Curfew:</strong> {h.curfew}</span>
+                    </p>
+                    <div className="pt-1 flex items-center justify-between text-slate-600">
+                      <span>Occupancy: <strong>{h.occupied} / {h.totalBeds}</strong></span>
+                      <span className="font-bold text-purple-700">
+                        {h.totalBeds > 0 ? Math.round((h.occupied / h.totalBeds) * 100) : 0}% Full
+                      </span>
                     </div>
                   </div>
-                  <Badge variant="green">{h.vacant} Vacant</Badge>
-                </div>
-
-                <div className="pt-2 border-t border-slate-100 text-xs text-slate-600 space-y-1">
-                  <p className="flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    <span><strong className="text-slate-800">Warden Contact:</strong> {h.phone}</span>
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" />
-                    <span><strong className="text-slate-800">Curfew:</strong> {h.curfew}</span>
-                  </p>
-                  <div className="pt-1 flex items-center justify-between text-slate-600">
-                    <span>Occupancy: <strong>{h.occupied} / {h.totalBeds}</strong></span>
-                    <span className="font-bold text-purple-700">{Math.round((h.occupied / h.totalBeds) * 100)}% Full</span>
-                  </div>
-                </div>
-              </ElevatedCard>
-            );
-          })}
-        </div>
+                </ElevatedCard>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

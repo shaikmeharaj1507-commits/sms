@@ -1,9 +1,10 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { jsPDF } from 'jspdf';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import { useAuth } from '../../context/AuthContext';
+import API from '../../services/api';
 import {
   FileText,
   Download,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 
 interface VaultDocument {
+  _id?: string;
   id: string;
   docName: string;
   studentName: string;
@@ -45,28 +47,33 @@ export const DocumentsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'GENERATE' | 'UPLOAD'>('UPLOAD');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  if (isParent) {
-    return (
-      <div className="py-24 text-center space-y-4 max-w-lg mx-auto">
-        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto border border-amber-200">
-          <FileText className="w-7 h-7" />
-        </div>
-        <h2 className="text-xl font-black text-slate-900">Document Vault Not Accessible for Parents</h2>
-        <p className="text-xs text-slate-500 font-medium">
-          Official academic certificates, verified transcripts, and documents are accessible exclusively to enrolled students and institution administrators.
-        </p>
-      </div>
-    );
-  }
+  const [documents, setDocuments] = useState<VaultDocument[]>([]);
+  const [loadingDocs, setLoadingDocs] = useState(true);
 
-  const [documents, setDocuments] = useState<VaultDocument[]>(() => {
+  const fetchDocuments = async () => {
+    setLoadingDocs(true);
     try {
-      const saved = localStorage.getItem('eduos_vault_documents');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
+      const res = await API.get('/documents');
+      const raw = res.data?.data || res.data?.documents || [];
+      setDocuments(
+        raw.map((d: any) => ({
+          ...d,
+          id: d.docId || d._id,
+          _id: d._id,
+        }))
+      );
+    } catch (err) {
+      console.error('Error loading documents:', err);
+    } finally {
+      setLoadingDocs(false);
     }
-  });
+  };
+
+  useEffect(() => {
+    if (!isParent) {
+      fetchDocuments();
+    }
+  }, [isParent]);
 
   // Certificate generation form state
   const [certForm, setCertForm] = useState({
@@ -93,6 +100,20 @@ export const DocumentsPage: React.FC = () => {
   } | null>(null);
 
   const [uploadError, setUploadError] = useState('');
+
+  if (isParent) {
+    return (
+      <div className="py-24 text-center space-y-4 max-w-lg mx-auto">
+        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto border border-amber-200">
+          <FileText className="w-7 h-7" />
+        </div>
+        <h2 className="text-xl font-black text-slate-900">Document Vault Not Accessible for Parents</h2>
+        <p className="text-xs text-slate-500 font-medium">
+          Official academic certificates, verified transcripts, and documents are accessible exclusively to enrolled students and institution administrators.
+        </p>
+      </div>
+    );
+  }
 
   const formatFileSize = (bytes: number) => {
     if (bytes === 0) return '0 Bytes';
@@ -133,38 +154,34 @@ export const DocumentsPage: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const handleGenerateCertificate = (e: React.FormEvent) => {
+  const handleGenerateCertificate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!certForm.studentName.trim()) return;
 
-    const newDoc: VaultDocument = {
-      id: `DOC-${500 + documents.length + 1}`,
-      docName: certForm.docName,
-      studentName: certForm.studentName.trim(),
-      studentRoll: certForm.studentRoll.trim() || '1041',
-      issueDate: new Date().toISOString().split('T')[0],
-      verifiedBy: certForm.verifiedBy,
-      hash: `SHA256: ${Math.random().toString(36).substring(2, 8).toUpperCase()}...${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
-      status: 'VERIFIED',
-      isUploaded: false,
-    };
-
-    const updated = [newDoc, ...documents];
-    setDocuments(updated);
     try {
-      localStorage.setItem('eduos_vault_documents', JSON.stringify(updated));
-    } catch {}
+      await API.post('/documents', {
+        docName: certForm.docName,
+        category: 'Generated Certificate',
+        studentName: certForm.studentName.trim(),
+        studentRoll: certForm.studentRoll.trim() || 'N/A',
+        verifiedBy: certForm.verifiedBy,
+        isUploaded: false,
+      });
 
-    setCertForm({
-      docName: 'Transfer Certificate (TC)',
-      studentName: '',
-      studentRoll: '',
-      verifiedBy: 'Registrar Office',
-    });
-    setShowModal(false);
+      setCertForm({
+        docName: 'Transfer Certificate (TC)',
+        studentName: '',
+        studentRoll: '',
+        verifiedBy: 'Registrar Office',
+      });
+      setShowModal(false);
+      fetchDocuments();
+    } catch (err) {
+      console.error('Error generating certificate:', err);
+    }
   };
 
-  const handleUploadFromPC = (e: React.FormEvent) => {
+  const handleUploadFromPC = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile) {
       setUploadError('Please select a document file from your computer file explorer.');
@@ -175,37 +192,33 @@ export const DocumentsPage: React.FC = () => {
       return;
     }
 
-    const newDoc: VaultDocument = {
-      id: `DOC-U${600 + documents.length + 1}`,
-      docName: uploadForm.docTitle.trim(),
-      studentName: uploadForm.studentName.trim(),
-      studentRoll: uploadForm.studentRoll.trim() || '1041',
-      issueDate: new Date().toISOString().split('T')[0],
-      verifiedBy: uploadForm.verifiedBy,
-      hash: `SHA256: ${Math.random().toString(36).substring(2, 8).toUpperCase()}...${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
-      status: 'VERIFIED',
-      isUploaded: true,
-      fileName: selectedFile.name,
-      fileSize: selectedFile.size,
-      fileType: selectedFile.type,
-      fileData: selectedFile.dataUrl,
-    };
-
-    const updated = [newDoc, ...documents];
-    setDocuments(updated);
     try {
-      localStorage.setItem('eduos_vault_documents', JSON.stringify(updated));
-    } catch {}
+      await API.post('/documents', {
+        docName: uploadForm.docTitle.trim(),
+        category: uploadForm.category,
+        studentName: uploadForm.studentName.trim(),
+        studentRoll: uploadForm.studentRoll.trim() || 'N/A',
+        verifiedBy: uploadForm.verifiedBy,
+        isUploaded: true,
+        fileName: selectedFile.name,
+        fileSize: selectedFile.size,
+        fileType: selectedFile.type,
+        fileData: selectedFile.dataUrl,
+      });
 
-    setSelectedFile(null);
-    setUploadForm({
-      docTitle: '',
-      category: 'Academic Marksheet / Transcript',
-      studentName: '',
-      studentRoll: '',
-      verifiedBy: 'Examination Board',
-    });
-    setShowModal(false);
+      setSelectedFile(null);
+      setUploadForm({
+        docTitle: '',
+        category: 'Academic Marksheet / Transcript',
+        studentName: '',
+        studentRoll: '',
+        verifiedBy: 'Examination Board',
+      });
+      setShowModal(false);
+      fetchDocuments();
+    } catch (err: any) {
+      setUploadError(err.response?.data?.message || 'Failed to upload document.');
+    }
   };
 
   const handleDownload = (doc: VaultDocument) => {
@@ -345,13 +358,14 @@ export const DocumentsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (!window.confirm('Delete this document from the vault?')) return;
-    const updated = documents.filter((d) => d.id !== id);
-    setDocuments(updated);
     try {
-      localStorage.setItem('eduos_vault_documents', JSON.stringify(updated));
-    } catch {}
+      await API.delete(`/documents/${id}`);
+      fetchDocuments();
+    } catch (err) {
+      console.error('Failed to delete document:', err);
+    }
   };
 
   const filtered = documents.filter(
@@ -461,7 +475,9 @@ export const DocumentsPage: React.FC = () => {
           <span className="text-xs font-bold text-slate-500">Verified Institutional Repository</span>
         </div>
 
-        {filtered.length === 0 ? (
+        {loadingDocs ? (
+          <div className="py-16 text-center text-xs font-bold text-slate-500">Loading documents from database...</div>
+        ) : filtered.length === 0 ? (
           <div className="py-16 text-center space-y-3">
             <FileText className="w-12 h-12 text-slate-300 mx-auto" />
             <h4 className="text-sm font-bold text-slate-800">No Documents in Vault</h4>
@@ -555,13 +571,15 @@ export const DocumentsPage: React.FC = () => {
                         >
                           {doc.isUploaded ? 'Download File' : 'Download PDF'}
                         </PillButton>
-                        <button
-                          onClick={() => handleDelete(doc.id)}
-                          className="p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          title="Remove from vault"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {!isStudentOrParent && (
+                          <button
+                            onClick={() => handleDelete(doc._id || doc.id)}
+                            className="p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            title="Remove from vault"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -314,14 +314,14 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
   const [roomStatusFilter, setRoomStatusFilter] = useState('ALL');
 
   const [roomForm, setRoomForm] = useState({
-    blockName: 'Tagore Boys Hostel (Block A)',
+    blockName: 'Block A',
     roomNo: '',
     floor: '1st Floor',
     roomType: 'Double',
     capacity: 2,
     amenities: 'Wi-Fi, Attached Bath, Study Table',
-    wardenName: 'Shri K. L. Sharma',
-    wardenPhone: '+91 98765 11111',
+    wardenName: '',
+    wardenPhone: '',
     curfewTime: '09:30 PM',
   });
   const [submittingRoom, setSubmittingRoom] = useState(false);
@@ -342,14 +342,14 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
       showNotification(res.data?.message || 'Room added to hostel inventory!');
       setShowRoomModal(false);
       setRoomForm({
-        blockName: 'Tagore Boys Hostel (Block A)',
+        blockName: 'Block A',
         roomNo: '',
         floor: '1st Floor',
         roomType: 'Double',
         capacity: 2,
         amenities: 'Wi-Fi, Attached Bath, Study Table',
-        wardenName: 'Shri K. L. Sharma',
-        wardenPhone: '+91 98765 11111',
+        wardenName: '',
+        wardenPhone: '',
         curfewTime: '09:30 PM',
       });
       fetchAllData();
@@ -2461,30 +2461,34 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {[
-                    'Tagore Boys Hostel (Block A)',
-                    'Sarojini Girls Hostel (Block B)',
-                    'Ramanujan Scholars (Block C)',
-                  ].map((blkName, idx) => {
-                    const blkRooms = rooms.filter((r) => r.blockName === blkName);
-                    const totalB = blkRooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
-                    const occB = blkRooms.reduce((sum, r) => sum + (r.occupied || 0), 0);
-                    const vacB = Math.max(0, totalB - occB);
-                    const warden = blkRooms[0]?.wardenName || (idx === 1 ? 'Mrs. Sunita Verma' : 'Shri K. L. Sharma');
-                    const curfew = blkRooms[0]?.curfewTime || (idx === 1 ? '09:00 PM' : '09:30 PM');
+                  {Array.from(new Set(rooms.map((r) => r.blockName).filter(Boolean))).length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-slate-400">
+                        No hostel blocks or rooms found in database. Add rooms to view block occupancy.
+                      </td>
+                    </tr>
+                  ) : (
+                    Array.from(new Set(rooms.map((r) => r.blockName).filter(Boolean))).map((blkName: string, idx) => {
+                      const blkRooms = rooms.filter((r) => r.blockName === blkName);
+                      const totalB = blkRooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
+                      const occB = blkRooms.reduce((sum, r) => sum + (r.occupied || 0), 0);
+                      const vacB = Math.max(0, totalB - occB);
+                      const warden = blkRooms.find((r) => r.wardenName)?.wardenName || 'Unassigned';
+                      const curfew = blkRooms.find((r) => r.curfewTime)?.curfewTime || '09:30 PM';
 
-                    return (
-                      <tr key={idx} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-3 font-bold text-slate-900">{blkName}</td>
-                        <td className="py-3 px-3 text-slate-700">{warden}</td>
-                        <td className="py-3 px-3 font-semibold text-slate-800">{blkRooms.length}</td>
-                        <td className="py-3 px-3 font-bold text-slate-900">{totalB}</td>
-                        <td className="py-3 px-3 text-emerald-700 font-bold">{occB}</td>
-                        <td className="py-3 px-3 text-blue-700 font-bold">{vacB}</td>
-                        <td className="py-3 px-3 font-mono text-slate-600">{curfew}</td>
-                      </tr>
-                    );
-                  })}
+                      return (
+                        <tr key={idx} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-3 font-bold text-slate-900">{blkName}</td>
+                          <td className="py-3 px-3 text-slate-700">{warden}</td>
+                          <td className="py-3 px-3 font-semibold text-slate-800">{blkRooms.length}</td>
+                          <td className="py-3 px-3 font-bold text-slate-900">{totalB}</td>
+                          <td className="py-3 px-3 text-emerald-700 font-bold">{occB}</td>
+                          <td className="py-3 px-3 text-blue-700 font-bold">{vacB}</td>
+                          <td className="py-3 px-3 font-mono text-slate-600">{curfew}</td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

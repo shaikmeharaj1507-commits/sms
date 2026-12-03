@@ -38,7 +38,7 @@ export const AttendanceReportPage: React.FC = () => {
   const presentCount = myAttendance?.presentCount || 0;
   const absentCount = myAttendance?.absentCount || 0;
   const lateCount = myAttendance?.lateCount || 0;
-  const percentage = myAttendance?.percentage ?? 100.0;
+  const percentage = totalDays > 0 && myAttendance?.percentage != null ? myAttendance.percentage : null;
   const records = myAttendance?.records || [];
 
   return (
@@ -65,8 +65,8 @@ export const AttendanceReportPage: React.FC = () => {
             <span className="text-xs font-bold text-slate-500 uppercase">Attendance Rate</span>
             <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-black text-slate-900 mt-2">{percentage}%</p>
-          <p className="text-[11px] font-semibold text-emerald-600 mt-1">Overall percentage</p>
+          <p className="text-2xl font-black text-slate-900 mt-2">{percentage !== null ? `${percentage}%` : 'Not Marked'}</p>
+          <p className="text-[11px] font-semibold text-emerald-600 mt-1">{percentage !== null ? 'Overall percentage' : 'Awaiting teacher entry'}</p>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">

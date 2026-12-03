@@ -33,21 +33,17 @@ export const ParentDashboard: React.FC = () => {
   const [assignments, setAssignments] = useState<any[]>([]);
   const [notices, setNotices] = useState<any[]>([]);
   const [teacherMessages, setTeacherMessages] = useState<any[]>([]);
-  const [selectedTeacherEmail, setSelectedTeacherEmail] = useState('sunita.rao@apexacademy.edu');
-  const [selectedTeacherName, setSelectedTeacherName] = useState('Dr. Sunita Rao');
-  const [selectedSubject, setSelectedSubject] = useState('Mathematics');
+  const [teachers, setTeachers] = useState<any[]>([]);
+  const [hostelRooms, setHostelRooms] = useState<any[]>([]);
+  const [transportRoutes, setTransportRoutes] = useState<any[]>([]);
+  const [selectedTeacherEmail, setSelectedTeacherEmail] = useState('');
+  const [selectedTeacherName, setSelectedTeacherName] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState('General Academics');
   const [quickReply, setQuickReply] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null);
 
-  const [submittedAssignments] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem('eduos_student_submissions');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [submittedAssignments, setSubmittedAssignments] = useState<Record<string, boolean>>({});
 
   const [loading, setLoading] = useState(true);
 
@@ -62,15 +58,19 @@ export const ParentDashboard: React.FC = () => {
       const type = s?.studentType || 'Day Scholar';
       localStorage.setItem('eduos_student_type', type);
 
-      const studentClass = s?.gradeClass || 'Grade 10';
-      const studentSection = s?.section || 'A';
+      const studentClass = s?.gradeClass || '';
+      const studentSection = s?.section || '';
       const studentEmail = s?.email || user?.studentEmail || user?.email;
 
-      // 2. Fetch live child data: Assignments, Notices, Parent-Teacher Messages
-      const [asgRes, notRes, msgRes] = await Promise.allSettled([
+      // 2. Fetch live child data: Assignments, Submissions, Notices, Messages, Teachers, Hostel & Transport
+      const [asgRes, subRes, notRes, msgRes, tchRes, roomRes, routeRes] = await Promise.allSettled([
         API.get('/assignments'),
+        API.get('/assignments/my-submissions'),
         API.get('/notices'),
         API.get('/communication/messages', { params: { studentEmail } }),
+        API.get('/teachers'),
+        API.get('/hostel/rooms'),
+        API.get('/transport/routes'),
       ]);
 
       if (asgRes.status === 'fulfilled') {
@@ -79,14 +79,24 @@ export const ParentDashboard: React.FC = () => {
           const matchClass =
             !a.gradeClass ||
             String(a.gradeClass).toUpperCase() === 'ALL' ||
-            String(a.gradeClass).toLowerCase().trim() === String(studentClass).toLowerCase().trim();
+            (studentClass && String(a.gradeClass).toLowerCase().trim() === String(studentClass).toLowerCase().trim());
           const matchSection =
             !a.section ||
             String(a.section).toUpperCase() === 'ALL' ||
-            String(a.section).toLowerCase().trim() === String(studentSection).toLowerCase().trim();
+            (studentSection && String(a.section).toLowerCase().trim() === String(studentSection).toLowerCase().trim());
           return matchClass && matchSection;
         });
         setAssignments(matching);
+      }
+
+      if (subRes.status === 'fulfilled') {
+        const subs = subRes.value.data.submissions || [];
+        const map: Record<string, boolean> = {};
+        subs.forEach((sub: any) => {
+          const id = sub.assignmentId?._id || sub.assignmentId;
+          if (id) map[String(id)] = true;
+        });
+        setSubmittedAssignments(map);
       }
 
       if (notRes.status === 'fulfilled') {
@@ -105,6 +115,24 @@ export const ParentDashboard: React.FC = () => {
 
       if (msgRes.status === 'fulfilled') {
         setTeacherMessages(msgRes.value.data?.messages || []);
+      }
+
+      if (tchRes.status === 'fulfilled') {
+        const list = tchRes.value.data?.teachers || [];
+        setTeachers(list);
+        if (list.length > 0 && !selectedTeacherEmail) {
+          setSelectedTeacherEmail(list[0].email);
+          setSelectedTeacherName(list[0].name);
+          setSelectedSubject(list[0].subject || 'General Academics');
+        }
+      }
+
+      if (roomRes.status === 'fulfilled') {
+        setHostelRooms(roomRes.value.data?.rooms || []);
+      }
+
+      if (routeRes.status === 'fulfilled') {
+        setTransportRoutes(routeRes.value.data?.routes || []);
       }
     } catch (err) {
       console.error('Error fetching parent portal records:', err);
@@ -167,11 +195,25 @@ export const ParentDashboard: React.FC = () => {
   };
 
   const childName = studentData?.name || 'Your Child';
-  const childClass = studentData?.gradeClass || 'Grade 10';
-  const childSection = studentData?.section || 'A';
+  const childClass = studentData?.gradeClass || '-';
+  const childSection = studentData?.section || '';
   const gradeDisplay = `${childClass}${childSection ? `-${childSection}` : ''}`;
-  const rollNo = studentData?.rollNo || '1041';
-  const attendancePercent = studentData?.attendancePercent !== undefined ? studentData.attendancePercent : 100;
+  const rollNo = studentData?.rollNo || '-';
+  const attendancePercent =
+    studentData?.attendancePercent !== undefined && studentData?.attendancePercent !== null
+      ? studentData.attendancePercent
+      : null;
+
+  const matchedRoom = hostelRooms.find(
+    (r: any) =>
+      (studentData?.hostelBlock && r.blockName === studentData.hostelBlock) ||
+      (studentData?.hostelRoom && r.roomNo === studentData.hostelRoom)
+  );
+  const matchedRoute = transportRoutes.find(
+    (r: any) =>
+      (studentData?.busRoute && r.routeName === studentData.busRoute) ||
+      (studentData?.busNumber && r.busNumber === studentData.busNumber)
+  );
 
 
 
@@ -191,7 +233,7 @@ export const ParentDashboard: React.FC = () => {
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
             Ward: <strong>{childName}</strong> • {gradeDisplay} • Roll No: {rollNo} • Student ID:{' '}
-            {studentData?.studentId || 'STU-1001'}
+            {studentData?.studentId || '-'}
           </p>
         </div>
 
@@ -228,7 +270,7 @@ export const ParentDashboard: React.FC = () => {
             </div>
             <div className="p-3 bg-slate-50 rounded-xl">
               <span className="text-slate-400 font-bold uppercase text-[10px] block">Student ID</span>
-              <span className="font-bold text-emerald-700 mt-0.5 block">{studentData?.studentId || 'STU-1001'}</span>
+              <span className="font-bold text-emerald-700 mt-0.5 block">{studentData?.studentId || '-'}</span>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl">
               <span className="text-slate-400 font-bold uppercase text-[10px] block">Class & Section</span>
@@ -259,7 +301,7 @@ export const ParentDashboard: React.FC = () => {
             <div className="p-3 bg-slate-50 rounded-xl">
               <span className="text-slate-400 font-bold uppercase text-[10px] block">Residential Address</span>
               <span className="font-semibold text-slate-800 mt-0.5 block truncate">
-                {studentData?.address || 'Institutional Campus Hostels'}
+                {studentData?.address || 'Not provided'}
               </span>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl">
@@ -282,14 +324,14 @@ export const ParentDashboard: React.FC = () => {
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block">Campus Hostel</span>
                 <span className="font-bold text-purple-700 mt-0.5 block truncate">
-                  {studentData?.hostelBlock ? `${studentData.hostelBlock} • ${studentData.hostelRoom || 'Room 204'}` : 'Tagore Hostel • Room 204'}
+                  {studentData?.hostelBlock ? `${studentData.hostelBlock}${studentData.hostelRoom ? ` • ${studentData.hostelRoom}` : ''}` : 'Not assigned'}
                 </span>
               </div>
             ) : (
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block">Allocated Bus Route</span>
                 <span className="font-bold text-amber-700 mt-0.5 block truncate">
-                  {studentData?.busRoute || 'Route 4 — City Center'}
+                  {studentData?.busRoute || 'Not assigned'}
                 </span>
               </div>
             )}
@@ -301,9 +343,9 @@ export const ParentDashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Child Attendance"
-          value={`${attendancePercent}%`}
+          value={attendancePercent !== null ? `${attendancePercent}%` : 'Not Marked'}
           icon={<CheckSquare className="w-6 h-6" />}
-          badgeText={attendancePercent >= 75 ? 'Good Standing' : 'Needs Attention'}
+          badgeText={attendancePercent === null ? 'Awaiting Faculty' : attendancePercent >= 75 ? 'Good Standing' : 'Needs Attention'}
           colorScheme="green"
         />
         <StatCard
@@ -411,27 +453,23 @@ export const ParentDashboard: React.FC = () => {
                 onChange={(e) => {
                   const email = e.target.value;
                   setSelectedTeacherEmail(email);
-                  const names: Record<string, { name: string; subject: string }> = {
-                    'sunita.rao@apexacademy.edu': { name: 'Dr. Sunita Rao', subject: 'Mathematics' },
-                    'vikram.sharma@apexacademy.edu': { name: 'Mr. Vikram Sharma', subject: 'Physics' },
-                    'kavita.patel@apexacademy.edu': { name: 'Mrs. Kavita Patel', subject: 'Chemistry' },
-                    'rajesh.anand@apexacademy.edu': { name: 'Mr. Rajesh Anand', subject: 'English' },
-                    'amit.kumar@apexacademy.edu': { name: 'Dr. Amit Kumar', subject: 'Computer Science' },
-                    'principal@apexacademy.edu': { name: 'Dr. Ramesh Admin', subject: 'Principal / Administration' },
-                  };
-                  if (names[email]) {
-                    setSelectedTeacherName(names[email].name);
-                    setSelectedSubject(names[email].subject);
+                  const found = teachers.find((t: any) => t.email === email);
+                  if (found) {
+                    setSelectedTeacherName(found.name);
+                    setSelectedSubject(found.subject || 'General Academics');
                   }
                 }}
                 className="px-2 py-1 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:border-emerald-500"
               >
-                <option value="sunita.rao@apexacademy.edu">Dr. Sunita Rao (Mathematics)</option>
-                <option value="vikram.sharma@apexacademy.edu">Mr. Vikram Sharma (Physics)</option>
-                <option value="kavita.patel@apexacademy.edu">Mrs. Kavita Patel (Chemistry)</option>
-                <option value="rajesh.anand@apexacademy.edu">Mr. Rajesh Anand (English)</option>
-                <option value="amit.kumar@apexacademy.edu">Dr. Amit Kumar (Computer Science)</option>
-                <option value="principal@apexacademy.edu">Dr. Ramesh Admin (Principal)</option>
+                {teachers.length === 0 ? (
+                  <option value="">No faculty available</option>
+                ) : (
+                  teachers.map((t: any) => (
+                    <option key={t._id || t.email} value={t.email}>
+                      {t.name} ({t.subject || 'Faculty'})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
@@ -567,22 +605,22 @@ export const ParentDashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             <div className="p-4 rounded-2xl bg-purple-50/80 border border-purple-200/60 space-y-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-purple-700">Residential Quarters</span>
-              <p className="text-sm font-black text-slate-900">{studentData?.hostelBlock || 'Tagore Boys Hostel (Block A)'}</p>
-              <p className="text-xs font-bold text-purple-800">{studentData?.hostelRoom || 'Room 204'} • Bed 1</p>
+              <p className="text-sm font-black text-slate-900">{studentData?.hostelBlock || 'Not assigned'}</p>
+              <p className="text-xs font-bold text-purple-800">{studentData?.hostelRoom || 'Room pending allocation'}</p>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Chief Warden Contact</span>
-              <p className="text-sm font-bold text-slate-900">Shri K. L. Sharma</p>
+              <p className="text-sm font-bold text-slate-900">{matchedRoom?.wardenName || 'Hostel Administration'}</p>
               <p className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 mt-0.5">
-                <Phone className="w-3 h-3 text-emerald-600" /> +91 98765 11111
+                <Phone className="w-3 h-3 text-emerald-600" /> {matchedRoom?.wardenPhone || 'Contact via portal notices'}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Curfew & Dining Timings</span>
-              <p className="text-sm font-bold text-slate-900">Curfew: 09:30 PM</p>
-              <p className="text-xs font-semibold text-slate-600">Dinner: 08:00 PM - 09:30 PM (Mess Hall)</p>
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Room Capacity & Type</span>
+              <p className="text-sm font-bold text-slate-900">{matchedRoom ? `${matchedRoom.type || 'Standard'} (${matchedRoom.capacity} beds)` : 'Standard Hostel Room'}</p>
+              <p className="text-xs font-semibold text-slate-600">Status: {matchedRoom?.status || (studentData?.hostelRoom ? 'Allocated' : 'Pending')}</p>
             </div>
           </div>
         </ElevatedCard>
@@ -604,22 +642,22 @@ export const ParentDashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/60 space-y-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-amber-700">Allocated Fleet Route</span>
-              <p className="text-sm font-black text-slate-900">{studentData?.busRoute || 'Route 4 — City Center to Main Campus'}</p>
-              <p className="text-xs font-bold text-amber-800">Bus: {studentData?.busNumber || 'DL-01-AB-1042'}</p>
+              <p className="text-sm font-black text-slate-900">{studentData?.busRoute || 'Not assigned'}</p>
+              <p className="text-xs font-bold text-amber-800">Bus: {studentData?.busNumber || matchedRoute?.busNumber || 'Not assigned'}</p>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Route Driver & Contact</span>
-              <p className="text-sm font-bold text-slate-900">Ramesh Kumar</p>
+              <p className="text-sm font-bold text-slate-900">{matchedRoute?.driverName || 'Transport Desk'}</p>
               <p className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 mt-0.5">
-                <Phone className="w-3 h-3 text-emerald-600" /> +91 98765 00001
+                <Phone className="w-3 h-3 text-emerald-600" /> {matchedRoute?.driverPhone || 'Contact via transport desk'}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Pickup & Drop Timings</span>
-              <p className="text-sm font-bold text-slate-900">Morning Pickup: 07:25 AM</p>
-              <p className="text-xs font-semibold text-slate-600">Evening Drop: 03:45 PM (Gate 1)</p>
+              <p className="text-sm font-bold text-slate-900">Morning Pickup: {matchedRoute?.morningPickup || 'Per route schedule'}</p>
+              <p className="text-xs font-semibold text-slate-600">Evening Drop: {matchedRoute?.eveningDrop || 'Campus gate'}</p>
             </div>
           </div>
         </ElevatedCard>

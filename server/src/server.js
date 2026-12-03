@@ -38,8 +38,8 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(morgan('dev'));
 
 // Health check endpoint with real MongoDB status
@@ -86,6 +86,11 @@ const libraryRoutes = require('./routes/libraryRoutes');
 const hostelRoutes = require('./routes/hostelRoutes');
 const financeRoutes = require('./routes/financeRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const academicRoutes = require('./routes/academicRoutes');
+const admissionRoutes = require('./routes/admissionRoutes');
+const examRoutes = require('./routes/examRoutes');
+const documentRoutes = require('./routes/documentRoutes');
+const transportRoutes = require('./routes/transportRoutes');
 const Institution = require('./models/Institution');
 
 // API Routes Base Endpoint
@@ -123,6 +128,11 @@ app.use('/api/v1/library', libraryRoutes);
 app.use('/api/v1/hostel', hostelRoutes);
 app.use('/api/v1/finance', financeRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/academics', academicRoutes);
+app.use('/api/v1/admissions', admissionRoutes);
+app.use('/api/v1/exams', examRoutes);
+app.use('/api/v1/documents', documentRoutes);
+app.use('/api/v1/transport', transportRoutes);
 
 // 404 Route Handler
 app.use((req, res, next) => {

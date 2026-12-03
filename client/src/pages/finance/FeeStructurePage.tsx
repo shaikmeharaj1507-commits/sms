@@ -12,8 +12,14 @@ import {
   AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 
 export const FeeStructurePage: React.FC = () => {
+  const { user } = useAuth();
+  const canManageSlabs = Boolean(
+    user && ['INSTITUTION_ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'].includes(String(user.role).toUpperCase())
+  );
+
   const [structures, setStructures] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -26,13 +32,10 @@ export const FeeStructurePage: React.FC = () => {
     academicYear: '2026-2027',
     gradeClass: 'Grade 10',
     frequency: 'ANNUAL',
-    dueDate: '2026-12-20',
+    dueDate: new Date().toISOString().split('T')[0],
     lateFinePerDay: 50,
     heads: [
-      { name: 'Tuition Fee', amount: 35000 },
-      { name: 'Laboratory & Science Fee', amount: 8000 },
-      { name: 'Library & Digital Resources', amount: 3000 },
-      { name: 'Extra-Curricular & Sports', amount: 4000 },
+      { name: 'Tuition Fee', amount: 0 },
     ],
   });
 
@@ -55,6 +58,19 @@ export const FeeStructurePage: React.FC = () => {
 
   useEffect(() => {
     fetchStructures();
+
+    const handleSync = () => fetchStructures();
+    window.addEventListener('focus', handleSync);
+    window.addEventListener('eduos_fee_structures_updated', handleSync);
+    window.addEventListener('storage', handleSync);
+    const timer = setInterval(fetchStructures, 15000);
+
+    return () => {
+      window.removeEventListener('focus', handleSync);
+      window.removeEventListener('eduos_fee_structures_updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+      clearInterval(timer);
+    };
   }, []);
 
   const handleAddHead = () => {
@@ -88,22 +104,19 @@ export const FeeStructurePage: React.FC = () => {
     setSubmitting(true);
     try {
       const res = await API.post('/finance/fee-structures', form);
-      showToast(res.data?.message || 'Fee structure created successfully!');
+      showToast(res.data?.message || 'Fee structure uploaded successfully!');
       setShowCreateModal(false);
       setForm({
         name: '',
         academicYear: '2026-2027',
         gradeClass: 'Grade 10',
         frequency: 'ANNUAL',
-        dueDate: '2026-12-20',
+        dueDate: new Date().toISOString().split('T')[0],
         lateFinePerDay: 50,
-        heads: [
-          { name: 'Tuition Fee', amount: 35000 },
-          { name: 'Laboratory & Science Fee', amount: 8000 },
-          { name: 'Library & Digital Resources', amount: 3000 },
-          { name: 'Extra-Curricular & Sports', amount: 4000 },
-        ],
+        heads: [{ name: 'Tuition Fee', amount: 0 }],
       });
+      localStorage.setItem('eduos_fee_sync_ts', String(Date.now()));
+      window.dispatchEvent(new Event('eduos_fee_structures_updated'));
       fetchStructures();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to create fee structure.', 'error');
@@ -148,8 +161,10 @@ export const FeeStructurePage: React.FC = () => {
             <Building2 className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight">Institutional Fee Structure & Slabs</h1>
-            <p className="text-xs text-slate-500 font-medium">Grade-wise annual tuition, lab charges, examination dues, and installment policies</p>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Institutional Fee Structure</h1>
+            <p className="text-xs text-slate-500 font-semibold mt-0.5">
+              Live fee structures uploaded by Institution Administration (INR ₹)
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -161,14 +176,16 @@ export const FeeStructurePage: React.FC = () => {
           >
             Refresh
           </PillButton>
-          <PillButton
-            variant="green"
-            size="sm"
-            icon={<Plus className="w-4 h-4" />}
-            onClick={() => setShowCreateModal(true)}
-          >
-            Define New Fee Slab
-          </PillButton>
+          {canManageSlabs && (
+            <PillButton
+              variant="green"
+              size="sm"
+              icon={<Plus className="w-4 h-4" />}
+              onClick={() => setShowCreateModal(true)}
+            >
+              Upload Fee Structure
+            </PillButton>
+          )}
         </div>
       </div>
 
@@ -178,8 +195,12 @@ export const FeeStructurePage: React.FC = () => {
       ) : structures.length === 0 ? (
         <div className="py-12 text-center space-y-2 text-slate-500 bg-white rounded-3xl border border-slate-100 p-8">
           <Building2 className="w-10 h-10 text-slate-300 mx-auto" />
-          <p className="text-xs font-bold text-slate-800">No fee structures configured.</p>
-          <p className="text-xs text-slate-400">Click &quot;Define New Fee Slab&quot; to establish an institutional fee plan.</p>
+          <p className="text-xs font-bold text-slate-800">No fee structures uploaded by Administration yet.</p>
+          <p className="text-xs text-slate-400">
+            {canManageSlabs
+              ? 'Click "Upload Fee Structure" above to publish a fee plan.'
+              : 'Fee plans uploaded by the Institution Admin will appear here automatically.'}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -202,7 +223,7 @@ export const FeeStructurePage: React.FC = () => {
                   {tier.heads && tier.heads.map((h: any, i: number) => (
                     <div key={i} className="flex justify-between py-1 text-slate-600">
                       <span>{h.name}</span>
-                      <span className="font-bold text-slate-800">${Number(h.amount).toLocaleString()}</span>
+                      <span className="font-bold text-slate-800">₹{Number(h.amount).toLocaleString()}</span>
                     </div>
                   ))}
                 </div>
@@ -211,24 +232,26 @@ export const FeeStructurePage: React.FC = () => {
               <div>
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Annual Fee</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Fee (INR)</span>
                     <span className="text-lg font-black text-slate-900">
-                      ${(tier.totalAmount || 0).toLocaleString()}
+                      ₹{(tier.totalAmount || 0).toLocaleString()}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] text-slate-400 block text-right">
                       Due: {tier.dueDate}
-                      <span className="block text-amber-700 font-semibold">Fine: ${tier.lateFinePerDay}/day</span>
+                      <span className="block text-amber-700 font-semibold">Fine: ₹{tier.lateFinePerDay}/day</span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteStructure(tier._id)}
-                      className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                      title="Delete Slab"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {canManageSlabs && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteStructure(tier._id)}
+                        className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        title="Delete Fee Structure"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -353,7 +376,7 @@ export const FeeStructurePage: React.FC = () => {
 
                 <div className="pt-2 flex justify-between font-bold text-slate-900 text-xs">
                   <span>Calculated Total Annual Fee:</span>
-                  <span className="text-sm font-black text-emerald-800">${totalCalculatedAmount.toLocaleString()}</span>
+                  <span className="text-sm font-black text-emerald-800">₹{totalCalculatedAmount.toLocaleString()}</span>
                 </div>
               </div>
 

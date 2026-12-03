@@ -42,14 +42,9 @@ export const StudentDashboard: React.FC = () => {
     return current === 'Sunday' ? 'Monday' : current;
   });
   const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null);
-  const [submittedAssignments, setSubmittedAssignments] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem('eduos_student_submissions');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [submittedAssignments, setSubmittedAssignments] = useState<Record<string, boolean>>({});
+  const [hostelRooms, setHostelRooms] = useState<any[]>([]);
+  const [transportRoutes, setTransportRoutes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -60,17 +55,17 @@ export const StudentDashboard: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    gradeClass: 'Grade 10',
-    section: 'A',
+    gradeClass: '',
+    section: '',
     rollNo: '',
     parentName: '',
     address: '',
     studentType: 'Day Scholar',
-    busRoute: 'Route 4 — City Center to Main Campus',
-    busNumber: 'DL-01-AB-1042',
+    busRoute: '',
+    busNumber: '',
     busStop: '',
-    hostelBlock: 'Tagore Boys Hostel (Block A)',
-    hostelRoom: 'Room 204',
+    hostelBlock: '',
+    hostelRoom: '',
   });
 
   const fetchStudentData = async () => {
@@ -84,34 +79,51 @@ export const StudentDashboard: React.FC = () => {
         setFormData({
           name: s.name || user?.name || '',
           phone: s.phone || user?.phone || '',
-          gradeClass: s.gradeClass || 'Grade 10',
-          section: s.section || 'A',
-          rollNo: s.rollNo || '1041',
+          gradeClass: s.gradeClass || '',
+          section: s.section || '',
+          rollNo: s.rollNo || '',
           parentName: s.parentName === 'Not specified' ? '' : s.parentName || '',
           address: s.address || '',
           studentType: type,
-          busRoute: s.busRoute || 'Route 4 — City Center to Main Campus',
-          busNumber: s.busNumber || 'DL-01-AB-1042',
+          busRoute: s.busRoute || '',
+          busNumber: s.busNumber || '',
           busStop: s.busStop || s.address || '',
-          hostelBlock: s.hostelBlock || 'Tagore Boys Hostel (Block A)',
-          hostelRoom: s.hostelRoom || 'Room 204',
+          hostelBlock: s.hostelBlock || '',
+          hostelRoom: s.hostelRoom || '',
         });
         localStorage.setItem('eduos_student_type', type);
       }
 
-      const studentClass = s?.gradeClass || 'Grade 10';
-      const studentSection = s?.section || 'A';
+      const studentClass = s?.gradeClass || '';
+      const studentSection = s?.section || '';
 
-      // Fetch all live teacher uploads in parallel:
-      // 1. Attendance records marked by teachers
-      // 2. Timetable periods allocated by faculty
-      // 3. Coursework/assignments posted by teachers
-      // 4. Circulars/notices posted by faculty
-      const [timeRes, asgRes, notRes] = await Promise.allSettled([
+      // Fetch live database collections in parallel
+      const [timeRes, asgRes, subRes, notRes, roomRes, routeRes] = await Promise.allSettled([
         API.get('/timetable', { params: { gradeClass: studentClass, section: studentSection } }),
         API.get('/assignments'),
+        API.get('/assignments/my-submissions'),
         API.get('/notices'),
+        API.get('/hostel/rooms'),
+        API.get('/transport/routes'),
       ]);
+
+      if (subRes.status === 'fulfilled') {
+        const subs = subRes.value.data.submissions || [];
+        const map: Record<string, boolean> = {};
+        subs.forEach((sub: any) => {
+          const id = sub.assignmentId?._id || sub.assignmentId;
+          if (id) map[String(id)] = true;
+        });
+        setSubmittedAssignments(map);
+      }
+
+      if (roomRes.status === 'fulfilled') {
+        setHostelRooms(roomRes.value.data?.rooms || []);
+      }
+
+      if (routeRes.status === 'fulfilled') {
+        setTransportRoutes(routeRes.value.data?.routes || []);
+      }
 
       if (timeRes.status === 'fulfilled') {
         const allTimetable = timeRes.value.data.timetable || [];
@@ -232,22 +244,37 @@ export const StudentDashboard: React.FC = () => {
     }
   };
 
-  const toggleAssignmentSubmission = (id: string) => {
-    const updated = {
-      ...submittedAssignments,
-      [id]: !submittedAssignments[id],
-    };
-    setSubmittedAssignments(updated);
+  const toggleAssignmentSubmission = async (id: string) => {
     try {
-      localStorage.setItem('eduos_student_submissions', JSON.stringify(updated));
-    } catch {}
+      await API.post(`/assignments/${id}/submit`, {
+        remarks: 'Submitted via Student Portal',
+      });
+      setSubmittedAssignments((prev) => ({
+        ...prev,
+        [id]: true,
+      }));
+    } catch (err) {
+      console.error('Failed to submit assignment:', err);
+    }
   };
 
   const studentName = studentData?.name || user?.name || 'Student';
-  const studentClass = studentData?.gradeClass || 'Grade 10';
-  const studentSection = studentData?.section || 'A';
+  const studentClass = studentData?.gradeClass || '-';
+  const studentSection = studentData?.section || '';
   const gradeDisplay = `${studentClass}${studentSection ? `-${studentSection}` : ''}`;
-  const rollNo = studentData?.rollNo || '1041';
+  const rollNo = studentData?.rollNo || '-';
+
+  const matchedRoom = hostelRooms.find(
+    (r: any) =>
+      (studentData?.hostelBlock && r.blockName === studentData.hostelBlock) ||
+      (studentData?.hostelRoom && r.roomNo === studentData.hostelRoom)
+  );
+  const matchedRoute = transportRoutes.find(
+    (r: any) =>
+      (studentData?.busRoute && r.routeName === studentData.busRoute) ||
+      (studentData?.busNumber && r.busNumber === studentData.busNumber)
+  );
+  const uniqueHostelBlocks = Array.from(new Set(hostelRooms.map((r: any) => r.blockName).filter(Boolean)));
 
   // Filter timetable strictly to student's class and section
   const studentTimetable = timetablePeriods.filter(
@@ -277,7 +304,7 @@ export const StudentDashboard: React.FC = () => {
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
             {studentName} • {gradeDisplay} • Roll No: {rollNo} • Student ID:{' '}
-            {studentData?.studentId || 'STU-1001'}
+            {studentData?.studentId || '-'}
           </p>
         </div>
 
@@ -497,14 +524,23 @@ export const StudentDashboard: React.FC = () => {
                       </label>
                       <select
                         value={formData.busRoute}
-                        onChange={(e) => setFormData({ ...formData, busRoute: e.target.value })}
+                        onChange={(e) => {
+                          const routeName = e.target.value;
+                          const matched = transportRoutes.find((r: any) => r.routeName === routeName);
+                          setFormData({
+                            ...formData,
+                            busRoute: routeName,
+                            busNumber: matched?.busNumber || formData.busNumber,
+                          });
+                        }}
                         className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                       >
-                        <option value="Route 4 — City Center to Main Campus">Route 4 — City Center to Main Campus (Bus DL-01-AB-1042)</option>
-                        <option value="Route 8 — South Extension Express">Route 8 — South Extension Express (Bus DL-01-AB-1045)</option>
-                        <option value="Route 12 — Green Park Express">Route 12 — Green Park Express (Bus DL-01-AB-1050)</option>
-                        <option value="Route 15 — Rohini & Pitampura Line">Route 15 — Rohini & Pitampura Line (Bus DL-01-AB-1055)</option>
-                        <option value="Route 22 — Dwarka & Janakpuri Line">Route 22 — Dwarka & Janakpuri Line (Bus DL-01-AB-1062)</option>
+                        <option value="">-- Select Transport Route --</option>
+                        {transportRoutes.map((r: any) => (
+                          <option key={r._id} value={r.routeName}>
+                            {r.routeName} {r.busNumber ? `(${r.busNumber})` : ''}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div>
@@ -531,9 +567,12 @@ export const StudentDashboard: React.FC = () => {
                         onChange={(e) => setFormData({ ...formData, hostelBlock: e.target.value })}
                         className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                       >
-                        <option value="Tagore Boys Hostel (Block A)">Tagore Boys Hostel (Block A)</option>
-                        <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls Hostel (Block B)</option>
-                        <option value="Ramanujan Scholars Hostel (Block C)">Ramanujan Scholars Hostel (Block C)</option>
+                        <option value="">-- Select Hostel Block --</option>
+                        {uniqueHostelBlocks.map((block: string) => (
+                          <option key={block} value={block}>
+                            {block}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div>
@@ -633,14 +672,14 @@ export const StudentDashboard: React.FC = () => {
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block">Hostel Residency</span>
                 <span className="font-bold text-purple-700 mt-0.5 block truncate">
-                  {studentData?.hostelBlock ? `${studentData.hostelBlock} • ${studentData.hostelRoom || 'Room 204'}` : 'Tagore Hostel • Room 204'}
+                  {studentData?.hostelBlock ? `${studentData.hostelBlock}${studentData.hostelRoom ? ` • ${studentData.hostelRoom}` : ''}` : 'Not assigned'}
                 </span>
               </div>
             ) : (
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block">Allocated Bus Route</span>
                 <span className="font-bold text-amber-700 mt-0.5 block truncate">
-                  {studentData?.busRoute || 'Route 4 — City Center'}
+                  {studentData?.busRoute || 'Not assigned'}
                 </span>
               </div>
             )}
@@ -899,22 +938,22 @@ export const StudentDashboard: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
               <div className="p-4 rounded-2xl bg-purple-50/80 border border-purple-200/60 space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-wider text-purple-700">Residential Quarters</span>
-                <p className="text-sm font-black text-slate-900">{studentData?.hostelBlock || 'Tagore Boys Hostel (Block A)'}</p>
-                <p className="text-xs font-bold text-purple-800">{studentData?.hostelRoom || 'Room 204'} • Bed 1</p>
+                <p className="text-sm font-black text-slate-900">{studentData?.hostelBlock || 'Not assigned'}</p>
+                <p className="text-xs font-bold text-purple-800">{studentData?.hostelRoom || 'Room pending allocation'}</p>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Chief Warden Contact</span>
-                <p className="text-sm font-bold text-slate-900">Shri K. L. Sharma</p>
+                <p className="text-sm font-bold text-slate-900">{matchedRoom?.wardenName || 'Hostel Administration'}</p>
                 <p className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 mt-0.5">
-                  <Phone className="w-3 h-3 text-emerald-600" /> +91 98765 11111
+                  <Phone className="w-3 h-3 text-emerald-600" /> {matchedRoom?.wardenPhone || 'Contact via portal notices'}
                 </p>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Curfew & Dining Timings</span>
-                <p className="text-sm font-bold text-slate-900">Curfew: 09:30 PM</p>
-                <p className="text-xs font-semibold text-slate-600">Dinner: 08:00 PM - 09:30 PM (Mess Hall)</p>
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Room Capacity & Status</span>
+                <p className="text-sm font-bold text-slate-900">{matchedRoom ? `${matchedRoom.type || 'Standard'} (${matchedRoom.capacity} beds)` : 'Standard Hostel Room'}</p>
+                <p className="text-xs font-semibold text-slate-600">Status: {matchedRoom?.status || (studentData?.hostelRoom ? 'Allocated' : 'Pending')}</p>
               </div>
             </div>
           </ElevatedCard>
@@ -936,22 +975,22 @@ export const StudentDashboard: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
               <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/60 space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-wider text-amber-700">Allocated Fleet Route</span>
-                <p className="text-sm font-black text-slate-900">{studentData?.busRoute || 'Route 4 — City Center to Main Campus'}</p>
-                <p className="text-xs font-bold text-amber-800">Bus: {studentData?.busNumber || 'DL-01-AB-1042'}</p>
+                <p className="text-sm font-black text-slate-900">{studentData?.busRoute || 'Not assigned'}</p>
+                <p className="text-xs font-bold text-amber-800">Bus: {studentData?.busNumber || matchedRoute?.busNumber || 'Not assigned'}</p>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Route Driver & Contact</span>
-                <p className="text-sm font-bold text-slate-900">Ramesh Kumar</p>
+                <p className="text-sm font-bold text-slate-900">{matchedRoute?.driverName || 'Transport Desk'}</p>
                 <p className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 mt-0.5">
-                  <Phone className="w-3 h-3 text-emerald-600" /> +91 98765 00001
+                  <Phone className="w-3 h-3 text-emerald-600" /> {matchedRoute?.driverPhone || 'Contact via transport desk'}
                 </p>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Pickup & Drop Timings</span>
-                <p className="text-sm font-bold text-slate-900">Morning Pickup: 07:25 AM</p>
-                <p className="text-xs font-semibold text-slate-600">Evening Drop: 03:45 PM (Gate 1)</p>
+                <p className="text-sm font-bold text-slate-900">Morning Pickup: {matchedRoute?.morningPickup || 'Per route schedule'}</p>
+                <p className="text-xs font-semibold text-slate-600">Evening Drop: {matchedRoute?.eveningDrop || 'Campus gate'}</p>
               </div>
             </div>
           </ElevatedCard>

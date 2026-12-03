@@ -5,8 +5,10 @@ import { PillButton } from '../../components/ui/PillButton';
 import {
   ArrowLeft,
   Save,
-  CheckCircle2
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
+import API from '../../services/api';
 
 export const AdmissionsApplicationFormPage: React.FC = () => {
   const navigate = useNavigate();
@@ -23,14 +25,36 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
   const [parentPhone, setParentPhone] = useState('');
   const [address, setAddress] = useState('');
 
-  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedMsg, setSubmittedMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => {
-      navigate('/admissions/applications');
-    }, 1500);
+    setSubmitting(true);
+    setErrorMsg('');
+    try {
+      const res = await API.post('/admissions', {
+        applicantName,
+        dob,
+        gender,
+        applyingFor: applyingForGrade,
+        previousSchool,
+        previousMarks,
+        parentName,
+        parentEmail,
+        parentPhone,
+        address,
+      });
+      setSubmittedMsg(res.data?.message || 'Application submitted successfully!');
+      setTimeout(() => {
+        navigate('/admissions/applications');
+      }, 1200);
+    } catch (err: any) {
+      setErrorMsg(err.response?.data?.message || 'Failed to submit application.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -44,15 +68,21 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
         </button>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">New Student Admission Application</h1>
         <p className="text-xs font-semibold text-slate-500 mt-0.5">
-          Intake application form for academic session 2026-27
+          Intake application form for current academic session
         </p>
       </div>
 
       <ElevatedCard hoverable={false}>
-        {submitted && (
+        {submittedMsg && (
           <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            Application submitted successfully with tracking ID ADM-2026-005! Redirecting...
+            {submittedMsg} Redirecting...
+          </div>
+        )}
+        {errorMsg && (
+          <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-rose-600" />
+            {errorMsg}
           </div>
         )}
 
@@ -65,19 +95,19 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Applicant Full Name</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Applicant Full Name *</label>
                 <input
                   type="text"
                   required
                   value={applicantName}
                   onChange={(e) => setApplicantName(e.target.value)}
-                  placeholder="e.g. Ishaan Verma"
+                  placeholder="Enter applicant full name"
                   className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Applying For Grade / Stream</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Applying For Grade / Stream *</label>
                 <select
                   value={applyingForGrade}
                   onChange={(e) => setApplyingForGrade(e.target.value)}
@@ -117,19 +147,19 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Previous School Attended</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Previous School Attended *</label>
                 <input
                   type="text"
                   required
                   value={previousSchool}
                   onChange={(e) => setPreviousSchool(e.target.value)}
-                  placeholder="e.g. St. Xavier High School"
+                  placeholder="Enter previous school name"
                   className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Previous Year Aggregate %</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Previous Year Aggregate % *</label>
                 <input
                   type="text"
                   required
@@ -150,19 +180,19 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Guardian Full Name</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Guardian Full Name *</label>
                 <input
                   type="text"
                   required
                   value={parentName}
                   onChange={(e) => setParentName(e.target.value)}
-                  placeholder="e.g. Sunil Verma"
+                  placeholder="Enter parent or guardian name"
                   className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Contact Phone</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Contact Phone *</label>
                 <input
                   type="text"
                   required
@@ -174,7 +204,7 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Contact Email</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Contact Email *</label>
                 <input
                   type="email"
                   required
@@ -211,9 +241,10 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
               type="submit"
               variant="green"
               size="md"
+              disabled={submitting}
               icon={<Save className="w-4 h-4" />}
             >
-              Submit Application
+              {submitting ? 'Submitting...' : 'Submit Application'}
             </PillButton>
           </div>
         </form>

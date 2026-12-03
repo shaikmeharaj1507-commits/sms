@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
-import { Search, Plus, Filter, Eye, Trash2, RefreshCw } from 'lucide-react';
+import { Search, Plus, Filter, Eye, Edit3, Trash2, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -17,10 +17,19 @@ export const StudentListPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('ALL');
   const [assignedClassLabel, setAssignedClassLabel] = useState<string | null>(null);
+  const [availableGrades, setAvailableGrades] = useState<string[]>([]);
   const navigate = useNavigate();
 
   // For teachers: automatically default to their assigned class from administration
   useEffect(() => {
+    API.get('/academics/classes')
+      .then((res) => {
+        const clsList = res.data?.data || res.data?.classes || [];
+        const grades = Array.from(new Set(clsList.map((c: any) => c.grade).filter(Boolean))) as string[];
+        if (grades.length > 0) setAvailableGrades(grades);
+      })
+      .catch(() => {});
+
     if (isTeacher && user?.email) {
       API.get('/allocations', { params: { teacherEmail: user.email } })
         .then((res) => {
@@ -119,9 +128,9 @@ export const StudentListPage: React.FC = () => {
               className="px-3 py-2 text-xs font-semibold rounded-full border border-slate-200 bg-white focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="ALL">All Grades / Programs</option>
-              <option value="Grade 10">Grade 10</option>
-              <option value="Grade 8">Grade 8</option>
-              <option value="Grade 11">Grade 11</option>
+              {Array.from(new Set([...availableGrades, ...students.map((s) => s.gradeClass).filter(Boolean)])).map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -161,7 +170,13 @@ export const StudentListPage: React.FC = () => {
                     <td className="py-3.5 px-4">{stu.rollNo}</td>
                     <td className="py-3.5 px-4">{stu.gradeClass} {stu.section ? `- ${stu.section}` : ''}</td>
                     <td className="py-3.5 px-4">{stu.parentName}</td>
-                    <td className="py-3.5 px-4 font-bold text-emerald-700">{stu.attendancePercent}%</td>
+                    <td className="py-3.5 px-4">
+                      {stu.attendancePercent !== null && stu.attendancePercent !== undefined ? (
+                        <span className="font-bold text-emerald-700">{stu.attendancePercent}%</span>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-slate-400">Not Marked</span>
+                      )}
+                    </td>
                     <td className="py-3.5 px-4">
                       <Badge variant={stu.status === 'Active' ? 'green' : 'amber'}>
                         {stu.status}
@@ -171,15 +186,24 @@ export const StudentListPage: React.FC = () => {
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => navigate(`/students/${stu.studentId}`)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-all"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-all cursor-pointer"
                           title="View Profile"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
                         {isAdmin && (
                           <button
+                            onClick={() => navigate(`/students/${stu.studentId}?edit=true`)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-all cursor-pointer"
+                            title="Edit Student"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {isAdmin && (
+                          <button
                             onClick={() => handleDelete(stu._id)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-all"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
                             title="Delete Record"
                           >
                             <Trash2 className="w-4 h-4" />

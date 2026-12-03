@@ -1,9 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const financeController = require('../controllers/financeController');
+const { protect } = require('../middleware/authMiddleware');
 
 // 1. Dashboard
 router.get('/dashboard', financeController.getDashboardStats);
+router.get('/my-invoices', protect, financeController.getMyInvoices);
 
 // 2. Student Fee Management
 router.get('/student-fees', financeController.getStudentFees);

@@ -3,7 +3,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
-import { Users, GraduationCap, CheckCircle2, DollarSign, Plus, ArrowUpRight, Calendar, Check } from 'lucide-react';
+import { Users, GraduationCap, CheckCircle2, IndianRupee, Plus, ArrowUpRight, Calendar, Check } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
@@ -12,6 +12,18 @@ export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const [students, setStudents] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
+  const [adminStats, setAdminStats] = useState<any>({
+    totalRevenue: 0,
+    attendanceAverage: 0,
+  });
+  const [attendanceData, setAttendanceData] = useState<any[]>([
+    { day: 'Mon', attendance: 0 },
+    { day: 'Tue', attendance: 0 },
+    { day: 'Wed', attendance: 0 },
+    { day: 'Thu', attendance: 0 },
+    { day: 'Fri', attendance: 0 },
+    { day: 'Sat', attendance: 0 },
+  ]);
   const [dbStatus, setDbStatus] = useState<{ connected: boolean; host?: string; database?: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -19,10 +31,11 @@ export const AdminDashboard: React.FC = () => {
     const fetchDashboardData = async () => {
       setLoading(true);
       try {
-        const [stuRes, tchRes, statusRes] = await Promise.allSettled([
+        const [stuRes, tchRes, statusRes, adminDashRes] = await Promise.allSettled([
           API.get('/students'),
           API.get('/teachers'),
           API.get('/db-status'),
+          API.get('/admin/dashboard'),
         ]);
 
         if (stuRes.status === 'fulfilled') {
@@ -34,6 +47,13 @@ export const AdminDashboard: React.FC = () => {
         if (statusRes.status === 'fulfilled') {
           setDbStatus(statusRes.value.data);
         }
+        if (adminDashRes.status === 'fulfilled' && adminDashRes.value.data?.data) {
+          const d = adminDashRes.value.data.data;
+          if (d.stats) setAdminStats(d.stats);
+          if (d.weeklyAttendance && d.weeklyAttendance.length > 0) {
+            setAttendanceData(d.weeklyAttendance);
+          }
+        }
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
       } finally {
@@ -43,15 +63,6 @@ export const AdminDashboard: React.FC = () => {
 
     fetchDashboardData();
   }, []);
-
-  const attendanceData = [
-    { day: 'Mon', attendance: 94 },
-    { day: 'Tue', attendance: 96 },
-    { day: 'Wed', attendance: 92 },
-    { day: 'Thu', attendance: 98 },
-    { day: 'Fri', attendance: 95 },
-    { day: 'Sat', attendance: 88 },
-  ];
 
   return (
     <div className="space-y-8">
@@ -65,7 +76,7 @@ export const AdminDashboard: React.FC = () => {
               <span>{dbStatus?.connected !== false ? 'System Online' : 'System Offline'}</span>
             </span>
           </div>
-          <p className="text-xs font-semibold text-slate-500 mt-1">Apex International Academy — Academic Session 2025–2026</p>
+          <p className="text-xs font-semibold text-slate-500 mt-1">Institutional Control Center — Live Academic Overview</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -95,21 +106,17 @@ export const AdminDashboard: React.FC = () => {
           colorScheme="blue"
         />
         <StatCard
-          title="Daily Attendance"
-          value="95.2%"
-          change="+1.8%"
-          isPositive={true}
+          title="Overall Attendance"
+          value={loading ? '...' : `${adminStats.attendanceAverage || 0}%`}
           icon={<CheckCircle2 className="w-6 h-6" />}
-          badgeText="Today"
+          badgeText="Live DB"
           colorScheme="indigo"
         />
         <StatCard
           title="Fee Collection"
-          value="$184,200"
-          change="+8.4%"
-          isPositive={true}
-          icon={<DollarSign className="w-6 h-6" />}
-          badgeText="Q3 Dues"
+          value={loading ? '...' : `₹${(adminStats.totalRevenue || 0).toLocaleString()}`}
+          icon={<IndianRupee className="w-6 h-6" />}
+          badgeText="Collected"
           colorScheme="amber"
         />
       </div>
@@ -119,7 +126,7 @@ export const AdminDashboard: React.FC = () => {
         {/* Attendance Analytics Area Chart */}
         <ElevatedCard
           title="Weekly Attendance Trends"
-          subtitle="Percentage of students present Monday to Saturday"
+          subtitle="Percentage of students present Monday to Saturday (Live DB)"
           className="lg:col-span-2"
         >
           <div className="h-64 mt-4">
@@ -132,7 +139,7 @@ export const AdminDashboard: React.FC = () => {
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="day" stroke="#94A3B8" fontSize={12} />
-                <YAxis domain={[80, 100]} stroke="#94A3B8" fontSize={12} />
+                <YAxis domain={[0, 100]} stroke="#94A3B8" fontSize={12} />
                 <Tooltip />
                 <Area type="monotone" dataKey="attendance" stroke="#22C55E" strokeWidth={3} fillOpacity={1} fill="url(#colorAttendance)" />
               </AreaChart>
@@ -147,7 +154,7 @@ export const AdminDashboard: React.FC = () => {
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-bold text-emerald-900">Database Connected</p>
-                <p className="text-[11px] text-emerald-700 mt-0.5">Database services are healthy and operational.</p>
+                <p className="text-[11px] text-emerald-700 mt-0.5">MongoDB Atlas services are healthy and operational.</p>
               </div>
             </div>
 
@@ -164,7 +171,7 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Real Recent Admissions Data Table */}
       <ElevatedCard
-        title="Recent Student Admissions"
+        title="Recent Student Enrollments"
         subtitle="Live student records from database"
         action={
           <PillButton variant="ghost" size="sm" icon={<ArrowUpRight className="w-4 h-4" />} onClick={() => navigate('/students')}>

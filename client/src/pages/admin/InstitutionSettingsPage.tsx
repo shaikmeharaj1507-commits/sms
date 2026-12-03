@@ -9,27 +9,71 @@ import {
   Phone,
   MapPin,
   Calendar,
-  DollarSign,
-  Percent
+  IndianRupee,
+  Percent,
+  Globe,
+  User,
+  Award,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
 
+interface SettingsState {
+  institutionName: string;
+  institutionCode: string;
+  affiliation: string;
+  principalName: string;
+  contactEmail: string;
+  contactPhone: string;
+  address: string;
+  website: string;
+  academicYear: string;
+  currencySymbol: string;
+  attendanceThreshold: number;
+  autoGenerateStudentId: boolean;
+  enableEmailNotifications: boolean;
+  allowOnlineFeePayments: boolean;
+}
+
 export const InstitutionSettingsPage: React.FC = () => {
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [settings, setSettings] = useState({
-    institutionName: 'Apex International Academy & Senior Secondary College',
-    institutionCode: 'APEX-01',
-    contactEmail: 'admin@apexacademy.edu',
-    contactPhone: '+91 11 2789 4400',
-    address: 'Sector 14, Institutional Area, Knowledge Park, New Delhi 110001',
+  const [settings, setSettings] = useState<SettingsState>({
+    institutionName: '',
+    institutionCode: '',
+    affiliation: '',
+    principalName: '',
+    contactEmail: '',
+    contactPhone: '',
+    address: '',
+    website: '',
     academicYear: '2026-2027',
     currencySymbol: '₹',
     attendanceThreshold: 75,
     autoGenerateStudentId: true,
     enableEmailNotifications: true,
     allowOnlineFeePayments: true,
+  });
+
+  const mapServerData = (d: any): SettingsState => ({
+    institutionName: d.institutionName || '',
+    institutionCode: d.institutionCode || '',
+    affiliation: d.affiliation || '',
+    principalName: d.principalName || '',
+    contactEmail: d.contactEmail || '',
+    contactPhone: d.contactPhone || '',
+    address: d.address || '',
+    website: d.website || '',
+    academicYear: d.academicYear || '2026-2027',
+    currencySymbol: d.currencySymbol || '₹',
+    attendanceThreshold: d.attendanceThreshold ?? 75,
+    autoGenerateStudentId: d.autoGenerateStudentId !== undefined ? Boolean(d.autoGenerateStudentId) : true,
+    enableEmailNotifications: d.enableEmailNotifications !== undefined ? Boolean(d.enableEmailNotifications) : true,
+    allowOnlineFeePayments: d.allowOnlineFeePayments !== undefined ? Boolean(d.allowOnlineFeePayments) : true,
   });
 
   const triggerToast = (msg: string) => {
@@ -39,13 +83,18 @@ export const InstitutionSettingsPage: React.FC = () => {
 
   useEffect(() => {
     const fetchSettings = async () => {
+      setLoading(true);
+      setErrorMsg(null);
       try {
         const res = await API.get('/admin/settings');
         if (res.data?.data) {
-          setSettings((prev) => ({ ...prev, ...res.data.data }));
+          setSettings(mapServerData(res.data.data));
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error('Error fetching settings:', err);
+        setErrorMsg(err.response?.data?.message || 'Unable to load saved institution settings.');
+      } finally {
+        setLoading(false);
       }
     };
     fetchSettings();
@@ -54,20 +103,35 @@ export const InstitutionSettingsPage: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setErrorMsg(null);
     try {
       const res = await API.put('/admin/settings', settings);
       if (res.data.success) {
+        if (res.data.data) {
+          const saved = mapServerData(res.data.data);
+          setSettings(saved);
+          window.dispatchEvent(new CustomEvent('eduos_institution_settings_updated', { detail: saved }));
+        }
         triggerToast(res.data.message || 'Institutional configuration saved successfully!');
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to save settings.');
+      setErrorMsg(err.response?.data?.message || 'Failed to save institution settings.');
     } finally {
       setSaving(false);
     }
   };
 
+  if (loading) {
+    return (
+      <div className="py-24 text-center space-y-3">
+        <Loader2 className="w-8 h-8 text-emerald-600 animate-spin mx-auto" />
+        <p className="text-xs font-bold text-slate-500">Loading saved institutional configuration...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 max-w-5xl pb-8">
       {/* Toast Alert */}
       {toastMsg && (
         <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white text-xs font-bold rounded-2xl shadow-2xl border border-emerald-500/50">
@@ -76,13 +140,12 @@ export const InstitutionSettingsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Header */}
       <form onSubmit={handleSave}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Institution Settings</h1>
             <p className="text-xs font-semibold text-slate-500 mt-1">
-              Configure institutional branding, academic sessions, attendance thresholds, and system policies
+              Configure institutional branding, academic sessions, attendance thresholds, and INR billing policies
             </p>
           </div>
 
@@ -91,11 +154,38 @@ export const InstitutionSettingsPage: React.FC = () => {
           </PillButton>
         </div>
 
+        {errorMsg && (
+          <div className="mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Saved Profile Summary Preview */}
+        <ElevatedCard hoverable={false} className="mb-6 p-5 bg-emerald-50/50 border border-emerald-200/70">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Building2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-black text-slate-900">{settings.institutionName || 'Institution Name Not Configured'}</h2>
+                <p className="text-[11px] font-semibold text-slate-600">
+                  Code: <span className="font-mono">{settings.institutionCode || '-'}</span> • Session: {settings.academicYear} • Currency: {settings.currencySymbol} (INR)
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white text-emerald-700 border border-emerald-200">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Synced with Database
+            </span>
+          </div>
+        </ElevatedCard>
+
         <div className="space-y-6">
           {/* Card 1: Identity & Campus Profile */}
           <ElevatedCard
             title="Institutional Identity & Campus Profile"
-            subtitle="Official institutional naming, codes, and contact particulars"
+            subtitle="Official institutional naming, codes, principal particulars, and contact details"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs mt-2">
               <div>
@@ -121,6 +211,32 @@ export const InstitutionSettingsPage: React.FC = () => {
                   onChange={(e) => setSettings({ ...settings, institutionCode: e.target.value })}
                   className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
                 />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Principal / Head Name</label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={settings.principalName}
+                    onChange={(e) => setSettings({ ...settings, principalName: e.target.value })}
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Affiliation / Accreditation Board</label>
+                <div className="relative">
+                  <Award className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={settings.affiliation}
+                    onChange={(e) => setSettings({ ...settings, affiliation: e.target.value })}
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
               </div>
 
               <div>
@@ -152,6 +268,19 @@ export const InstitutionSettingsPage: React.FC = () => {
               </div>
 
               <div className="md:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">Official Website</label>
+                <div className="relative">
+                  <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={settings.website}
+                    onChange={(e) => setSettings({ ...settings, website: e.target.value })}
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div className="md:col-span-2">
                 <label className="block font-bold text-slate-700 mb-1">Registered Campus Address</label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
@@ -170,7 +299,7 @@ export const InstitutionSettingsPage: React.FC = () => {
           {/* Card 2: Academic & Financial Policies */}
           <ElevatedCard
             title="Academic & Operational Policies"
-            subtitle="Session governance, threshold minimums, and fee currency formats"
+            subtitle="Session governance, threshold minimums, and INR billing currency formats"
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs mt-2">
               <div>
@@ -188,9 +317,9 @@ export const InstitutionSettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Billing Currency Symbol</label>
+                <label className="block font-bold text-slate-700 mb-1">Billing Currency Symbol (INR)</label>
                 <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="text"
                     required
@@ -229,7 +358,7 @@ export const InstitutionSettingsPage: React.FC = () => {
                 <div>
                   <p className="font-bold text-slate-900">Auto-Generate Student Admission Numbers</p>
                   <p className="text-slate-500 text-[11px] mt-0.5">
-                    Automatically assign institutional sequence IDs (e.g. STU-2026-001) on new enrollment
+                    Automatically assign institutional sequence IDs (e.g. STU-1001) on new enrollment
                   </p>
                 </div>
                 <input
@@ -244,7 +373,7 @@ export const InstitutionSettingsPage: React.FC = () => {
                 <div>
                   <p className="font-bold text-slate-900">Automated Parent Notifications</p>
                   <p className="text-slate-500 text-[11px] mt-0.5">
-                    Dispatch instant email & portal alerts when notices, attendance defalcations, or fee invoices are issued
+                    Dispatch instant portal alerts when notices, attendance records, or fee invoices are issued
                   </p>
                 </div>
                 <input
@@ -257,9 +386,9 @@ export const InstitutionSettingsPage: React.FC = () => {
 
               <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                 <div>
-                  <p className="font-bold text-slate-900">Online Fee Gateway (Payment Gateway)</p>
+                  <p className="font-bold text-slate-900">Online Fee Gateway (UPI / Card in INR)</p>
                   <p className="text-slate-500 text-[11px] mt-0.5">
-                    Enable parents and students to settle outstanding dues directly inside their portals via card/UPI
+                    Enable parents and students to settle outstanding INR dues directly inside their portals
                   </p>
                 </div>
                 <input

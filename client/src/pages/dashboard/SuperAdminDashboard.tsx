@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { StatCard } from '../../components/ui/StatCard';
 import { Badge } from '../../components/ui/Badge';
-import { Building2, ShieldAlert, DollarSign, Activity, Sparkles } from 'lucide-react';
+import { Building2, ShieldAlert, IndianRupee, Activity, Sparkles } from 'lucide-react';
 import API from '../../services/api';
 
 export const SuperAdminDashboard: React.FC = () => {
@@ -65,7 +65,7 @@ export const SuperAdminDashboard: React.FC = () => {
         <StatCard
           title="Total Faculty"
           value={String(teacherCount)}
-          icon={<DollarSign className="w-6 h-6" />}
+          icon={<IndianRupee className="w-6 h-6" />}
           colorScheme="indigo"
         />
         <StatCard

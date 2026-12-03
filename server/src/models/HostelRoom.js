@@ -43,11 +43,11 @@ const hostelRoomSchema = new mongoose.Schema(
     },
     wardenName: {
       type: String,
-      default: 'Shri K. L. Sharma',
+      default: '',
     },
     wardenPhone: {
       type: String,
-      default: '+91 98765 11111',
+      default: '',
     },
     curfewTime: {
       type: String,

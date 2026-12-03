@@ -10,57 +10,54 @@ import {
   Plus,
   CheckCircle2,
   X,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Trash2,
+  Loader2
 } from 'lucide-react';
 import API from '../../services/api';
 
 export const AcademicManagementPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'DEPARTMENTS' | 'CLASSES' | 'SUBJECTS'>('DEPARTMENTS');
+  const [loading, setLoading] = useState(true);
 
-  // Academics state
-  const [departments, setDepartments] = useState<any[]>([
-    { id: 'DEP-01', name: 'Science & Mathematics', code: 'SCI-MATH', head: 'Dr. Anita Sen', facultyCount: 8, studentCount: 140 },
-    { id: 'DEP-02', name: 'Commerce & Financial Studies', code: 'COMM-FIN', head: 'Prof. Rajesh K.', facultyCount: 6, studentCount: 110 },
-    { id: 'DEP-03', name: 'Humanities & Social Sciences', code: 'HUM-SOC', head: 'Dr. P. Roy', facultyCount: 5, studentCount: 85 },
-    { id: 'DEP-04', name: 'Computer Applications & IT', code: 'CS-IT', head: 'Er. Alok Nath', facultyCount: 4, studentCount: 95 },
-  ]);
-
-  const [classes, setClasses] = useState<any[]>([
-    { id: 'CLS-01', grade: 'Grade 10', section: 'A', room: 'Hall 101', classTeacher: 'Dr. Anita Sen', capacity: 40, enrolled: 38 },
-    { id: 'CLS-02', grade: 'Grade 10', section: 'B', room: 'Hall 102', classTeacher: 'Er. Alok Nath', capacity: 40, enrolled: 36 },
-    { id: 'CLS-03', grade: 'Grade 11', section: 'A (Science)', room: 'Room 201', classTeacher: 'Prof. K. N. Rao', capacity: 35, enrolled: 32 },
-    { id: 'CLS-04', grade: 'Grade 11', section: 'B (Commerce)', room: 'Room 202', classTeacher: 'Prof. Rajesh K.', capacity: 35, enrolled: 30 },
-    { id: 'CLS-05', grade: 'Grade 12', section: 'A (Science)', room: 'Room 301', classTeacher: 'Dr. Anita Sen', capacity: 35, enrolled: 34 },
-  ]);
-
-  const [subjects, setSubjects] = useState<any[]>([
-    { id: 'SUB-101', name: 'Advanced Mathematics', code: 'MATH-101', department: 'Science & Mathematics', credits: 4, type: 'Core' },
-    { id: 'SUB-102', name: 'Applied Physics & Mechanics', code: 'PHYS-102', department: 'Science & Mathematics', credits: 4, type: 'Core' },
-    { id: 'SUB-103', name: 'Organic & Inorganic Chemistry', code: 'CHEM-103', department: 'Science & Mathematics', credits: 4, type: 'Core' },
-    { id: 'SUB-104', name: 'Computer Programming & Alg.', code: 'CS-104', department: 'Computer Applications & IT', credits: 3, type: 'Elective' },
-    { id: 'SUB-105', name: 'Business Accounting & Finance', code: 'ACC-105', department: 'Commerce & Financial Studies', credits: 4, type: 'Core' },
-    { id: 'SUB-106', name: 'Micro & Macro Economics', code: 'ECO-106', department: 'Commerce & Financial Studies', credits: 3, type: 'Core' },
-  ]);
+  // Real Academics state from MongoDB
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [classes, setClasses] = useState<any[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
 
   // Modals
   const [modalType, setModalType] = useState<'DEPT' | 'CLASS' | 'SUBJECT' | null>(null);
   const [newDept, setNewDept] = useState({ name: '', code: '', head: '' });
   const [newClass, setNewClass] = useState({ grade: '', section: '', room: '', classTeacher: '', capacity: '40' });
-  const [newSubject, setNewSubject] = useState({ name: '', code: '', department: 'Science & Mathematics', credits: '4', type: 'Core' });
+  const [newSubject, setNewSubject] = useState({ name: '', code: '', department: '', credits: '4', type: 'Core' });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchOverview = async () => {
-      try {
-        const res = await API.get('/admin/academics');
-        if (res.data?.data?.departments?.length > 0) {
-          setDepartments(res.data.data.departments);
+  const fetchAllAcademics = async () => {
+    setLoading(true);
+    try {
+      const [deptRes, clsRes, subRes] = await Promise.allSettled([
+        API.get('/academics/departments'),
+        API.get('/academics/classes'),
+        API.get('/academics/subjects'),
+      ]);
+      if (deptRes.status === 'fulfilled') {
+        const list = deptRes.value.data?.data || [];
+        setDepartments(list);
+        if (list.length > 0 && !newSubject.department) {
+          setNewSubject((s) => ({ ...s, department: list[0].name }));
         }
-      } catch (err) {
-        console.error('Academics overview fetch err:', err);
       }
-    };
-    fetchOverview();
+      if (clsRes.status === 'fulfilled') setClasses(clsRes.value.data?.data || []);
+      if (subRes.status === 'fulfilled') setSubjects(subRes.value.data?.data || []);
+    } catch (err) {
+      console.error('Academics fetch err:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAllAcademics();
   }, []);
 
   const triggerToast = (msg: string) => {
@@ -68,56 +65,64 @@ export const AcademicManagementPage: React.FC = () => {
     setTimeout(() => setToastMsg(null), 3500);
   };
 
-  const handleAddDept = (e: React.FormEvent) => {
+  const handleAddDept = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDept.name || !newDept.code) return;
-    const item = {
-      id: `DEP-${String(departments.length + 1).padStart(2, '0')}`,
-      name: newDept.name,
-      code: newDept.code.toUpperCase(),
-      head: newDept.head || 'To be appointed',
-      facultyCount: 1,
-      studentCount: 0,
-    };
-    setDepartments([item, ...departments]);
-    setNewDept({ name: '', code: '', head: '' });
-    setModalType(null);
-    triggerToast(`Department "${item.name}" registered successfully!`);
+    try {
+      await API.post('/academics/departments', {
+        name: newDept.name,
+        code: newDept.code,
+        hodName: newDept.head || 'To be appointed',
+      });
+      setNewDept({ name: '', code: '', head: '' });
+      setModalType(null);
+      triggerToast(`Department "${newDept.name}" registered in database!`);
+      fetchAllAcademics();
+    } catch (err: any) {
+      triggerToast(err.response?.data?.message || 'Failed to register department');
+    }
   };
 
-  const handleAddClass = (e: React.FormEvent) => {
+  const handleAddClass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newClass.grade || !newClass.section) return;
-    const item = {
-      id: `CLS-${String(classes.length + 1).padStart(2, '0')}`,
-      grade: newClass.grade,
-      section: newClass.section,
-      room: newClass.room || 'General Classroom',
-      classTeacher: newClass.classTeacher || 'Assigned soon',
-      capacity: Number(newClass.capacity) || 40,
-      enrolled: 0,
-    };
-    setClasses([item, ...classes]);
-    setNewClass({ grade: '', section: '', room: '', classTeacher: '', capacity: '40' });
-    setModalType(null);
-    triggerToast(`Class "${item.grade} - Section ${item.section}" created!`);
+    try {
+      await API.post('/academics/classes', newClass);
+      setNewClass({ grade: '', section: '', room: '', classTeacher: '', capacity: '40' });
+      setModalType(null);
+      triggerToast(`Class "${newClass.grade} - Section ${newClass.section}" created in database!`);
+      fetchAllAcademics();
+    } catch (err: any) {
+      triggerToast(err.response?.data?.message || 'Failed to create class');
+    }
   };
 
-  const handleAddSubject = (e: React.FormEvent) => {
+  const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSubject.name || !newSubject.code) return;
-    const item = {
-      id: `SUB-${String(subjects.length + 1).padStart(2, '0')}`,
-      name: newSubject.name,
-      code: newSubject.code.toUpperCase(),
-      department: newSubject.department,
-      credits: Number(newSubject.credits) || 3,
-      type: newSubject.type,
-    };
-    setSubjects([item, ...subjects]);
-    setNewSubject({ name: '', code: '', department: 'Science & Mathematics', credits: '4', type: 'Core' });
-    setModalType(null);
-    triggerToast(`Course "${item.name}" added to curriculum!`);
+    try {
+      await API.post('/academics/subjects', {
+        ...newSubject,
+        department: newSubject.department || departments[0]?.name || 'General Academics',
+      });
+      setNewSubject({ name: '', code: '', department: departments[0]?.name || '', credits: '4', type: 'Core' });
+      setModalType(null);
+      triggerToast(`Course "${newSubject.name}" added to database!`);
+      fetchAllAcademics();
+    } catch (err: any) {
+      triggerToast(err.response?.data?.message || 'Failed to add course');
+    }
+  };
+
+  const handleDelete = async (type: 'departments' | 'classes' | 'subjects', id: string) => {
+    if (!window.confirm('Remove this academic entry from database?')) return;
+    try {
+      await API.delete(`/academics/${type}/${id}`);
+      triggerToast('Academic entry deleted successfully.');
+      fetchAllAcademics();
+    } catch (err: any) {
+      triggerToast(err.response?.data?.message || 'Failed to delete entry');
+    }
   };
 
   const exportCurriculumCSV = () => {
@@ -262,106 +267,129 @@ export const AcademicManagementPage: React.FC = () => {
       {/* Tab 1: Departments */}
       {activeTab === 'DEPARTMENTS' && (
         <ElevatedCard title="Academic Departments" subtitle="Organized academic faculties and leadership">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
-                  <th className="py-3 px-4 rounded-l-xl">Dept Code</th>
-                  <th className="py-3 px-4">Department Name</th>
-                  <th className="py-3 px-4">Head of Department (HOD)</th>
-                  <th className="py-3 px-4 text-center">Faculty Count</th>
-                  <th className="py-3 px-4 text-right rounded-r-xl">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                {departments.map((dept) => (
-                  <tr key={dept.id || dept.code} className="hover:bg-slate-50/80 transition-all">
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{dept.code || dept.id}</td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-800">{dept.name}</td>
-                    <td className="py-3.5 px-4 text-slate-600">{dept.head || 'Dr. Anita Sen'}</td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
-                        {dept.facultyCount || 6} Faculty
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Badge variant="green">Active</Badge>
-                    </td>
+          {loading ? (
+            <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading...</div>
+          ) : departments.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-400">No departments created yet. Click &quot;Add Department&quot; to add one.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                    <th className="py-3 px-4 rounded-l-xl">Dept Code</th>
+                    <th className="py-3 px-4">Department Name</th>
+                    <th className="py-3 px-4">Head of Department (HOD)</th>
+                    <th className="py-3 px-4 text-center">Faculty Count</th>
+                    <th className="py-3 px-4 text-right rounded-r-xl">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                  {departments.map((dept) => (
+                    <tr key={dept._id || dept.id || dept.code} className="hover:bg-slate-50/80 transition-all">
+                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{dept.code}</td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-800">{dept.name}</td>
+                      <td className="py-3.5 px-4 text-slate-600">{dept.hodName || dept.head || 'To be appointed'}</td>
+                      <td className="py-3.5 px-4 text-center">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
+                          {dept.facultyCount || 0} Faculty
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right flex items-center justify-end gap-2">
+                        <Badge variant="green">Active</Badge>
+                        <button onClick={() => handleDelete('departments', dept._id || dept.id)} className="p-1 text-slate-400 hover:text-rose-600" title="Delete">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </ElevatedCard>
       )}
 
       {/* Tab 2: Classes & Sections */}
       {activeTab === 'CLASSES' && (
         <ElevatedCard title="Classroom & Section Cohorts" subtitle="Roster of class sections, teacher allocation, and capacities">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
-                  <th className="py-3 px-4 rounded-l-xl">Class / Grade</th>
-                  <th className="py-3 px-4">Section</th>
-                  <th className="py-3 px-4">Classroom</th>
-                  <th className="py-3 px-4">Class Teacher</th>
-                  <th className="py-3 px-4 text-center">Enrollment</th>
-                  <th className="py-3 px-4 text-right rounded-r-xl">Capacity Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                {classes.map((cls) => (
-                  <tr key={cls.id} className="hover:bg-slate-50/80 transition-all">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">{cls.grade}</td>
-                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-700">Section {cls.section}</td>
-                    <td className="py-3.5 px-4 text-slate-600">{cls.room}</td>
-                    <td className="py-3.5 px-4 text-slate-700">{cls.classTeacher}</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-slate-900">
-                      {cls.enrolled} / {cls.capacity}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Badge variant={cls.enrolled >= cls.capacity ? 'amber' : 'green'}>
-                        {cls.enrolled >= cls.capacity ? 'Full' : 'Available'}
-                      </Badge>
-                    </td>
+          {classes.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-400">No class sections created yet. Click &quot;Add Class / Section&quot; above.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                    <th className="py-3 px-4 rounded-l-xl">Class / Grade</th>
+                    <th className="py-3 px-4">Section</th>
+                    <th className="py-3 px-4">Classroom</th>
+                    <th className="py-3 px-4">Class Teacher</th>
+                    <th className="py-3 px-4 text-center">Enrollment</th>
+                    <th className="py-3 px-4 text-right rounded-r-xl">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                  {classes.map((cls) => (
+                    <tr key={cls._id || cls.id} className="hover:bg-slate-50/80 transition-all">
+                      <td className="py-3.5 px-4 font-bold text-slate-900">{cls.grade}</td>
+                      <td className="py-3.5 px-4 font-mono font-semibold text-slate-700">Section {cls.section}</td>
+                      <td className="py-3.5 px-4 text-slate-600">{cls.room}</td>
+                      <td className="py-3.5 px-4 text-slate-700">{cls.classTeacher}</td>
+                      <td className="py-3.5 px-4 text-center font-bold text-slate-900">
+                        {cls.enrolled || 0} / {cls.capacity}
+                      </td>
+                      <td className="py-3.5 px-4 text-right flex items-center justify-end gap-2">
+                        <Badge variant={(cls.enrolled || 0) >= cls.capacity ? 'amber' : 'green'}>
+                          {(cls.enrolled || 0) >= cls.capacity ? 'Full' : 'Available'}
+                        </Badge>
+                        <button onClick={() => handleDelete('classes', cls._id || cls.id)} className="p-1 text-slate-400 hover:text-rose-600" title="Delete">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </ElevatedCard>
       )}
 
       {/* Tab 3: Subjects */}
       {activeTab === 'SUBJECTS' && (
         <ElevatedCard title="Instructional Course Catalog" subtitle="Master list of approved academic modules and credit weighting">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
-                  <th className="py-3 px-4 rounded-l-xl">Course Code</th>
-                  <th className="py-3 px-4">Subject Name</th>
-                  <th className="py-3 px-4">Department</th>
-                  <th className="py-3 px-4 text-center">Credit Hours</th>
-                  <th className="py-3 px-4 text-right rounded-r-xl">Type</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                {subjects.map((sub) => (
-                  <tr key={sub.id} className="hover:bg-slate-50/80 transition-all">
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{sub.code}</td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-800">{sub.name}</td>
-                    <td className="py-3.5 px-4 text-slate-600">{sub.department}</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-slate-800">{sub.credits} Credits</td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Badge variant={sub.type === 'Core' ? 'green' : 'blue'}>{sub.type}</Badge>
-                    </td>
+          {subjects.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-400">No subjects added yet. Click &quot;Add Subject&quot; above.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                    <th className="py-3 px-4 rounded-l-xl">Course Code</th>
+                    <th className="py-3 px-4">Subject Name</th>
+                    <th className="py-3 px-4">Department</th>
+                    <th className="py-3 px-4 text-center">Credit Hours</th>
+                    <th className="py-3 px-4 text-right rounded-r-xl">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                  {subjects.map((sub) => (
+                    <tr key={sub._id || sub.id} className="hover:bg-slate-50/80 transition-all">
+                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{sub.code}</td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-800">{sub.name}</td>
+                      <td className="py-3.5 px-4 text-slate-600">{sub.department}</td>
+                      <td className="py-3.5 px-4 text-center font-bold text-slate-800">{sub.credits} Credits</td>
+                      <td className="py-3.5 px-4 text-right flex items-center justify-end gap-2">
+                        <Badge variant={sub.type === 'Core' ? 'green' : 'blue'}>{sub.type}</Badge>
+                        <button onClick={() => handleDelete('subjects', sub._id || sub.id)} className="p-1 text-slate-400 hover:text-rose-600" title="Delete">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </ElevatedCard>
       )}
 
@@ -522,17 +550,20 @@ export const AcademicManagementPage: React.FC = () => {
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Department</label>
-                <select
+                <input
+                  type="text"
+                  required
+                  list="admin-subject-dept-list"
+                  placeholder="e.g. Science & Mathematics"
                   value={newSubject.department}
                   onChange={(e) => setNewSubject({ ...newSubject, department: e.target.value })}
                   className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                >
+                />
+                <datalist id="admin-subject-dept-list">
                   {departments.map((d) => (
-                    <option key={d.id || d.name} value={d.name}>
-                      {d.name}
-                    </option>
+                    <option key={d._id || d.id || d.name} value={d.name} />
                   ))}
-                </select>
+                </datalist>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

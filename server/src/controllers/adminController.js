@@ -10,123 +10,35 @@ const HostelAllocation = require('../models/HostelAllocation');
 const InstitutionEvent = require('../models/InstitutionEvent');
 const AdminComplaint = require('../models/AdminComplaint');
 const InstitutionSetting = require('../models/InstitutionSetting');
+const Attendance = require('../models/Attendance');
+const AuditLog = require('../models/AuditLog');
+const ExamResult = require('../models/ExamResult');
+const Expense = require('../models/Expense');
+const TransportRoute = require('../models/TransportRoute');
+const Notice = require('../models/Notice');
+const Admission = require('../models/Admission');
+const BookIssue = require('../models/BookIssue');
+const HostelRoom = require('../models/HostelRoom');
+const { logAudit } = require('../utils/auditLogger');
 
-// Helper to seed initial sample data if empty
-const seedAdminData = async () => {
+// Ensure baseline empty InstitutionSetting object exists if needed
+const ensureSettingsDoc = async () => {
   try {
-    const eventCount = await InstitutionEvent.countDocuments();
-    if (eventCount === 0) {
-      await InstitutionEvent.create([
-        {
-          title: 'Term II Mid-Term Assessment Examinations',
-          description: 'Comprehensive examinations across Science, Commerce & Humanities',
-          category: 'Examination',
-          startDate: '2026-12-08',
-          endDate: '2026-12-18',
-          targetAudience: 'STUDENTS',
-          location: 'Examination Halls A, B & C',
-          isHoliday: false,
-          organizer: 'Academic Examination Cell',
-        },
-        {
-          title: 'Annual Winter Break & Campus Recess',
-          description: 'Institutional winter vacation for faculty and enrolled students',
-          category: 'Holiday',
-          startDate: '2026-12-24',
-          endDate: '2027-01-05',
-          targetAudience: 'ALL',
-          location: 'Entire Campus',
-          isHoliday: true,
-          organizer: 'Administrative Office',
-        },
-        {
-          title: 'Parent-Teacher Consultative Conference (PTM)',
-          description: 'Quarterly review of academic milestones and attendance report',
-          category: 'Meeting',
-          startDate: '2026-12-05',
-          endDate: '2026-12-05',
-          targetAudience: 'PARENTS',
-          location: 'Main Auditorium & Departmental Classrooms',
-          isHoliday: false,
-          organizer: 'Academic Council',
-        },
-        {
-          title: 'Inter-Collegiate Science & Innovation Expo 2026',
-          description: 'Robotics, Applied Sciences, and Environmental projects showcase',
-          category: 'Academic',
-          startDate: '2026-12-20',
-          endDate: '2026-12-21',
-          targetAudience: 'ALL',
-          location: 'Science Complex & Technology Quad',
-          isHoliday: false,
-          organizer: 'Department of Science',
-        },
-      ]);
-    }
-
-    const complaintCount = await AdminComplaint.countDocuments();
-    if (complaintCount === 0) {
-      await AdminComplaint.create([
-        {
-          ticketId: 'CMP-2026-001',
-          complainantName: 'Sunil Verma (Father of Aarav Verma)',
-          complainantRole: 'PARENT',
-          complainantEmail: 'sunil.verma@example.com',
-          category: 'Transport',
-          subject: 'Bus Route 4 Morning Pickup Timing Jitter',
-          description: 'Bus Route 4 has arrived 15 minutes late at Sector 18 stop for two consecutive mornings.',
-          priority: 'MEDIUM',
-          status: 'IN_PROGRESS',
-          assignedTo: 'Transport Manager (Mr. Rajesh)',
-          resolutionNote: 'Route driver informed; GPS tracking link sent to parent.',
-        },
-        {
-          ticketId: 'CMP-2026-002',
-          complainantName: 'Diya Patel (Class 11-A)',
-          complainantRole: 'STUDENT',
-          complainantEmail: 'diya.patel@student.edu',
-          category: 'Hostel',
-          subject: 'Wi-Fi Access Point Malfunction in Sarojini Block 2nd Floor',
-          description: 'Signal dropping frequently in rooms 201-208 during study hours.',
-          priority: 'HIGH',
-          status: 'RESOLVED',
-          assignedTo: 'Campus IT Infrastructure Team',
-          resolutionNote: 'Replaced router antenna and updated firmware on AP-B204.',
-          resolvedDate: '2026-11-28',
-        },
-        {
-          ticketId: 'CMP-2026-003',
-          complainantName: 'Prof. K. N. Rao (Physics Dept)',
-          complainantRole: 'FACULTY',
-          complainantEmail: 'kn.rao@faculty.edu',
-          category: 'Infrastructure',
-          subject: 'Projector Bulb Replacement in Lab 3',
-          description: 'Overhead HDMI projector in Physics Lab 3 flickers during optics lectures.',
-          priority: 'LOW',
-          status: 'OPEN',
-          assignedTo: 'Campus AV Maintenance Team',
-          resolutionNote: '',
-        },
-      ]);
-    }
-
     const settingsCount = await InstitutionSetting.countDocuments();
     if (settingsCount === 0) {
       await InstitutionSetting.create({});
     }
   } catch (err) {
-    console.error('seedAdminData error:', err);
+    console.error('ensureSettingsDoc error:', err);
   }
 };
-
-seedAdminData();
 
 // -------------------------------------------------------------
 // 1. DASHBOARD STATS
 // -------------------------------------------------------------
 exports.getDashboardStats = async (req, res) => {
   try {
-    await seedAdminData();
+    await ensureSettingsDoc();
 
     const [
       studentCount,
@@ -137,6 +49,7 @@ exports.getDashboardStats = async (req, res) => {
       bookCount,
       residentCount,
       eventCount,
+      attendanceRecords,
     ] = await Promise.all([
       Student.countDocuments(),
       Teacher.countDocuments(),
@@ -146,10 +59,30 @@ exports.getDashboardStats = async (req, res) => {
       Book.countDocuments(),
       HostelAllocation.countDocuments({ status: 'ACTIVE_RESIDENT' }),
       InstitutionEvent.countDocuments(),
+      Attendance.find(),
     ]);
 
     const totalCollected = payments.reduce((sum, p) => sum + (p.amountPaid || 0), 0);
     const totalDues = invoices.reduce((sum, i) => sum + (i.dueAmount || 0), 0);
+
+    // Compute real attendance average & weekly breakdown from database records
+    const presentAtt = attendanceRecords.filter((a) => a.status === 'Present' || a.status === 'Late').length;
+    const attendanceAverage = attendanceRecords.length > 0
+      ? Number(((presentAtt / attendanceRecords.length) * 100).toFixed(1))
+      : 0;
+
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const weeklyAttendance = dayNames.map((day, idx) => {
+      const targetJsDay = idx + 1;
+      const dayRecords = attendanceRecords.filter((r) => {
+        if (!r.date) return false;
+        const d = new Date(r.date);
+        return !isNaN(d.getTime()) && d.getDay() === targetJsDay;
+      });
+      const dayPresent = dayRecords.filter((r) => r.status === 'Present' || r.status === 'Late').length;
+      const pct = dayRecords.length > 0 ? Math.round((dayPresent / dayRecords.length) * 100) : 0;
+      return { day, attendance: pct };
+    });
 
     const recentComplaints = await AdminComplaint.find().sort({ createdAt: -1 }).limit(5);
     const upcomingEvents = await InstitutionEvent.find().sort({ startDate: 1 }).limit(4);
@@ -166,8 +99,9 @@ exports.getDashboardStats = async (req, res) => {
           totalBooks: bookCount,
           activeResidents: residentCount,
           upcomingEvents: eventCount,
-          attendanceAverage: 94.2,
+          attendanceAverage,
         },
+        weeklyAttendance,
         recentComplaints,
         upcomingEvents,
       },
@@ -297,7 +231,7 @@ exports.getEvents = async (req, res) => {
     const { category, search } = req.query;
     let query = {};
 
-    if (category && category !== 'ALL') {
+    if (category && category !== 'ALL' && category !== 'Notice') {
       query.category = category;
     }
     if (search) {
@@ -307,8 +241,37 @@ exports.getEvents = async (req, res) => {
       ];
     }
 
-    const events = await InstitutionEvent.find(query).sort({ startDate: 1 });
-    res.status(200).json({ success: true, data: events });
+    const [rawEvents, rawNotices] = await Promise.all([
+      category === 'Notice' ? Promise.resolve([]) : InstitutionEvent.find(query).sort({ startDate: 1 }).lean(),
+      (!category || category === 'ALL' || category === 'Notice')
+        ? Notice.find({
+            status: 'Active',
+            ...(search ? { $or: [{ title: { $regex: search, $options: 'i' } }, { content: { $regex: search, $options: 'i' } }] } : {}),
+          }).sort({ date: 1 }).lean()
+        : Promise.resolve([]),
+    ]);
+
+    const mappedEvents = rawEvents.map((e) => ({ ...e, sourceType: 'EVENT' }));
+    const mappedNotices = rawNotices.map((n) => ({
+      _id: n._id,
+      title: n.title,
+      description: n.content,
+      category: 'Notice',
+      startDate: n.date || new Date(n.createdAt).toISOString().split('T')[0],
+      endDate: n.date || new Date(n.createdAt).toISOString().split('T')[0],
+      targetAudience: n.audience || 'ALL',
+      location: 'Notice Board',
+      isHoliday: false,
+      priority: n.priority || 'Normal',
+      organizer: n.author || 'Administration',
+      sourceType: 'NOTICE',
+    }));
+
+    const combined = [...mappedEvents, ...mappedNotices].sort((a, b) =>
+      String(a.startDate || '').localeCompare(String(b.startDate || ''))
+    );
+
+    res.status(200).json({ success: true, data: combined, events: mappedEvents, notices: mappedNotices });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to fetch events', error: err.message });
   }
@@ -438,13 +401,54 @@ exports.getSettings = async (req, res) => {
 
 exports.updateSettings = async (req, res) => {
   try {
-    let settings = await InstitutionSetting.findOne();
-    if (!settings) {
-      settings = new InstitutionSetting(req.body);
+    const allowedFields = [
+      'institutionName',
+      'institutionCode',
+      'affiliation',
+      'principalName',
+      'contactEmail',
+      'contactPhone',
+      'address',
+      'website',
+      'academicYear',
+      'curfewTime',
+      'gradingSystem',
+      'shifts',
+      'currencySymbol',
+      'attendanceThreshold',
+      'autoGenerateStudentId',
+      'enableEmailNotifications',
+      'allowOnlineFeePayments',
+    ];
+
+    const updatePayload = {};
+    allowedFields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        updatePayload[field] = req.body[field];
+      }
+    });
+
+    let existing = await InstitutionSetting.findOne();
+    let settings;
+    if (!existing) {
+      settings = await InstitutionSetting.create(updatePayload);
     } else {
-      Object.assign(settings, req.body);
+      settings = await InstitutionSetting.findByIdAndUpdate(
+        existing._id,
+        { $set: updatePayload },
+        { new: true, runValidators: true }
+      );
     }
-    await settings.save();
+
+    await logAudit({
+      actor: req.user?.name || 'Institution Admin',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'INSTITUTION_ADMIN',
+      action: 'UPDATE_INSTITUTION_SETTINGS',
+      resource: `${settings.institutionName} (${settings.institutionCode})`,
+      req,
+    });
+
     res.status(200).json({ success: true, message: 'Institutional configuration saved successfully!', data: settings });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to save settings', error: err.message });
@@ -488,5 +492,137 @@ exports.getAcademicOverview = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to fetch academic overview', error: err.message });
+  }
+};
+
+// -------------------------------------------------------------
+// 7. SYSTEM AUDIT LOGS
+// -------------------------------------------------------------
+exports.getAuditLogs = async (req, res) => {
+  try {
+    const logs = await AuditLog.find().sort({ createdAt: -1 }).limit(100);
+    res.status(200).json({ success: true, count: logs.length, data: logs, logs });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to load audit logs', error: err.message });
+  }
+};
+
+// -------------------------------------------------------------
+// 8. REAL-TIME ANALYTICS STUDIO
+// -------------------------------------------------------------
+exports.getAnalytics = async (req, res) => {
+  try {
+    const [
+      students,
+      teachers,
+      payments,
+      invoices,
+      expenses,
+      attendanceRecords,
+      examResults,
+      routes,
+      books,
+      bookIssues,
+      hostelRooms,
+      admissions,
+      noticesCount,
+      eventsCount,
+    ] = await Promise.all([
+      Student.find(),
+      Teacher.find(),
+      FeePayment.find({ status: 'COMPLETED' }),
+      FeeInvoice.find(),
+      Expense.find({ status: { $in: ['PAID', 'APPROVED'] } }),
+      Attendance.find(),
+      ExamResult.find(),
+      TransportRoute.find(),
+      Book.find(),
+      BookIssue.find(),
+      HostelRoom.find(),
+      Admission.find(),
+      Notice.countDocuments({ status: 'Active' }),
+      InstitutionEvent.countDocuments(),
+    ]);
+
+    const totalRevenue = payments.reduce((sum, p) => sum + (p.amountPaid || 0), 0);
+    const totalDues = invoices.reduce((sum, i) => sum + (i.dueAmount || 0), 0);
+    const totalBilled = totalRevenue + totalDues;
+    const collectionRate = totalBilled > 0 ? Number(((totalRevenue / totalBilled) * 100).toFixed(1)) : 0;
+
+    const avgExamPercent = examResults.length > 0
+      ? Number((examResults.reduce((sum, r) => sum + (r.percentage || 0), 0) / examResults.length).toFixed(1))
+      : 0;
+    const avgGpa = avgExamPercent > 0 ? Number((avgExamPercent / 10).toFixed(1)) : 0;
+
+    const presentAtt = attendanceRecords.filter((a) => a.status === 'Present').length;
+    const lateAtt = attendanceRecords.filter((a) => a.status === 'Late').length;
+    const absentAtt = attendanceRecords.filter((a) => a.status === 'Absent').length;
+    const attendanceRate = attendanceRecords.length > 0
+      ? Number((((presentAtt + lateAtt) / attendanceRecords.length) * 100).toFixed(1))
+      : 0;
+
+    const totalHostelBeds = hostelRooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
+    const occupiedHostelBeds = hostelRooms.reduce((sum, r) => sum + (r.occupied || 0), 0);
+    const totalIssuedBooks = bookIssues.filter((i) => i.status === 'ISSUED').length;
+    const totalOverdueBooks = bookIssues.filter((i) => i.status === 'OVERDUE').length;
+
+    // Group students by gradeClass dynamically
+    const gradeCounts = {};
+    students.forEach((s) => {
+      const g = s.gradeClass || 'Unassigned';
+      gradeCounts[g] = (gradeCounts[g] || 0) + 1;
+    });
+    const streamDistribution = Object.entries(gradeCounts).map(([label, count]) => ({
+      label,
+      count,
+      percentage: students.length > 0 ? Number(((count / students.length) * 100).toFixed(1)) : 0,
+    }));
+
+    // Group expenses by category dynamically
+    const expCounts = {};
+    const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+    expenses.forEach((e) => {
+      const cat = e.category || 'Operational';
+      expCounts[cat] = (expCounts[cat] || 0) + (e.amount || 0);
+    });
+    const budgetBreakdown = Object.entries(expCounts).map(([label, amount]) => ({
+      label,
+      amount,
+      percentage: totalExpenses > 0 ? Number(((amount / totalExpenses) * 100).toFixed(1)) : 0,
+    }));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalRevenue,
+        totalDues,
+        totalExpenses,
+        collectionRate,
+        totalStudents: students.length,
+        totalFaculty: teachers.length,
+        totalRoutes: routes.length,
+        totalBooks: books.length,
+        totalIssuedBooks,
+        totalOverdueBooks,
+        totalHostelBeds,
+        occupiedHostelBeds,
+        totalAdmissions: admissions.length,
+        acceptedAdmissions: admissions.filter((a) => a.status === 'OFFER_ACCEPTED').length,
+        totalNotices: noticesCount,
+        totalEvents: eventsCount,
+        avgGpa,
+        attendanceRate,
+        attendanceBreakdown: {
+          totalSessions: attendanceRecords.length,
+          present: presentAtt,
+          late: lateAtt,
+          absent: absentAtt,
+        },
+        streamDistribution,
+        budgetBreakdown,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to load institutional analytics', error: err.message });
   }
 };

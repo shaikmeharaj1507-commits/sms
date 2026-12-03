@@ -6,382 +6,13 @@ const Expense = require('../models/Expense');
 const FeeRefund = require('../models/FeeRefund');
 const FinanceNotification = require('../models/FinanceNotification');
 const Student = require('../models/Student');
-
-// Helper to seed initial sample finance data if database is empty
-const seedInitialFinanceData = async () => {
-  try {
-    const structureCount = await FeeStructure.countDocuments();
-    if (structureCount === 0) {
-      await FeeStructure.create([
-        {
-          name: 'Class 10 - Standard Secondary Composite Fee',
-          academicYear: '2026-2027',
-          gradeClass: 'Grade 10',
-          frequency: 'ANNUAL',
-          heads: [
-            { name: 'Tuition Fee', amount: 36000, isOptional: false },
-            { name: 'Science & Computer Lab Fee', amount: 6500, isOptional: false },
-            { name: 'Library & Digital Resources', amount: 2500, isOptional: false },
-            { name: 'Sports & Extra-Curriculars', amount: 2000, isOptional: false },
-            { name: 'Institutional Development Fund', amount: 3000, isOptional: false },
-          ],
-          totalAmount: 50000,
-          dueDate: '2026-12-15',
-          lateFinePerDay: 50,
-          isActive: true,
-        },
-        {
-          name: 'Class 11 - Higher Secondary Science Stream',
-          academicYear: '2026-2027',
-          gradeClass: 'Grade 11',
-          frequency: 'ANNUAL',
-          heads: [
-            { name: 'Tuition Fee (Science Core)', amount: 48000, isOptional: false },
-            { name: 'Advanced Physics/Chemistry/Bio Lab', amount: 12000, isOptional: false },
-            { name: 'Library & Periodical Journals', amount: 3000, isOptional: false },
-            { name: 'Exam & Continuous Assessment', amount: 4000, isOptional: false },
-            { name: 'Technology & Campus Wi-Fi', amount: 3000, isOptional: false },
-          ],
-          totalAmount: 70000,
-          dueDate: '2026-12-20',
-          lateFinePerDay: 75,
-          isActive: true,
-        },
-        {
-          name: 'Class 12 - Higher Secondary Commerce & Arts',
-          academicYear: '2026-2027',
-          gradeClass: 'Grade 12',
-          frequency: 'ANNUAL',
-          heads: [
-            { name: 'Tuition Fee (Commerce Core)', amount: 42000, isOptional: false },
-            { name: 'Computer Lab & Tally Training', amount: 5000, isOptional: false },
-            { name: 'Library & Career Resource Centre', amount: 3000, isOptional: false },
-            { name: 'Institutional Development Fund', amount: 4000, isOptional: false },
-          ],
-          totalAmount: 54000,
-          dueDate: '2026-12-20',
-          lateFinePerDay: 50,
-          isActive: true,
-        },
-      ]);
-    }
-
-    const invoiceCount = await FeeInvoice.countDocuments();
-    if (invoiceCount === 0) {
-      await FeeInvoice.create([
-        {
-          invoiceNumber: 'INV-2026-001',
-          studentName: 'Aarav Sharma',
-          studentRoll: '1041',
-          gradeClass: 'Grade 11',
-          section: 'A',
-          feeStructureName: 'Class 11 - Higher Secondary Science Stream',
-          academicYear: '2026-2027',
-          totalAmount: 70000,
-          discountAmount: 10000,
-          paidAmount: 60000,
-          dueAmount: 0,
-          status: 'PAID',
-          dueDate: '2026-12-20',
-          breakdown: [
-            { head: 'Tuition Fee', amount: 48000 },
-            { head: 'Advanced Labs', amount: 12000 },
-            { head: 'Digital Library', amount: 3000 },
-            { head: 'Exam Assessments', amount: 4000 },
-            { head: 'Campus Wi-Fi', amount: 3000 },
-          ],
-        },
-        {
-          invoiceNumber: 'INV-2026-002',
-          studentName: 'Diya Patel',
-          studentRoll: '1042',
-          gradeClass: 'Grade 11',
-          section: 'A',
-          feeStructureName: 'Class 11 - Higher Secondary Science Stream',
-          academicYear: '2026-2027',
-          totalAmount: 70000,
-          discountAmount: 0,
-          paidAmount: 35000,
-          dueAmount: 35000,
-          status: 'PARTIALLY_PAID',
-          dueDate: '2026-12-20',
-          breakdown: [
-            { head: 'Tuition Fee', amount: 48000 },
-            { head: 'Advanced Labs', amount: 12000 },
-            { head: 'Digital Library', amount: 3000 },
-            { head: 'Exam Assessments', amount: 4000 },
-            { head: 'Campus Wi-Fi', amount: 3000 },
-          ],
-        },
-        {
-          invoiceNumber: 'INV-2026-003',
-          studentName: 'Rohan Mehta',
-          studentRoll: '1043',
-          gradeClass: 'Grade 10',
-          section: 'B',
-          feeStructureName: 'Class 10 - Standard Secondary Composite Fee',
-          academicYear: '2026-2027',
-          totalAmount: 50000,
-          discountAmount: 0,
-          paidAmount: 0,
-          dueAmount: 50000,
-          status: 'OVERDUE',
-          dueDate: '2026-11-15',
-          breakdown: [
-            { head: 'Tuition Fee', amount: 36000 },
-            { head: 'Science & Computer Lab', amount: 6500 },
-            { head: 'Library Resources', amount: 2500 },
-            { head: 'Sports', amount: 2000 },
-            { head: 'Development Fund', amount: 3000 },
-          ],
-        },
-        {
-          invoiceNumber: 'INV-2026-004',
-          studentName: 'Ananya Iyer',
-          studentRoll: '1044',
-          gradeClass: 'Grade 12',
-          section: 'C',
-          feeStructureName: 'Class 12 - Higher Secondary Commerce & Arts',
-          academicYear: '2026-2027',
-          totalAmount: 54000,
-          discountAmount: 5000,
-          paidAmount: 49000,
-          dueAmount: 0,
-          status: 'PAID',
-          dueDate: '2026-12-20',
-          breakdown: [
-            { head: 'Tuition Fee', amount: 42000 },
-            { head: 'Computer & Tally Training', amount: 5000 },
-            { head: 'Library & Resource Centre', amount: 3000 },
-            { head: 'Development Fund', amount: 4000 },
-          ],
-        },
-      ]);
-    }
-
-    const paymentCount = await FeePayment.countDocuments();
-    if (paymentCount === 0) {
-      await FeePayment.create([
-        {
-          receiptNumber: 'REC-2026-0001',
-          studentName: 'Aarav Sharma',
-          studentRoll: '1041',
-          gradeClass: 'Grade 11',
-          amountPaid: 60000,
-          paymentMode: 'UPI / QR',
-          transactionReference: 'UPI/984728912/HDFC',
-          paymentDate: '2026-11-20',
-          collectedBy: 'Chief Cashier Desk',
-          status: 'COMPLETED',
-          remarks: 'Full annual clearance after merit concession',
-        },
-        {
-          receiptNumber: 'REC-2026-0002',
-          studentName: 'Diya Patel',
-          studentRoll: '1042',
-          gradeClass: 'Grade 11',
-          amountPaid: 35000,
-          paymentMode: 'BANK_TRANSFER',
-          transactionReference: 'NEFT-SBI-4892187',
-          paymentDate: '2026-11-24',
-          collectedBy: 'Accounts Counter 2',
-          status: 'COMPLETED',
-          remarks: 'First installment cleared; balance due by Dec 20',
-        },
-        {
-          receiptNumber: 'REC-2026-0003',
-          studentName: 'Ananya Iyer',
-          studentRoll: '1044',
-          gradeClass: 'Grade 12',
-          amountPaid: 49000,
-          paymentMode: 'CHEQUE',
-          transactionReference: 'CHQ#492019 Axis Bank',
-          paymentDate: '2026-11-25',
-          collectedBy: 'Accounts Counter 1',
-          status: 'COMPLETED',
-          remarks: 'Cheque cleared and receipt acknowledged',
-        },
-      ]);
-    }
-
-    const scholarshipCount = await Scholarship.countDocuments();
-    if (scholarshipCount === 0) {
-      await Scholarship.create([
-        {
-          name: 'Academic Excellence Merit Scholarship',
-          code: 'SCH-MERIT-26',
-          type: 'PERCENTAGE',
-          value: 25,
-          eligibilityCriteria: 'Board score >= 92% in Class 10/11',
-          academicYear: '2026-2027',
-          status: 'ACTIVE',
-          recipients: [
-            {
-              studentName: 'Aarav Sharma',
-              studentRoll: '1041',
-              gradeClass: 'Grade 11',
-              grantedDate: '2026-08-15',
-              approvedBy: 'Academic Council',
-              status: 'ACTIVE',
-            },
-          ],
-        },
-        {
-          name: 'State Sports Champion Concession',
-          code: 'SCH-SPORTS-26',
-          type: 'FIXED_AMOUNT',
-          value: 15000,
-          eligibilityCriteria: 'State / National representation in SGFI/CBSE tournaments',
-          academicYear: '2026-2027',
-          status: 'ACTIVE',
-          recipients: [],
-        },
-        {
-          name: 'Sibling Enrolment Concession',
-          code: 'SCH-SIBLING-26',
-          type: 'PERCENTAGE',
-          value: 10,
-          eligibilityCriteria: 'Second enrolled sibling studying in concurrent session',
-          academicYear: '2026-2027',
-          status: 'ACTIVE',
-          recipients: [],
-        },
-      ]);
-    }
-
-    const expenseCount = await Expense.countDocuments();
-    if (expenseCount === 0) {
-      await Expense.create([
-        {
-          voucherNumber: 'EXP-2026-001',
-          category: 'Laboratory Supplies',
-          title: 'Physics & Chemistry Lab Reagents and Glassware Bulk Purchase',
-          amount: 24500,
-          paymentMode: 'BANK_TRANSFER',
-          vendorName: 'Apex Scientific Chemicals Ltd.',
-          paidDate: '2026-11-18',
-          recordedBy: 'Accounts Officer',
-          status: 'PAID',
-          remarks: 'Annual laboratory supplies replenishment order',
-        },
-        {
-          voucherNumber: 'EXP-2026-002',
-          category: 'Campus Utilities',
-          title: 'Campus High-Tension Electricity & Water Distribution Bill',
-          amount: 62400,
-          paymentMode: 'BANK_TRANSFER',
-          vendorName: 'State Electricity Supply Board',
-          paidDate: '2026-11-20',
-          recordedBy: 'Accounts Officer',
-          status: 'PAID',
-          remarks: 'Main academic block + hostel electricity for November',
-        },
-        {
-          voucherNumber: 'EXP-2026-003',
-          category: 'Hostel & Mess Provisions',
-          title: 'Bi-Weekly Grocery & Fresh Produce Procurement for Campus Mess',
-          amount: 45000,
-          paymentMode: 'UPI / QR',
-          vendorName: 'Kisan Agro Produce Wholesale',
-          paidDate: '2026-11-26',
-          recordedBy: 'Chief Accountant',
-          status: 'PAID',
-          remarks: 'Provisions for 320 resident students',
-        },
-        {
-          voucherNumber: 'EXP-2026-004',
-          category: 'Maintenance & Repairs',
-          title: 'Main Auditorium Audio-Visual & Projector Servicing',
-          amount: 14000,
-          paymentMode: 'CHEQUE',
-          vendorName: 'Spectra AV Engineering',
-          paidDate: '2026-11-27',
-          recordedBy: 'Accounts Officer',
-          status: 'APPROVED',
-          remarks: 'Annual maintenance contract service voucher',
-        },
-      ]);
-    }
-
-    const refundCount = await FeeRefund.countDocuments();
-    if (refundCount === 0) {
-      await FeeRefund.create([
-        {
-          refundNumber: 'REF-2026-001',
-          studentName: 'Kavya Singhania',
-          studentRoll: '0982',
-          gradeClass: 'Grade 10',
-          refundType: 'Caution Deposit Return',
-          amount: 10000,
-          reason: 'Student graduated and course completed without facility damages',
-          paymentMode: 'BANK_TRANSFER',
-          accountDetails: 'HDFC Bank - A/C 50100234918239 - IFSC HDFC000124',
-          status: 'DISBURSED',
-          requestedDate: '2026-11-10',
-          disbursedDate: '2026-11-16',
-          processedBy: 'Chief Accountant',
-          remarks: 'NOC cleared from Library, Science Labs, and Sports department',
-        },
-        {
-          refundNumber: 'REF-2026-002',
-          studentName: 'Harsh Vardhan',
-          studentRoll: '1091',
-          gradeClass: 'Grade 11',
-          refundType: 'Excess Fee Refund',
-          amount: 5000,
-          reason: 'Duplicate payment made during online payment portal checkout',
-          paymentMode: 'UPI',
-          accountDetails: 'UPI ID: harsh98@oksbi',
-          status: 'APPROVED',
-          requestedDate: '2026-11-22',
-          disbursedDate: '',
-          processedBy: 'Accounts Officer',
-          remarks: 'Verified with bank payment gateway transaction reconciliation',
-        },
-      ]);
-    }
-
-    const notificationCount = await FinanceNotification.countDocuments();
-    if (notificationCount === 0) {
-      await FinanceNotification.create([
-        {
-          title: 'Final Reminder: Term II Composite Fee Due by 20th December',
-          message: 'All students and parents are requested to clear the Term II balance dues before the late fine penalty activates on 21st December 2026.',
-          type: 'DEADLINE_NOTICE',
-          targetAudience: 'FEE_DEFAULTERS',
-          gradeClass: 'ALL',
-          priority: 'HIGH',
-          sentDate: '2026-11-25',
-          sentBy: 'Institutional Accounts Office',
-          status: 'SENT',
-        },
-        {
-          title: 'Academic Year 2026-27 Merit Scholarship Applications Open',
-          message: 'Students scoring above 90% in mid-term assessments can submit verified grade cards at Counter 1 for tuition fee waivers.',
-          type: 'SCHOLARSHIP_ALERT',
-          targetAudience: 'ALL_STUDENTS',
-          gradeClass: 'ALL',
-          priority: 'NORMAL',
-          sentDate: '2026-11-20',
-          sentBy: 'Scholarship Review Committee',
-          status: 'SENT',
-        },
-      ]);
-    }
-  } catch (err) {
-    console.error('Error seeding initial finance data:', err);
-  }
-};
-
-// Immediately invoke seeding check
-seedInitialFinanceData();
+const { logAudit } = require('../utils/auditLogger');
 
 // -------------------------------------------------------------
 // 1. DASHBOARD STATS
 // -------------------------------------------------------------
 exports.getDashboardStats = async (req, res) => {
   try {
-    await seedInitialFinanceData();
 
     // Sum of collections
     const payments = await FeePayment.find({ status: 'COMPLETED' });
@@ -534,7 +165,15 @@ exports.createFeeStructure = async (req, res) => {
     });
 
     await structure.save();
-    res.status(201).json({ success: true, message: 'Fee structure created successfully!', data: structure });
+    await logAudit({
+      actor: req.user?.name || 'Admin',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'INSTITUTION_ADMIN',
+      action: 'CREATE_FEE_STRUCTURE',
+      resource: `${structure.name} (${structure.gradeClass} - ₹${totalAmount.toLocaleString()})`,
+      req,
+    });
+    res.status(201).json({ success: true, message: 'Fee structure uploaded successfully!', data: structure });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to create fee structure', error: err.message });
   }
@@ -581,6 +220,15 @@ exports.collectPayment = async (req, res) => {
 
     await payment.save();
 
+    await logAudit({
+      actor: collectedBy || req.user?.name || 'Cashier Desk',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'ACCOUNTANT',
+      action: 'COLLECT_FEE',
+      resource: `${receiptNumber} (${studentName} - ₹${amount.toLocaleString()})`,
+      req,
+    });
+
     // Update the invoice if invoiceId is provided
     let invoice = null;
     if (invoiceId) {
@@ -598,7 +246,7 @@ exports.collectPayment = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: `Payment of $${amount.toLocaleString()} collected! Receipt #${receiptNumber} generated.`,
+      message: `Payment of ₹${amount.toLocaleString()} collected! Receipt #${receiptNumber} generated.`,
       data: payment,
       invoice,
     });
@@ -634,6 +282,40 @@ exports.getReceipts = async (req, res) => {
   }
 };
 
+// Student / Parent specific invoices & payment history
+exports.getMyInvoices = async (req, res) => {
+  try {
+    const userEmail = (req.user?.studentEmail || req.user?.email || '').toLowerCase().trim();
+    const student = await Student.findOne({ email: userEmail });
+
+    let invoiceQuery = {};
+    let paymentQuery = {};
+    if (student) {
+      invoiceQuery = {
+        $or: [
+          ...(student.rollNo ? [{ studentRoll: student.rollNo }] : []),
+          ...(student.name ? [{ studentName: { $regex: `^${student.name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, $options: 'i' } }] : []),
+        ],
+      };
+      paymentQuery = {
+        $or: [
+          ...(student.rollNo ? [{ studentRoll: student.rollNo }] : []),
+          ...(student.name ? [{ studentName: { $regex: `^${student.name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, $options: 'i' } }] : []),
+        ],
+      };
+    }
+
+    const [invoices, payments] = await Promise.all([
+      student && invoiceQuery.$or?.length ? FeeInvoice.find(invoiceQuery).sort({ createdAt: -1 }) : Promise.resolve([]),
+      student && paymentQuery.$or?.length ? FeePayment.find(paymentQuery).sort({ createdAt: -1 }) : Promise.resolve([]),
+    ]);
+
+    res.status(200).json({ success: true, student, invoices, payments });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to load student invoices', error: err.message });
+  }
+};
+
 // -------------------------------------------------------------
 // 6. PENDING & DUE FEES
 // -------------------------------------------------------------
@@ -645,16 +327,38 @@ exports.getPendingDues = async (req, res) => {
     if (gradeClass && gradeClass !== 'ALL') {
       query.gradeClass = gradeClass;
     }
-    if (search) {
+    if (search && String(search).trim()) {
+      const q = String(search).trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
       query.$or = [
-        { studentName: { $regex: search, $options: 'i' } },
-        { studentRoll: { $regex: search, $options: 'i' } },
-        { invoiceNumber: { $regex: search, $options: 'i' } },
+        { studentName: { $regex: q, $options: 'i' } },
+        { studentRoll: { $regex: q, $options: 'i' } },
+        { invoiceNumber: { $regex: q, $options: 'i' } },
       ];
     }
 
-    const dues = await FeeInvoice.find(query).sort({ dueDate: 1 });
-    res.status(200).json({ success: true, data: dues });
+    const dues = await FeeInvoice.find(query).sort({ dueDate: 1 }).lean();
+    const rolls = dues.map((d) => d.studentRoll).filter(Boolean);
+    const matchedStudents = rolls.length > 0
+      ? await Student.find({ rollNo: { $in: rolls } }).select('studentId rollNo email phone parentName gradeClass section').lean()
+      : [];
+
+    const stuMap = {};
+    matchedStudents.forEach((s) => {
+      if (s.rollNo) stuMap[String(s.rollNo).trim().toLowerCase()] = s;
+    });
+
+    const enrichedDues = dues.map((d) => {
+      const stu = stuMap[String(d.studentRoll || '').trim().toLowerCase()];
+      return {
+        ...d,
+        studentId: stu?.studentId || d.studentId || '',
+        studentEmail: stu?.email || '',
+        studentPhone: stu?.phone || '',
+        parentName: stu?.parentName || '',
+      };
+    });
+
+    res.status(200).json({ success: true, data: enrichedDues });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to fetch pending dues', error: err.message });
   }
@@ -665,8 +369,8 @@ exports.sendDueReminder = async (req, res) => {
     const { studentName, studentRoll, dueAmount, dueDate } = req.body;
 
     const notif = new FinanceNotification({
-      title: `Fee Due Notice: Outstanding $${Number(dueAmount).toLocaleString()} for ${studentName}`,
-      message: `Dear Parent / Student (${studentRoll}), your current academic fee balance of $${Number(dueAmount).toLocaleString()} is due by ${dueDate || 'immediate clearance'}. Please pay at counter or online.`,
+      title: `Fee Due Notice: Outstanding ₹${Number(dueAmount).toLocaleString()} for ${studentName}`,
+      message: `Dear Parent / Student (${studentRoll}), your current academic fee balance of ₹${Number(dueAmount).toLocaleString()} is due by ${dueDate || 'immediate clearance'}. Please pay at counter or online.`,
       type: 'FEE_REMINDER',
       targetAudience: 'FEE_DEFAULTERS',
       priority: 'HIGH',
@@ -906,29 +610,49 @@ exports.processRefund = async (req, res) => {
 // -------------------------------------------------------------
 exports.getFinancialReports = async (req, res) => {
   try {
-    const payments = await FeePayment.find({ status: 'COMPLETED' });
-    const expenses = await Expense.find({ status: { $in: ['PAID', 'APPROVED'] } });
-    const refunds = await FeeRefund.find({ status: 'DISBURSED' });
-    const invoices = await FeeInvoice.find();
+    const [payments, expenses, invoices] = await Promise.all([
+      FeePayment.find({ status: 'COMPLETED' }),
+      Expense.find({ status: { $in: ['PAID', 'APPROVED'] } }),
+      FeeInvoice.find(),
+    ]);
 
     const totalIncome = payments.reduce((sum, p) => sum + (p.amountPaid || 0), 0);
     const totalExpenditure = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
-    const totalRefunded = refunds.reduce((sum, r) => sum + (r.amount || 0), 0);
-    const netSurplus = totalIncome - totalExpenditure - totalRefunded;
+    const totalDues = invoices.reduce((sum, i) => sum + (i.dueAmount || 0), 0);
+    const netSurplus = totalIncome - totalExpenditure;
 
-    // Monthly aggregation
-    const monthlySummary = [
-      { month: 'Jul 2026', income: 180000, expenses: 95000, net: 85000 },
-      { month: 'Aug 2026', income: 240000, expenses: 110000, net: 130000 },
-      { month: 'Sep 2026', income: 150000, expenses: 88000, net: 62000 },
-      { month: 'Oct 2026', income: 195000, expenses: 92000, net: 103000 },
-      { month: 'Nov 2026', income: totalIncome, expenses: totalExpenditure, net: netSurplus },
-    ];
+    // Live Monthly aggregation from actual payment & expense dates
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthBuckets = {};
+
+    const addToBucket = (dateStr, fallbackDate, field, amt) => {
+      const d = dateStr ? new Date(dateStr) : (fallbackDate ? new Date(fallbackDate) : new Date());
+      const valid = !isNaN(d.getTime()) ? d : new Date();
+      const key = `${valid.getFullYear()}-${String(valid.getMonth() + 1).padStart(2, '0')}`;
+      const label = `${monthNames[valid.getMonth()]} ${valid.getFullYear()}`;
+      if (!monthBuckets[key]) {
+        monthBuckets[key] = { key, month: label, income: 0, expenses: 0, net: 0 };
+      }
+      monthBuckets[key][field] += amt || 0;
+    };
+
+    payments.forEach((p) => addToBucket(p.paymentDate, p.createdAt, 'income', p.amountPaid));
+    expenses.forEach((e) => addToBucket(e.paidDate, e.createdAt, 'expenses', e.amount));
+
+    const monthlySummary = Object.values(monthBuckets)
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map(({ month, income, expenses }) => ({
+        month,
+        income,
+        expenses,
+        net: income - expenses,
+      }));
 
     // Expense breakdown by category
     const categoryBreakdown = {};
     expenses.forEach((e) => {
-      categoryBreakdown[e.category] = (categoryBreakdown[e.category] || 0) + e.amount;
+      const cat = e.category || 'Operational';
+      categoryBreakdown[cat] = (categoryBreakdown[cat] || 0) + (e.amount || 0);
     });
 
     res.status(200).json({
@@ -937,7 +661,7 @@ exports.getFinancialReports = async (req, res) => {
         summary: {
           totalIncome,
           totalExpenditure,
-          totalRefunded,
+          totalDues,
           netSurplus,
           operatingMargin: totalIncome > 0 ? Math.round((netSurplus / totalIncome) * 100) : 0,
         },

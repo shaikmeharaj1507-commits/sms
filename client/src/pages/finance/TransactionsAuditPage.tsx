@@ -73,7 +73,7 @@ export const TransactionsAuditPage: React.FC = () => {
   };
 
   const exportAuditCsv = () => {
-    const headers = ['Ref / Txn Number', 'Txn Type', 'Category', 'Entity / Counterparty', 'Amount ($)', 'Mode', 'Transaction Date', 'Recorded By', 'Status', 'Audit Notes'];
+    const headers = ['Ref / Txn Number', 'Txn Type', 'Category', 'Entity / Counterparty', 'Amount (₹)', 'Mode', 'Transaction Date', 'Recorded By', 'Status', 'Audit Notes'];
     const rows = transactions.map((t) => [
       t.refNumber,
       t.txnType,
@@ -281,7 +281,7 @@ export const TransactionsAuditPage: React.FC = () => {
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-100 text-xs space-y-1">
               <p className="font-bold text-rose-900">Warning: Reversal Impact</p>
               <p className="text-rose-700">
-                Voiding <strong>{selectedTxn.refNumber}</strong> (${Number(selectedTxn.amount).toLocaleString()}) will automatically revert the ledger balances and mark this voucher as voided in institutional audit history.
+                Voiding <strong>{selectedTxn.refNumber}</strong> (₹{Number(selectedTxn.amount).toLocaleString()}) will automatically revert the ledger balances and mark this voucher as voided in institutional audit history.
               </p>
             </div>
 

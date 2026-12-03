@@ -197,15 +197,15 @@ export const FeeCollectionPage: React.FC = () => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Total Fee:</span>
-                      <span className="font-bold text-slate-900">${(studentInvoice.totalAmount || 0).toLocaleString()}</span>
+                      <span className="font-bold text-slate-900">₹{(studentInvoice.totalAmount || 0).toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Paid Amount:</span>
-                      <span className="font-bold text-emerald-700">${(studentInvoice.paidAmount || 0).toLocaleString()}</span>
+                      <span className="font-bold text-emerald-700">₹{(studentInvoice.paidAmount || 0).toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between text-sm pt-1 border-t border-indigo-100">
                       <span className="font-black text-amber-800">Current Balance Due:</span>
-                      <span className="font-black text-amber-800">${(studentInvoice.dueAmount || 0).toLocaleString()}</span>
+                      <span className="font-black text-amber-800">₹{(studentInvoice.dueAmount || 0).toLocaleString()}</span>
                     </div>
                   </div>
                 </div>
@@ -223,10 +223,10 @@ export const FeeCollectionPage: React.FC = () => {
           <ElevatedCard hoverable={false} title="Cashier Payment Desk" subtitle="Process fee collection and dispatch verified receipt">
             <form onSubmit={handleCollectSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Amount to Collect ($) *</label>
+                <label className="block font-bold text-slate-700 mb-1">Amount to Collect (₹) *</label>
                 <div className="flex items-center gap-3">
                   <div className="relative flex-1">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-slate-400">$</span>
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-slate-400">₹</span>
                     <input
                       type="number"
                       required
@@ -243,7 +243,7 @@ export const FeeCollectionPage: React.FC = () => {
                       onClick={() => setCollectionForm({ ...collectionForm, amountPaid: String(studentInvoice.dueAmount) })}
                       className="px-3 py-2 text-xs font-bold rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
                     >
-                      Clear Full Due (${studentInvoice.dueAmount.toLocaleString()})
+                      Clear Full Due (₹{studentInvoice.dueAmount.toLocaleString()})
                     </button>
                   )}
                 </div>
@@ -363,7 +363,7 @@ export const FeeCollectionPage: React.FC = () => {
                 </div>
                 <div className="flex justify-between pt-2 border-t border-slate-200 text-sm">
                   <span className="font-black text-slate-900">Total Collected:</span>
-                  <span className="font-black text-emerald-800">${Number(generatedReceipt.amountPaid).toLocaleString()}</span>
+                  <span className="font-black text-emerald-800">₹{Number(generatedReceipt.amountPaid).toLocaleString()}</span>
                 </div>
               </div>
 

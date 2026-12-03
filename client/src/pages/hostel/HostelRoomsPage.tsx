@@ -26,14 +26,14 @@ export const HostelRoomsPage: React.FC = () => {
   const [submittingRoom, setSubmittingRoom] = useState(false);
 
   const [roomForm, setRoomForm] = useState({
-    blockName: 'Tagore Boys Hostel (Block A)',
+    blockName: 'Main Hostel Block',
     roomNo: '',
     floor: '1st Floor',
     roomType: 'Double',
     capacity: 2,
     amenities: 'Wi-Fi, Attached Bath, Study Table',
-    wardenName: 'Shri K. L. Sharma',
-    wardenPhone: '+91 98765 11111',
+    wardenName: '',
+    wardenPhone: '',
     curfewTime: '09:30 PM',
   });
 
@@ -74,14 +74,14 @@ export const HostelRoomsPage: React.FC = () => {
       showToast(res.data?.message || 'Room added to hostel inventory!');
       setShowRoomModal(false);
       setRoomForm({
-        blockName: 'Tagore Boys Hostel (Block A)',
+        blockName: 'Main Hostel Block',
         roomNo: '',
         floor: '1st Floor',
         roomType: 'Double',
         capacity: 2,
         amenities: 'Wi-Fi, Attached Bath, Study Table',
-        wardenName: 'Shri K. L. Sharma',
-        wardenPhone: '+91 98765 11111',
+        wardenName: '',
+        wardenPhone: '',
         curfewTime: '09:30 PM',
       });
       fetchRooms();

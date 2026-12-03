@@ -50,6 +50,26 @@ const institutionSettingSchema = new mongoose.Schema(
       type: String,
       default: 'Morning Shift: 08:00 AM - 02:30 PM',
     },
+    currencySymbol: {
+      type: String,
+      default: '₹',
+    },
+    attendanceThreshold: {
+      type: Number,
+      default: 75,
+    },
+    autoGenerateStudentId: {
+      type: Boolean,
+      default: true,
+    },
+    enableEmailNotifications: {
+      type: Boolean,
+      default: true,
+    },
+    allowOnlineFeePayments: {
+      type: Boolean,
+      default: true,
+    },
   },
   { timestamps: true }
 );

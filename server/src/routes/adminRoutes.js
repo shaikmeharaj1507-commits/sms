@@ -29,4 +29,8 @@ router.put('/settings', adminController.updateSettings);
 // 6. Academic Management Overview
 router.get('/academics', adminController.getAcademicOverview);
 
+// 7. System Audit Logs & Analytics Studio
+router.get('/audit-logs', adminController.getAuditLogs);
+router.get('/analytics', adminController.getAnalytics);
+
 module.exports = router;

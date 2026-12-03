@@ -229,14 +229,14 @@ export const StudentFeeManagementPage: React.FC = () => {
                       <span className="font-semibold text-slate-800">{inv.gradeClass} ({inv.section || 'A'})</span>
                       <span className="block text-[11px] font-mono text-slate-400">Roll: {inv.studentRoll}</span>
                     </td>
-                    <td className="py-3 px-3 font-bold text-slate-900">${(inv.totalAmount || 0).toLocaleString()}</td>
+                    <td className="py-3 px-3 font-bold text-slate-900">₹{(inv.totalAmount || 0).toLocaleString()}</td>
                     <td className="py-3 px-3 text-emerald-700 font-semibold">
-                      {inv.discountAmount > 0 ? `-$${inv.discountAmount.toLocaleString()}` : '$0'}
+                      {inv.discountAmount > 0 ? `-₹${inv.discountAmount.toLocaleString()}` : '₹0'}
                     </td>
-                    <td className="py-3 px-3 font-bold text-emerald-800">${(inv.paidAmount || 0).toLocaleString()}</td>
+                    <td className="py-3 px-3 font-bold text-emerald-800">₹{(inv.paidAmount || 0).toLocaleString()}</td>
                     <td className="py-3 px-3">
                       <span className={`font-bold ${inv.dueAmount > 0 ? 'text-amber-700' : 'text-slate-400'}`}>
-                        ${(inv.dueAmount || 0).toLocaleString()}
+                        ₹{(inv.dueAmount || 0).toLocaleString()}
                       </span>
                     </td>
                     <td className="py-3 px-3">
@@ -372,7 +372,7 @@ export const StudentFeeManagementPage: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Total Fee Amount ($) *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Total Fee Amount (₹) *</label>
                   <input
                     type="number"
                     required
@@ -383,7 +383,7 @@ export const StudentFeeManagementPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Discount / Concession ($)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Discount / Concession (₹)</label>
                   <input
                     type="number"
                     min="0"
@@ -444,38 +444,38 @@ export const StudentFeeManagementPage: React.FC = () => {
             <div className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-slate-100 font-bold text-slate-700">
                 <span>Fee Component</span>
-                <span>Amount ($)</span>
+                <span>Amount (₹)</span>
               </div>
               {selectedInvoice.breakdown && selectedInvoice.breakdown.length > 0 ? (
                 selectedInvoice.breakdown.map((b: any, idx: number) => (
                   <div key={idx} className="flex justify-between py-1 text-slate-600">
                     <span>{b.head}</span>
-                    <span className="font-mono font-bold">${Number(b.amount).toLocaleString()}</span>
+                    <span className="font-mono font-bold">₹{Number(b.amount).toLocaleString()}</span>
                   </div>
                 ))
               ) : (
                 <div className="flex justify-between py-1 text-slate-600">
                   <span>Tuition & Campus Composite</span>
-                  <span className="font-mono font-bold">${Number(selectedInvoice.totalAmount).toLocaleString()}</span>
+                  <span className="font-mono font-bold">₹{Number(selectedInvoice.totalAmount).toLocaleString()}</span>
                 </div>
               )}
               <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-slate-900 text-sm">
                 <span>Gross Total</span>
-                <span>${(selectedInvoice.totalAmount || 0).toLocaleString()}</span>
+                <span>₹{(selectedInvoice.totalAmount || 0).toLocaleString()}</span>
               </div>
               {selectedInvoice.discountAmount > 0 && (
                 <div className="flex justify-between font-bold text-emerald-700">
-                  <span>Scholarship Concession</span>
-                  <span>-${(selectedInvoice.discountAmount || 0).toLocaleString()}</span>
+                  <span>Scholarship Benefit</span>
+                  <span>-₹{(selectedInvoice.discountAmount || 0).toLocaleString()}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-emerald-800">
                 <span>Paid So Far</span>
-                <span>${(selectedInvoice.paidAmount || 0).toLocaleString()}</span>
+                <span>₹{(selectedInvoice.paidAmount || 0).toLocaleString()}</span>
               </div>
               <div className="flex justify-between font-black text-amber-700 text-sm">
                 <span>Net Balance Due</span>
-                <span>${(selectedInvoice.dueAmount || 0).toLocaleString()}</span>
+                <span>₹{(selectedInvoice.dueAmount || 0).toLocaleString()}</span>
               </div>
             </div>
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Bell, User as UserIcon, LogOut, Sparkles } from 'lucide-react';
+import { Search, Bell, User as UserIcon, LogOut, GraduationCap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { User } from '../../types';
 import API from '../../services/api';
@@ -26,7 +26,11 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
     };
     fetchNoticeCount();
     const interval = setInterval(fetchNoticeCount, 60000);
-    return () => clearInterval(interval);
+    window.addEventListener('eduos_notices_updated', fetchNoticeCount);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('eduos_notices_updated', fetchNoticeCount);
+    };
   }, []);
 
   return (
@@ -45,9 +49,9 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
 
       {/* Right Navbar Controls */}
       <div className="flex items-center gap-4">
-        {/* Quick SaaS Mode Badge */}
+        {/* Platform Edition Badge */}
         <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-          <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+          <GraduationCap className="w-3.5 h-3.5 text-emerald-600" />
           <span>EduOS v1.0</span>
         </span>
 

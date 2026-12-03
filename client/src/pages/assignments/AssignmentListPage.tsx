@@ -11,13 +11,16 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  X
+  X,
+  Eye
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 
 export const AssignmentListPage: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [assignments, setAssignments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -281,7 +284,18 @@ export const AssignmentListPage: React.FC = () => {
                 <span className="flex items-center gap-1.5 text-slate-500 font-medium">
                   <Calendar className="w-3.5 h-3.5 text-slate-400" /> Due: {asg.deadline}
                 </span>
-                <span className="text-[11px] font-bold text-emerald-700">By: {asg.teacherName || 'Faculty'}</span>
+                {isTeacherOrAdmin ? (
+                  <PillButton
+                    variant="outline"
+                    size="sm"
+                    icon={<Eye className="w-3.5 h-3.5" />}
+                    onClick={() => navigate(`/assignments/${asg._id}`)}
+                  >
+                    Submissions
+                  </PillButton>
+                ) : (
+                  <span className="text-[11px] font-bold text-emerald-700">By: {asg.teacherName || 'Faculty'}</span>
+                )}
               </div>
             </ElevatedCard>
           ))}

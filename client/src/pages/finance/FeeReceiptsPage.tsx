@@ -51,7 +51,7 @@ export const FeeReceiptsPage: React.FC = () => {
   };
 
   const exportReceiptsCsv = () => {
-    const headers = ['Receipt Number', 'Student Name', 'Roll Number', 'Class', 'Amount Paid ($)', 'Payment Mode', 'Reference', 'Payment Date', 'Collected By', 'Status'];
+    const headers = ['Receipt Number', 'Student Name', 'Roll Number', 'Class', 'Amount Paid (₹)', 'Payment Mode', 'Reference', 'Payment Date', 'Collected By', 'Status'];
     const rows = receipts.map((r) => [
       r.receiptNumber,
       r.studentName,
@@ -202,7 +202,7 @@ export const FeeReceiptsPage: React.FC = () => {
                     <td className="py-3 px-3 text-slate-600">
                       <span className="font-mono font-semibold">{rec.studentRoll}</span> • {rec.gradeClass}
                     </td>
-                    <td className="py-3 px-3 font-black text-emerald-800">${(rec.amountPaid || 0).toLocaleString()}</td>
+                    <td className="py-3 px-3 font-black text-emerald-800">₹{(rec.amountPaid || 0).toLocaleString()}</td>
                     <td className="py-3 px-3">
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                         {rec.paymentMode}
@@ -309,7 +309,7 @@ export const FeeReceiptsPage: React.FC = () => {
                 </div>
                 <div className="flex justify-between pt-2 border-t border-slate-200 text-sm">
                   <span className="font-black text-slate-900">Amount Received:</span>
-                  <span className="font-black text-emerald-800">${Number(selectedReceipt.amountPaid).toLocaleString()}</span>
+                  <span className="font-black text-emerald-800">₹{Number(selectedReceipt.amountPaid).toLocaleString()}</span>
                 </div>
               </div>
 

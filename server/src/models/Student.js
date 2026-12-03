@@ -41,7 +41,7 @@ const studentSchema = new mongoose.Schema({
   },
   attendancePercent: {
     type: Number,
-    default: 100.0,
+    default: null,
   },
   status: {
     type: String,
@@ -59,11 +59,11 @@ const studentSchema = new mongoose.Schema({
   },
   busRoute: {
     type: String,
-    default: 'Route 4 — City Center to Main Campus',
+    default: '',
   },
   busNumber: {
     type: String,
-    default: 'DL-01-AB-1042',
+    default: '',
   },
   busStop: {
     type: String,
@@ -71,11 +71,11 @@ const studentSchema = new mongoose.Schema({
   },
   hostelBlock: {
     type: String,
-    default: 'Tagore Boys Hostel (Block A)',
+    default: '',
   },
   hostelRoom: {
     type: String,
-    default: 'Room 204',
+    default: '',
   },
   institutionId: {
     type: mongoose.Schema.Types.ObjectId,

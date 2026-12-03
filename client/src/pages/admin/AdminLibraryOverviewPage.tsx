@@ -8,7 +8,7 @@ import {
   BookOpen,
   CheckSquare,
   AlertCircle,
-  DollarSign,
+  IndianRupee,
   Search,
   Plus,
   FileSpreadsheet,
@@ -31,6 +31,8 @@ export const AdminLibraryOverviewPage: React.FC = () => {
   });
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [submittingBook, setSubmittingBook] = useState(false);
+  const [bookModalError, setBookModalError] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [newBook, setNewBook] = useState({
     title: '',
@@ -59,21 +61,25 @@ export const AdminLibraryOverviewPage: React.FC = () => {
         booksData = bookRes.value.data.books;
         setBooks(booksData);
       }
-      if (analRes.status === 'fulfilled' && analRes.value.data?.analytics) {
-        const a = analRes.value.data.analytics;
+      if (analRes.status === 'fulfilled' && (analRes.value.data?.analytics || analRes.value.data?.metrics)) {
+        const a = analRes.value.data.analytics || analRes.value.data.metrics;
         setStats({
-          totalBooks: a.totalBooks || booksData.length,
-          issuedBooks: a.totalIssued || 0,
-          overdueBooks: a.totalOverdue || 0,
-          totalFines: a.totalFinesCollected || 0,
+          totalBooks: a.totalBooks ?? booksData.length,
+          issuedBooks: a.totalIssued ?? a.activeLoans ?? 0,
+          overdueBooks: a.totalOverdue ?? a.overdueCount ?? 0,
+          totalFines: a.totalFinesCollected ?? a.totalFineCollected ?? 0,
         });
-      } else if (booksData.length > 0) {
-        const issued = booksData.reduce((sum: number, item: any) => sum + ((item.copies || 1) - (item.availableCopies || 0)), 0);
+      } else {
+        const issued = booksData.reduce((sum: number, item: any) => {
+          const total = item.totalCopies ?? item.copies ?? 1;
+          const avail = item.available ?? item.availableCopies ?? total;
+          return sum + Math.max(0, total - avail);
+        }, 0);
         setStats({
           totalBooks: booksData.length,
           issuedBooks: Math.max(0, issued),
           overdueBooks: 0,
-          totalFines: 450,
+          totalFines: 0,
         });
       }
     } catch (err) {
@@ -89,20 +95,33 @@ export const AdminLibraryOverviewPage: React.FC = () => {
 
   const handleAddBook = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newBook.title.trim() || !newBook.author.trim()) {
+      setBookModalError('Book Title and Author are required.');
+      return;
+    }
+    setSubmittingBook(true);
+    setBookModalError('');
     try {
+      const count = Math.max(1, Number(newBook.copies) || 1);
       const res = await API.post('/library/books', {
-        ...newBook,
-        copies: Number(newBook.copies) || 1,
-        availableCopies: Number(newBook.copies) || 1,
+        title: newBook.title.trim(),
+        author: newBook.author.trim(),
+        isbn: newBook.isbn.trim(),
+        category: newBook.category,
+        totalCopies: count,
+        available: count,
+        shelfLocation: newBook.shelfLocation.trim() || 'Rack A-1',
       });
       if (res.data.success) {
-        triggerToast(`Book "${newBook.title}" added to campus library!`);
+        triggerToast(`Book "${newBook.title}" added to campus library catalog!`);
         setShowAddModal(false);
         setNewBook({ title: '', author: '', isbn: '', category: 'Science', copies: '5', shelfLocation: 'Rack A-1' });
         fetchLibraryData();
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to add book.');
+      setBookModalError(err.response?.data?.message || 'Failed to add book to catalog.');
+    } finally {
+      setSubmittingBook(false);
     }
   };
 
@@ -110,7 +129,14 @@ export const AdminLibraryOverviewPage: React.FC = () => {
     const csvContent =
       'data:text/csv;charset=utf-8,' +
       'Title,Author,ISBN,Category,Total Copies,Available,Shelf\n' +
-      books.map((b) => `"${b.title}","${b.author}","${b.isbn}","${b.category}",${b.copies || 1},${b.availableCopies ?? b.copies ?? 1},"${b.shelfLocation || ''}"`).join('\n');
+      books
+        .map(
+          (b) =>
+            `"${b.title}","${b.author}","${b.isbn}","${b.category}",${b.totalCopies ?? b.copies ?? 1},${
+              b.available ?? b.availableCopies ?? b.totalCopies ?? 1
+            },"${b.shelfLocation || ''}"`
+        )
+        .join('\n');
     const encoded = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encoded);
@@ -210,7 +236,7 @@ export const AdminLibraryOverviewPage: React.FC = () => {
               <span className="text-[11px] font-semibold text-emerald-600 mt-0.5 inline-block">Institutional Library Fund</span>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600">
-              <DollarSign className="w-6 h-6" />
+              <IndianRupee className="w-6 h-6" />
             </div>
           </div>
         </ElevatedCard>
@@ -269,8 +295,8 @@ export const AdminLibraryOverviewPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-center">
-                      <Badge variant={(book.availableCopies ?? book.copies) > 0 ? 'green' : 'amber'}>
-                        {book.availableCopies ?? book.copies} / {book.copies || 1} Available
+                      <Badge variant={(book.available ?? book.availableCopies ?? book.totalCopies ?? book.copies ?? 0) > 0 ? 'green' : 'amber'}>
+                        {book.available ?? book.availableCopies ?? book.totalCopies ?? book.copies ?? 1} / {book.totalCopies ?? book.copies ?? 1} Available
                       </Badge>
                     </td>
                     <td className="py-3.5 px-4 text-right font-mono text-slate-500">{book.shelfLocation || 'Rack A'}</td>
@@ -293,6 +319,11 @@ export const AdminLibraryOverviewPage: React.FC = () => {
               </button>
             </div>
             <form onSubmit={handleAddBook} className="space-y-4 mt-4 text-xs">
+              {bookModalError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold">
+                  {bookModalError}
+                </div>
+              )}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Book Title</label>
                 <input
@@ -317,10 +348,9 @@ export const AdminLibraryOverviewPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">ISBN Code</label>
+                  <label className="block font-bold text-slate-700 mb-1">ISBN Code (Optional)</label>
                   <input
                     type="text"
-                    required
                     placeholder="978-0-123456-78-9"
                     value={newBook.isbn}
                     onChange={(e) => setNewBook({ ...newBook, isbn: e.target.value })}
@@ -368,8 +398,8 @@ export const AdminLibraryOverviewPage: React.FC = () => {
                 <PillButton type="button" variant="outline" size="sm" onClick={() => setShowAddModal(false)}>
                   Cancel
                 </PillButton>
-                <PillButton type="submit" variant="green" size="sm">
-                  Add to Catalog
+                <PillButton type="submit" variant="green" size="sm" disabled={submittingBook}>
+                  {submittingBook ? 'Adding...' : 'Add to Catalog'}
                 </PillButton>
               </div>
             </form>

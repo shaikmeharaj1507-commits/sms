@@ -286,30 +286,32 @@ export const HostelReportsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {[
-                'Tagore Boys Hostel (Block A)',
-                'Sarojini Girls Hostel (Block B)',
-                'Ramanujan Scholars (Block C)',
-              ].map((blkName, idx) => {
-                const blkRooms = rooms.filter((r) => r.blockName === blkName);
-                const totalB = blkRooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
-                const occB = blkRooms.reduce((sum, r) => sum + (r.occupied || 0), 0);
-                const vacB = Math.max(0, totalB - occB);
-                const warden = blkRooms[0]?.wardenName || (idx === 1 ? 'Mrs. Sunita Verma' : 'Shri K. L. Sharma');
-                const curfew = blkRooms[0]?.curfewTime || (idx === 1 ? '09:00 PM' : '09:30 PM');
+              {Array.from(new Set(rooms.map((r) => r.blockName).filter(Boolean))).length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-xs text-slate-400">No hostel blocks recorded in database yet.</td>
+                </tr>
+              ) : (
+                Array.from(new Set(rooms.map((r) => r.blockName).filter(Boolean))).map((blkName, idx) => {
+                  const blkRooms = rooms.filter((r) => r.blockName === blkName);
+                  const totalB = blkRooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
+                  const occB = blkRooms.reduce((sum, r) => sum + (r.occupied || 0), 0);
+                  const vacB = Math.max(0, totalB - occB);
+                  const warden = blkRooms[0]?.wardenName || 'Assigned Warden';
+                  const curfew = blkRooms[0]?.curfewTime || '09:30 PM';
 
-                return (
-                  <tr key={idx} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-3 font-bold text-slate-900">{blkName}</td>
-                    <td className="py-3 px-3 text-slate-700">{warden}</td>
-                    <td className="py-3 px-3 font-semibold text-slate-800">{blkRooms.length}</td>
-                    <td className="py-3 px-3 font-bold text-slate-900">{totalB}</td>
-                    <td className="py-3 px-3 text-emerald-700 font-bold">{occB}</td>
-                    <td className="py-3 px-3 text-blue-700 font-bold">{vacB}</td>
-                    <td className="py-3 px-3 font-mono text-slate-600">{curfew}</td>
-                  </tr>
-                );
-              })}
+                  return (
+                    <tr key={idx} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-3 font-bold text-slate-900">{blkName}</td>
+                      <td className="py-3 px-3 text-slate-700">{warden}</td>
+                      <td className="py-3 px-3 font-semibold text-slate-800">{blkRooms.length}</td>
+                      <td className="py-3 px-3 font-bold text-slate-900">{totalB}</td>
+                      <td className="py-3 px-3 text-emerald-700 font-bold">{occB}</td>
+                      <td className="py-3 px-3 text-blue-700 font-bold">{vacB}</td>
+                      <td className="py-3 px-3 font-mono text-slate-600">{curfew}</td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

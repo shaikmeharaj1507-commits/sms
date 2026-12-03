@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams, useLocation } from 'react-router-dom';
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { Badge } from '../../components/ui/Badge';
 import { PillButton } from '../../components/ui/PillButton';
@@ -13,8 +13,7 @@ import {
   Clock,
   AlertCircle,
   AlertTriangle,
-  DollarSign,
-  BarChart3,
+  IndianRupee,
   Search,
   Plus,
   Trash2,
@@ -26,7 +25,6 @@ import {
   User,
   X,
   Loader2,
-  Sparkles,
   RefreshCw,
   Send,
   Check
@@ -48,6 +46,7 @@ type LibraryTab =
 export const LibraryPage: React.FC = () => {
   const { user } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const isStudentOrParent = user?.role === 'STUDENT' || user?.role === 'PARENT';
@@ -56,31 +55,34 @@ export const LibraryPage: React.FC = () => {
     user?.role === 'INSTITUTION_ADMIN' ||
     user?.role === 'SUPER_ADMIN';
 
-  // Determine initial tab from query param or path
-  const tabParam = searchParams.get('tab') as LibraryTab | null;
-  const pathTab = location.pathname.includes('issue-return')
-    ? 'issue-return'
-    : location.pathname.includes('categories')
-    ? 'categories'
-    : location.pathname.includes('overdue')
-    ? 'overdue'
-    : location.pathname.includes('fines')
-    ? 'fines'
-    : location.pathname.includes('lost-damaged')
-    ? 'lost-damaged'
-    : location.pathname.includes('analytics')
-    ? 'analytics'
-    : location.pathname.includes('issued')
-    ? 'issued'
-    : null;
+  const resolveTabFromLocation = (): LibraryTab => {
+    const param = searchParams.get('tab') as LibraryTab | null;
+    if (param) return param;
+    if (location.pathname.includes('issue-return')) return 'issue-return';
+    if (location.pathname.includes('categories')) return 'categories';
+    if (location.pathname.includes('overdue')) return 'overdue';
+    if (location.pathname.includes('fines')) return 'fines';
+    if (location.pathname.includes('lost-damaged')) return 'lost-damaged';
+    if (location.pathname.includes('analytics')) return 'analytics';
+    if (location.pathname.includes('issued')) return 'issued';
+    if (location.pathname.includes('books')) return 'catalog';
+    return isStudentOrParent ? 'catalog' : 'categories';
+  };
 
-  const defaultTab: LibraryTab = isStudentOrParent ? 'catalog' : 'categories';
-  const [activeTab, setActiveTab] = useState<LibraryTab>(tabParam || pathTab || defaultTab);
+  const [activeTab, setActiveTab] = useState<LibraryTab>(resolveTabFromLocation);
 
-  // Sync tab change with URL search params
+  useEffect(() => {
+    setActiveTab(resolveTabFromLocation());
+  }, [location.pathname, searchParams, isStudentOrParent]);
+
+  // Sync tab change with route or URL search params
   const handleTabChange = (tab: LibraryTab) => {
     setActiveTab(tab);
-    setSearchParams({ tab });
+    if (location.pathname.startsWith('/library')) {
+      navigate(tab === 'catalog' ? '/library/books' : `/library/${tab}`);
+    } else {
+      setSearchParams({ tab });
+    }
   };
 
   // -------------------------------------------------------------
@@ -657,6 +659,43 @@ export const LibraryPage: React.FC = () => {
     return issues;
   }, [issues, isStudentOrParent]);
 
+  const pageMeta: Record<LibraryTab, { title: string; subtitle: string }> = {
+    catalog: {
+      title: 'Book Catalog',
+      subtitle: 'Browse campus book inventory, track physical copies, and add new titles',
+    },
+    categories: {
+      title: 'Book Categories',
+      subtitle: 'Organize catalog titles into academic disciplines and library shelf zones',
+    },
+    'issue-return': {
+      title: 'Issue & Return Desk',
+      subtitle: 'Issue library titles to enrolled students and record timely returns',
+    },
+    issued: {
+      title: 'Issued Books',
+      subtitle: 'Monitor active student checkouts, borrowers, and upcoming return dates',
+    },
+    overdue: {
+      title: 'Overdue Books',
+      subtitle: 'Track past-due books, review late fine accruals, and send reminders',
+    },
+    'lost-damaged': {
+      title: 'Lost & Damaged Books',
+      subtitle: 'Record missing or damaged volume reports and assess recovery fees',
+    },
+    fines: {
+      title: 'Fine Management',
+      subtitle: 'Collect overdue or damage fines in INR, print PDF receipts, or issue waivers',
+    },
+    analytics: {
+      title: 'Library Reports & Analytics',
+      subtitle: 'Live circulation statistics, fine recovery rates, and downloadable audit CSV reports',
+    },
+  };
+
+  const activeMeta = pageMeta[activeTab] || pageMeta.catalog;
+
   // -------------------------------------------------------------
   // RENDER
   // -------------------------------------------------------------
@@ -667,16 +706,16 @@ export const LibraryPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-              {isStudentOrParent ? 'Institutional Library' : 'Library Management Suite'}
+              {isStudentOrParent ? 'Institutional Library' : activeMeta.title}
             </h1>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Live Database
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Live Database
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
             {isStudentOrParent
               ? 'Browse campus catalog, view your active book checkouts and return deadlines'
-              : 'Complete institutional library operations: categories, circulation, overdue tracking, fines & reports'}
+              : activeMeta.subtitle}
           </p>
         </div>
 
@@ -690,14 +729,16 @@ export const LibraryPage: React.FC = () => {
             >
               Refresh
             </PillButton>
-            <PillButton
-              variant="green"
-              size="sm"
-              icon={<Plus className="w-4 h-4" />}
-              onClick={() => handleTabChange('issue-return')}
-            >
-              Issue Book
-            </PillButton>
+            {activeTab !== 'issue-return' && (
+              <PillButton
+                variant="green"
+                size="sm"
+                icon={<Plus className="w-4 h-4" />}
+                onClick={() => handleTabChange('issue-return')}
+              >
+                Issue Book
+              </PillButton>
+            )}
           </div>
         )}
       </div>
@@ -724,143 +765,6 @@ export const LibraryPage: React.FC = () => {
             className="text-slate-400 hover:text-slate-700"
           >
             <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* ------------------------------------------------------------- */}
-      {/* 7-SECTION NAVIGATION TABS FOR LIBRARIAN & ADMIN */}
-      {/* ------------------------------------------------------------- */}
-      {isLibrarianOrAdmin && (
-        <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto pb-1 scrollbar-none">
-          {/* 1. Categories */}
-          <button
-            onClick={() => handleTabChange('categories')}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-              activeTab === 'categories'
-                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/60 font-black'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Folders className="w-4 h-4" />
-            <span>Categories</span>
-            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">
-              {categories.length}
-            </span>
-          </button>
-
-          {/* 2. Issue & Return */}
-          <button
-            onClick={() => handleTabChange('issue-return')}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-              activeTab === 'issue-return'
-                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/60 font-black'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Issue & Return</span>
-          </button>
-
-          {/* 3. Issued Books */}
-          <button
-            onClick={() => handleTabChange('issued')}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-              activeTab === 'issued'
-                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/60 font-black'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Issued Books</span>
-            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
-              {issuedBooks.length}
-            </span>
-          </button>
-
-          {/* 4. Overdue Books */}
-          <button
-            onClick={() => handleTabChange('overdue')}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-              activeTab === 'overdue'
-                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/60 font-black'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Clock className="w-4 h-4" />
-            <span>Overdue Books</span>
-            {overdueBooks.length > 0 ? (
-              <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 animate-pulse">
-                {overdueBooks.length}
-              </span>
-            ) : (
-              <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">
-                0
-              </span>
-            )}
-          </button>
-
-          {/* 5. Lost & Damaged Books */}
-          <button
-            onClick={() => handleTabChange('lost-damaged')}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-              activeTab === 'lost-damaged'
-                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/60 font-black'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <AlertTriangle className="w-4 h-4" />
-            <span>Lost & Damaged Books</span>
-            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800">
-              {lostDamagedBooks.length}
-            </span>
-          </button>
-
-          {/* 6. Fine Management */}
-          <button
-            onClick={() => handleTabChange('fines')}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-              activeTab === 'fines'
-                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/60 font-black'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <DollarSign className="w-4 h-4" />
-            <span>Fine Management</span>
-            {finesData.stats.totalPending > 0 && (
-              <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800">
-                ₹{finesData.stats.totalPending}
-              </span>
-            )}
-          </button>
-
-          {/* 7. Reports & Analytics */}
-          <button
-            onClick={() => handleTabChange('analytics')}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-              activeTab === 'analytics'
-                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/60 font-black'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Reports & Analytics</span>
-          </button>
-
-          {/* Catalog & Inventory Tab */}
-          <button
-            onClick={() => handleTabChange('catalog')}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-              activeTab === 'catalog'
-                ? 'border-emerald-600 text-emerald-700 bg-emerald-50/60 font-black'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <LibraryIcon className="w-4 h-4" />
-            <span>Book Catalog</span>
-            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">
-              {books.length}
-            </span>
           </button>
         </div>
       )}
@@ -1059,7 +963,7 @@ export const LibraryPage: React.FC = () => {
                             type="button"
                             onClick={() => {
                               setCatalogCategoryFilter(cat.name);
-                              setActiveTab('catalog');
+                              handleTabChange('catalog');
                             }}
                             className="text-xs font-bold text-emerald-600 hover:text-emerald-800 transition-colors"
                           >
@@ -1768,7 +1672,7 @@ export const LibraryPage: React.FC = () => {
             <StatCard
               title="Total Fines Assessed"
               value={`₹${finesData.stats.totalAssessed || 0}`}
-              icon={<DollarSign className="w-5 h-5" />}
+              icon={<IndianRupee className="w-5 h-5" />}
               colorScheme="indigo"
               badgeText="Gross Total"
             />
@@ -1951,44 +1855,44 @@ export const LibraryPage: React.FC = () => {
       {/* ------------------------------------------------------------- */}
       {isLibrarianOrAdmin && activeTab === 'analytics' && (
         <div className="space-y-6">
-          {/* Quick Export Actions Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-3xl bg-slate-900 text-white">
-            <div>
-              <h3 className="text-base font-black tracking-tight">Institutional Library Data Exports</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Download verified audit logs, circulation registries, and collection records
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <PillButton
-                variant="outline"
-                size="sm"
-                icon={<FileDown className="w-4 h-4 text-emerald-400" />}
-                onClick={exportCirculationCsv}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
-              >
-                Export Circulation CSV
-              </PillButton>
-              <PillButton
-                variant="outline"
-                size="sm"
-                icon={<FileDown className="w-4 h-4 text-emerald-400" />}
-                onClick={exportFinesCsv}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
-              >
-                Export Fines Audit CSV
-              </PillButton>
-              <PillButton
-                variant="outline"
-                size="sm"
-                icon={<FileDown className="w-4 h-4 text-emerald-400" />}
-                onClick={exportCatalogCsv}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
-              >
-                Export Catalog CSV
-              </PillButton>
-            </div>
-          </div>
+          {/* Quick Export Actions Card Matching Platform UI */}
+          <ElevatedCard
+            hoverable={false}
+            title="Institutional Library Data Exports"
+            subtitle="Download verified audit logs, circulation registries, and collection records (CSV)"
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <PillButton
+                  variant="outline"
+                  size="sm"
+                  icon={<FileDown className="w-4 h-4 text-emerald-600" />}
+                  onClick={exportCirculationCsv}
+                >
+                  Export Circulation CSV
+                </PillButton>
+                <PillButton
+                  variant="outline"
+                  size="sm"
+                  icon={<FileDown className="w-4 h-4 text-emerald-600" />}
+                  onClick={exportFinesCsv}
+                >
+                  Export Fines Audit CSV
+                </PillButton>
+                <PillButton
+                  variant="green"
+                  size="sm"
+                  icon={<FileDown className="w-4 h-4" />}
+                  onClick={exportCatalogCsv}
+                >
+                  Export Catalog CSV
+                </PillButton>
+              </div>
+            }
+          >
+            <p className="text-xs text-slate-500">
+              All exports reflect real-time MongoDB library records including books, active student loans, overdue fines, and settlements in INR.
+            </p>
+          </ElevatedCard>
 
           {/* Metrics Overview Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -2024,7 +1928,7 @@ export const LibraryPage: React.FC = () => {
                   ? Math.round((finesData.stats.totalCollected / finesData.stats.totalAssessed) * 100)
                   : 100
               }%`}
-              icon={<DollarSign className="w-5 h-5" />}
+              icon={<IndianRupee className="w-5 h-5" />}
               colorScheme="green"
               badgeText="Financial Health"
             />
@@ -2399,7 +2303,7 @@ export const LibraryPage: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
-                  <DollarSign className="w-5 h-5" />
+                  <IndianRupee className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900">Collect Fine Payment</h3>

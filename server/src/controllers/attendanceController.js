@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Attendance = require('../models/Attendance');
 const Student = require('../models/Student');
+const { logAudit } = require('../utils/auditLogger');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -54,12 +55,21 @@ exports.markClassAttendance = async (req, res, next) => {
         status: { $in: ['Present', 'Late'] },
       });
 
-      const attendancePercent = totalCount > 0 ? Number(((presentCount / totalCount) * 100).toFixed(1)) : 100;
+      const attendancePercent = totalCount > 0 ? Number(((presentCount / totalCount) * 100).toFixed(1)) : null;
       await Student.findOneAndUpdate(
         { email: item.studentEmail },
         { attendancePercent }
       ).catch(() => {});
     }
+
+    await logAudit({
+      actor: req.user?.name || 'Faculty',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'TEACHER',
+      action: 'MARK_ATTENDANCE',
+      resource: `${gradeClass || 'Class'}-${section || 'A'} on ${date} (${savedRecords.length} students)`,
+      req,
+    });
 
     res.status(200).json({
       success: true,
@@ -77,14 +87,15 @@ exports.getClassAttendance = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { date, gradeClass, section } = req.query;
+    const { date, gradeClass, section, studentEmail } = req.query;
     const query = {};
 
     if (date) query.date = date;
     if (gradeClass && gradeClass !== 'ALL') query.gradeClass = gradeClass;
     if (section && section !== 'ALL') query.section = section;
+    if (studentEmail) query.studentEmail = studentEmail.toLowerCase().trim();
 
-    const records = await Attendance.find(query).sort({ rollNo: 1, studentName: 1 });
+    const records = await Attendance.find(query).sort({ date: -1, rollNo: 1, studentName: 1 });
     res.status(200).json({ success: true, count: records.length, records });
   } catch (error) {
     next(error);
@@ -106,36 +117,12 @@ exports.getMyAttendance = async (req, res, next) => {
     const section = student?.section || 'A';
     const rollNo = student?.rollNo || '1041';
 
-    if (records.length === 0) {
-      const dates = [
-        '2026-11-28', '2026-11-27', '2026-11-26', '2026-11-25', '2026-11-24',
-        '2026-11-21', '2026-11-20', '2026-11-19', '2026-11-18', '2026-11-17',
-        '2026-11-14', '2026-11-13', '2026-11-12', '2026-11-11', '2026-11-10',
-        '2026-11-07', '2026-11-06', '2026-11-05', '2026-11-04', '2026-11-03'
-      ];
-      const initialDocs = dates.map((date, idx) => ({
-        studentId: student?.studentId || 'STU-1001',
-        studentName,
-        studentEmail,
-        rollNo,
-        gradeClass: studentClass,
-        section,
-        date,
-        status: idx === 4 ? 'Late' : idx === 9 ? 'Absent' : 'Present',
-        markedBy: 'Dr. Sunita Rao (Faculty)',
-        remarks: idx === 4 ? 'Arrived 10 mins late due to transport' : idx === 9 ? 'Excused medical leave' : 'Full-day attendance recorded',
-      }));
-
-      await Attendance.insertMany(initialDocs, { ordered: false }).catch(() => {});
-      records = await Attendance.find({ studentEmail }).sort({ date: -1 });
-    }
-
     const totalDays = records.length;
     const presentCount = records.filter(r => r.status === 'Present').length;
     const lateCount = records.filter(r => r.status === 'Late').length;
     const absentCount = records.filter(r => r.status === 'Absent').length;
 
-    const percentage = totalDays > 0 ? Number((((presentCount + lateCount) / totalDays) * 100).toFixed(1)) : 100.0;
+    const percentage = totalDays > 0 ? Number((((presentCount + lateCount) / totalDays) * 100).toFixed(1)) : null;
 
     res.status(200).json({
       success: true,

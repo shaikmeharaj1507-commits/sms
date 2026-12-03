@@ -123,8 +123,15 @@ exports.sendMessage = async (req, res, next) => {
     const section = student?.section || 'A';
     const parentName = student?.parentName !== 'Not specified' ? student?.parentName : `${studentName}'s Guardian`;
 
-    let teacherEmail = (bodyTeacherEmail || 'sunita.rao@apexacademy.edu').toLowerCase().trim();
-    let teacherName = bodyTeacherName || 'Dr. Sunita Rao';
+    if (!bodyTeacherEmail && userRole !== 'TEACHER') {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select a teacher to message.',
+      });
+    }
+
+    let teacherEmail = (bodyTeacherEmail || '').toLowerCase().trim();
+    let teacherName = bodyTeacherName || 'Faculty Member';
     let parentEmail = targetStudentEmail;
 
     if (userRole === 'TEACHER') {
@@ -209,18 +216,7 @@ exports.getThreads = async (req, res, next) => {
     const childName = student?.name || req.user?.name || 'Student';
 
     const Teacher = require('../models/Teacher');
-    let dbTeachers = await Teacher.find({ status: 'Active' });
-
-    if (dbTeachers.length === 0) {
-      dbTeachers = [
-        { name: 'Dr. Sunita Rao', email: 'sunita.rao@apexacademy.edu', department: 'Mathematics', designation: 'HOD & Senior Faculty' },
-        { name: 'Mr. Vikram Sharma', email: 'vikram.sharma@apexacademy.edu', department: 'Physics', designation: 'Senior Faculty' },
-        { name: 'Mrs. Kavita Patel', email: 'kavita.patel@apexacademy.edu', department: 'Chemistry', designation: 'Faculty' },
-        { name: 'Mr. Rajesh Anand', email: 'rajesh.anand@apexacademy.edu', department: 'English', designation: 'Faculty' },
-        { name: 'Dr. Amit Kumar', email: 'amit.kumar@apexacademy.edu', department: 'Computer Science', designation: 'Department Head' },
-        { name: 'Dr. Ramesh Admin', email: 'principal@apexacademy.edu', department: 'Administration', designation: 'Principal & Head' },
-      ];
-    }
+    const dbTeachers = await Teacher.find({ status: 'Active' });
 
     const allMyMessages = await CommunicationMessage.find({ studentEmail: userEmail }).sort({ createdAt: -1 });
 

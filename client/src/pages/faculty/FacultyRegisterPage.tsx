@@ -42,7 +42,6 @@ export const FacultyRegisterPage: React.FC = () => {
   ];
 
   const designations = [
-    'Head of Department (HOD)',
     'Senior Professor',
     'Professor',
     'Associate Professor',

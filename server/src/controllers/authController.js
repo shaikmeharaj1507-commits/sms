@@ -118,7 +118,7 @@ exports.register = async (req, res, next) => {
           rollNo: `${1040 + studentCount}`,
           parentName: 'Not specified',
           address: '',
-          attendancePercent: 100,
+          attendancePercent: null,
           status: 'Active',
           institutionId: instId,
         });
@@ -214,7 +214,7 @@ exports.login = async (req, res, next) => {
           rollNo: `${1040 + studentCount}`,
           parentName: 'Not specified',
           address: '',
-          attendancePercent: 100,
+          attendancePercent: null,
           status: 'Active',
           institutionId: user.institutionId,
         }).catch(() => {});

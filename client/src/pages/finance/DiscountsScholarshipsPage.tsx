@@ -145,8 +145,10 @@ export const DiscountsScholarshipsPage: React.FC = () => {
             <Award className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight">Fee Discounts & Scholarships Management</h1>
-            <p className="text-xs text-slate-500 font-medium">Merit awards, sports concessions, sibling waivers, and automatic fee ledger adjustments</p>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Scholarships Management</h1>
+            <p className="text-xs text-slate-500 font-semibold mt-0.5">
+              Merit awards, sports & academic scholarship schemes, and automated student fee ledger adjustments (INR ₹)
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -164,7 +166,7 @@ export const DiscountsScholarshipsPage: React.FC = () => {
             icon={<Plus className="w-4 h-4" />}
             onClick={() => setShowCreateModal(true)}
           >
-            Establish Scheme
+            Create Scholarship
           </PillButton>
         </div>
       </div>
@@ -176,7 +178,7 @@ export const DiscountsScholarshipsPage: React.FC = () => {
         <div className="py-12 text-center space-y-2 text-slate-500 bg-white rounded-3xl border border-slate-100 p-8">
           <Award className="w-10 h-10 text-slate-300 mx-auto" />
           <p className="text-xs font-bold text-slate-800">No scholarship schemes established.</p>
-          <p className="text-xs text-slate-400">Click &quot;Establish Scheme&quot; to configure a fee waiver policy.</p>
+          <p className="text-xs text-slate-400">Click &quot;Create Scholarship&quot; to configure a student scholarship scheme.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -188,7 +190,7 @@ export const DiscountsScholarshipsPage: React.FC = () => {
                     {sch.code}
                   </span>
                   <Badge variant="green" size="sm">
-                    {sch.type === 'PERCENTAGE' ? `${sch.value}% Waiver` : `$${sch.value} Fixed Off`}
+                    {sch.type === 'PERCENTAGE' ? `${sch.value}% Scholarship` : `₹${sch.value} Fixed Grant`}
                   </Badge>
                 </div>
 
@@ -238,8 +240,8 @@ export const DiscountsScholarshipsPage: React.FC = () => {
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900">Establish Scholarship Scheme</h3>
-                  <p className="text-xs text-slate-500">Define concession criteria and concession values</p>
+                  <h3 className="text-base font-black text-slate-900">Create Scholarship Scheme</h3>
+                  <p className="text-xs text-slate-500">Define scholarship eligibility criteria and grant values (INR)</p>
                 </div>
               </div>
               <button
@@ -257,7 +259,7 @@ export const DiscountsScholarshipsPage: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Science Olympiad Medalist Waiver"
+                  placeholder="e.g. Science Olympiad Merit Scholarship"
                   value={createForm.name}
                   onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
@@ -266,18 +268,18 @@ export const DiscountsScholarshipsPage: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Discount Type</label>
+                  <label className="block font-bold text-slate-700 mb-1">Scholarship Type</label>
                   <select
                     value={createForm.type}
                     onChange={(e) => setCreateForm({ ...createForm, type: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                   >
                     <option value="PERCENTAGE">Percentage (%)</option>
-                    <option value="FIXED_AMOUNT">Fixed Amount ($)</option>
+                    <option value="FIXED_AMOUNT">Fixed Amount (₹)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Waiver Value *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Scholarship Value *</label>
                   <input
                     type="number"
                     required

@@ -1,6 +1,29 @@
 const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const User = require('../models/User');
+const Attendance = require('../models/Attendance');
+const { logAudit } = require('../utils/auditLogger');
+
+const computeStudentAttendanceMap = async (emails) => {
+  if (!emails || emails.length === 0) return {};
+  const agg = await Attendance.aggregate([
+    { $match: { studentEmail: { $in: emails.map((e) => String(e).toLowerCase().trim()) } } },
+    {
+      $group: {
+        _id: '$studentEmail',
+        total: { $sum: 1 },
+        present: {
+          $sum: { $cond: [{ $in: ['$status', ['Present', 'Late']] }, 1, 0] },
+        },
+      },
+    },
+  ]);
+  const map = {};
+  agg.forEach((row) => {
+    map[row._id] = row.total > 0 ? Number(((row.present / row.total) * 100).toFixed(1)) : null;
+  });
+  return map;
+};
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -38,12 +61,20 @@ exports.getStudents = async (req, res, next) => {
       query.section = { $regex: `^${cleanSection}$`, $options: 'i' };
     }
 
-    const students = await Student.find(query).sort({ createdAt: -1 });
+    const students = await Student.find(query).sort({ createdAt: -1 }).lean();
+    const attMap = await computeStudentAttendanceMap(students.map((s) => s.email).filter(Boolean));
+    const enrichedStudents = students.map((s) => {
+      const emailKey = (s.email || '').toLowerCase().trim();
+      return {
+        ...s,
+        attendancePercent: Object.prototype.hasOwnProperty.call(attMap, emailKey) ? attMap[emailKey] : null,
+      };
+    });
 
     res.status(200).json({
       success: true,
-      count: students.length,
-      students,
+      count: enrichedStudents.length,
+      students: enrichedStudents,
     });
   } catch (error) {
     next(error);
@@ -83,18 +114,23 @@ exports.getMyProfile = async (req, res, next) => {
         parentName: req.user.role === 'PARENT' ? req.user.name : 'Not specified',
         address: '',
         studentType: 'Day Scholar',
-        busRoute: 'Route 4 — City Center to Main Campus',
-        busNumber: 'DL-01-AB-1042',
+        busRoute: '',
+        busNumber: '',
         busStop: '',
-        hostelBlock: 'Tagore Boys Hostel (Block A)',
-        hostelRoom: 'Room 204',
-        attendancePercent: 100,
+        hostelBlock: '',
+        hostelRoom: '',
+        attendancePercent: null,
         status: 'Active',
         institutionId: req.user.institutionId,
       });
     }
 
-    res.status(200).json({ success: true, student });
+    const attMap = student.email ? await computeStudentAttendanceMap([student.email]) : {};
+    const studentObj = student.toObject ? student.toObject() : { ...student };
+    const emailKey = (studentObj.email || '').toLowerCase().trim();
+    studentObj.attendancePercent = Object.prototype.hasOwnProperty.call(attMap, emailKey) ? attMap[emailKey] : null;
+
+    res.status(200).json({ success: true, student: studentObj });
   } catch (error) {
     next(error);
   }
@@ -147,12 +183,12 @@ exports.updateMyProfile = async (req, res, next) => {
         parentName: parentName || (req.user.role === 'PARENT' ? req.user.name : 'Not specified'),
         address: address || '',
         studentType: studentType || 'Day Scholar',
-        busRoute: busRoute || 'Route 4 — City Center to Main Campus',
-        busNumber: busNumber || 'DL-01-AB-1042',
+        busRoute: busRoute || '',
+        busNumber: busNumber || '',
         busStop: busStop || address || '',
-        hostelBlock: hostelBlock || 'Tagore Boys Hostel (Block A)',
-        hostelRoom: hostelRoom || 'Room 204',
-        attendancePercent: 100,
+        hostelBlock: hostelBlock || '',
+        hostelRoom: hostelRoom || '',
+        attendancePercent: null,
         status: 'Active',
         institutionId: req.user.institutionId,
       });
@@ -275,11 +311,15 @@ exports.getStudentById = async (req, res, next) => {
       ? { $or: [{ _id: req.params.id }, { studentId: req.params.id }] }
       : { studentId: req.params.id };
 
-    const student = await Student.findOne(query);
+    const student = await Student.findOne(query).lean();
 
     if (!student) {
       return res.status(404).json({ success: false, message: 'Student not found in MongoDB' });
     }
+
+    const attMap = student.email ? await computeStudentAttendanceMap([student.email]) : {};
+    const emailKey = (student.email || '').toLowerCase().trim();
+    student.attendancePercent = Object.prototype.hasOwnProperty.call(attMap, emailKey) ? attMap[emailKey] : null;
 
     res.status(200).json({ success: true, student });
   } catch (error) {
@@ -309,7 +349,7 @@ exports.createStudent = async (req, res, next) => {
     } = req.body;
 
     const count = await Student.countDocuments();
-    const studentId = `STU-${1001 + count}`;
+    const studentId = `STU-${1001 + count}-${Date.now().toString().slice(-3)}`;
 
     const student = await Student.create({
       studentId,
@@ -322,13 +362,22 @@ exports.createStudent = async (req, res, next) => {
       phone: phone || '',
       address: address || '',
       studentType: studentType || 'Day Scholar',
-      busRoute: busRoute || 'Route 4 — City Center to Main Campus',
-      busNumber: busNumber || 'DL-01-AB-1042',
+      busRoute: busRoute || '',
+      busNumber: busNumber || '',
       busStop: busStop || address || '',
-      hostelBlock: hostelBlock || 'Tagore Boys Hostel (Block A)',
-      hostelRoom: hostelRoom || 'Room 204',
-      attendancePercent: 100,
+      hostelBlock: hostelBlock || '',
+      hostelRoom: hostelRoom || '',
+      attendancePercent: null,
       status: 'Active',
+    });
+
+    await logAudit({
+      actor: req.user?.name || 'Admin',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'ADMIN',
+      action: 'CREATE_STUDENT',
+      resource: `${student.studentId} (${student.name})`,
+      req,
     });
 
     res.status(201).json({ success: true, student });
@@ -349,6 +398,14 @@ exports.deleteStudent = async (req, res, next) => {
     if (!student) {
       return res.status(404).json({ success: false, message: 'Student not found in MongoDB' });
     }
+    await logAudit({
+      actor: req.user?.name || 'Admin',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'ADMIN',
+      action: 'DELETE_STUDENT',
+      resource: `${student.studentId} (${student.name})`,
+      req,
+    });
     res.status(200).json({ success: true, message: 'Student deleted successfully from MongoDB Atlas' });
   } catch (error) {
     next(error);

@@ -116,11 +116,10 @@ export const downloadReceiptPdf = (data: ReceiptData) => {
     pdf.setTextColor(4, 120, 87);
     pdf.text('Duly credited into the institutional bank repository with statutory audit tracking.', 28, currentY + 16);
 
-    const amountFormatted = typeof data.amountPaid === 'number'
-      ? `$${data.amountPaid.toLocaleString()}`
-      : data.amountPaid.startsWith('$') || data.amountPaid.startsWith('₹')
-        ? data.amountPaid
-        : `$${data.amountPaid}`;
+    const rawVal = typeof data.amountPaid === 'number'
+      ? data.amountPaid.toLocaleString()
+      : String(data.amountPaid || '0').replace(/^[₹$]\s*/, '');
+    const amountFormatted = `Rs. ${rawVal}`;
 
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(16);

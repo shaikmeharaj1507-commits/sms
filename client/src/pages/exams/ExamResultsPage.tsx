@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { jsPDF } from 'jspdf';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
@@ -8,28 +9,31 @@ import {
   Printer,
   Plus,
   X,
-  Award
+  Award,
+  Loader2,
+  Trash2
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import API from '../../services/api';
 
 export const ExamResultsPage: React.FC = () => {
-  const [selectedExam, setSelectedExam] = useState('Mid-Term Examinations 2026');
-  const [selectedClass, setSelectedClass] = useState('Grade 10-A');
+  const { user } = useAuth();
+  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'].includes(user?.role || '');
+
+  const [selectedExam, setSelectedExam] = useState('ALL');
+  const [selectedClass, setSelectedClass] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
-  const [marksheetData, setMarksheetData] = useState<any[]>(() => {
-    try {
-      const saved = localStorage.getItem('eduos_exam_results');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [marksheetData, setMarksheetData] = useState<any[]>([]);
 
   const [newResult, setNewResult] = useState({
     rollNo: '',
-    name: '',
-    class: 'Grade 10-A',
+    studentName: '',
+    examTerm: 'Mid-Term Examinations 2026',
+    gradeClass: 'Grade 10-A',
     math: 90,
     science: 85,
     english: 88,
@@ -37,52 +41,151 @@ export const ExamResultsPage: React.FC = () => {
     cs: 92,
   });
 
-  const handleAddResult = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newResult.name.trim() || !newResult.rollNo.trim()) return;
-
-    const total = Number(newResult.math) + Number(newResult.science) + Number(newResult.english) + Number(newResult.social) + Number(newResult.cs);
-    const percentage = Number(((total / 500) * 100).toFixed(1));
-    const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B' : 'C';
-
-    const item = {
-      rollNo: newResult.rollNo.trim(),
-      name: newResult.name.trim(),
-      class: newResult.class,
-      marks: {
-        math: Number(newResult.math),
-        science: Number(newResult.science),
-        english: Number(newResult.english),
-        social: Number(newResult.social),
-        cs: Number(newResult.cs),
-      },
-      total,
-      max: 500,
-      percentage,
-      grade,
-      rank: marksheetData.length + 1,
-      status: percentage >= 75 ? 'Passed with Distinction' : 'Passed',
-    };
-
-    const updated = [...marksheetData, item];
-    setMarksheetData(updated);
-    localStorage.setItem('eduos_exam_results', JSON.stringify(updated));
-    setShowAddModal(false);
-    setNewResult({
-      rollNo: '',
-      name: '',
-      class: 'Grade 10-A',
-      math: 90,
-      science: 85,
-      english: 88,
-      social: 82,
-      cs: 92,
-    });
+  const fetchResults = async () => {
+    setLoading(true);
+    try {
+      const res = await API.get('/exams/results', {
+        params: { examTerm: selectedExam, gradeClass: selectedClass },
+      });
+      setMarksheetData(res.data?.data || res.data?.results || []);
+    } catch (err) {
+      console.error('Error fetching exam results:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const filtered = marksheetData.filter(s =>
-    s.name.toLowerCase().includes(searchTerm.toLowerCase()) || s.rollNo.includes(searchTerm)
+  useEffect(() => {
+    fetchResults();
+  }, [selectedExam, selectedClass]);
+
+  const handleAddResult = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newResult.studentName.trim() || !newResult.rollNo.trim()) return;
+    setSubmitting(true);
+    try {
+      await API.post('/exams/results', {
+        examTerm: newResult.examTerm,
+        rollNo: newResult.rollNo,
+        studentName: newResult.studentName,
+        gradeClass: newResult.gradeClass,
+        marks: {
+          math: Number(newResult.math),
+          science: Number(newResult.science),
+          english: Number(newResult.english),
+          social: Number(newResult.social),
+          cs: Number(newResult.cs),
+        },
+      });
+      setShowAddModal(false);
+      setNewResult({
+        rollNo: '',
+        studentName: '',
+        examTerm: 'Mid-Term Examinations 2026',
+        gradeClass: 'Grade 10-A',
+        math: 90,
+        science: 85,
+        english: 88,
+        social: 82,
+        cs: 92,
+      });
+      fetchResults();
+    } catch (err) {
+      console.error('Failed to save marksheet:', err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteResult = async (id: string) => {
+    if (!window.confirm('Delete this student marksheet?')) return;
+    try {
+      await API.delete(`/exams/results/${id}`);
+      fetchResults();
+    } catch (err) {
+      console.error('Failed to delete marksheet:', err);
+    }
+  };
+
+  const handleDownloadReportCard = (row: any) => {
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    pdf.setFillColor(16, 185, 129);
+    pdf.rect(0, 0, 210, 10, 'F');
+
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(18);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text('OFFICIAL ACADEMIC REPORT CARD', 105, 25, { align: 'center' });
+
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(10);
+    pdf.setTextColor(100, 116, 139);
+    pdf.text(row.examTerm || 'Examination Assessment', 105, 32, { align: 'center' });
+
+    pdf.setDrawColor(226, 232, 240);
+    pdf.line(20, 38, 190, 38);
+
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(11);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text(`Student Name: ${row.studentName}`, 25, 48);
+    pdf.text(`Roll Number: ${row.rollNo}`, 25, 55);
+    pdf.text(`Class & Section: ${row.gradeClass}`, 130, 48);
+    pdf.text(`Class Rank: #${row.rank}`, 130, 55);
+
+    const subjects = [
+      ['Mathematics', row.marks?.math ?? 0, 100],
+      ['Science', row.marks?.science ?? 0, 100],
+      ['English', row.marks?.english ?? 0, 100],
+      ['Social Studies', row.marks?.social ?? 0, 100],
+      ['Computer Science', row.marks?.cs ?? 0, 100],
+    ];
+
+    let y = 72;
+    pdf.setFillColor(241, 245, 249);
+    pdf.rect(25, y - 6, 160, 10, 'F');
+    pdf.setFontSize(10);
+    pdf.text('Subject', 30, y);
+    pdf.text('Marks Obtained', 115, y);
+    pdf.text('Max Marks', 155, y);
+    y += 12;
+
+    pdf.setFont('helvetica', 'normal');
+    subjects.forEach(([sub, score, max]) => {
+      pdf.text(String(sub), 30, y);
+      pdf.text(String(score), 125, y);
+      pdf.text(String(max), 165, y);
+      pdf.line(25, y + 3, 185, y + 3);
+      y += 11;
+    });
+
+    y += 8;
+    pdf.setFillColor(236, 253, 245);
+    pdf.roundedRect(25, y, 160, 22, 3, 3, 'F');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(12);
+    pdf.setTextColor(6, 95, 70);
+    pdf.text(`Aggregate Total: ${row.total} / ${row.max || 500} (${row.percentage}%)`, 32, y + 9);
+    pdf.text(`Final Grade: ${row.grade} — ${row.status}`, 32, y + 17);
+
+    pdf.save(`ReportCard_${row.rollNo}_${row.studentName.replace(/\s+/g, '_')}.pdf`);
+  };
+
+  const filtered = marksheetData.filter((s) =>
+    (s.studentName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (s.rollNo || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Real dynamic KPIs calculated from DB results
+  const classAvg = marksheetData.length > 0
+    ? (marksheetData.reduce((sum, r) => sum + (r.percentage || 0), 0) / marksheetData.length).toFixed(1)
+    : '0';
+  const passedCount = marksheetData.filter((r) => (r.percentage || 0) >= 40).length;
+  const passRate = marksheetData.length > 0 ? Math.round((passedCount / marksheetData.length) * 100) : 0;
+  const topScorer = marksheetData.length > 0
+    ? [...marksheetData].sort((a, b) => (b.percentage || 0) - (a.percentage || 0))[0]
+    : null;
+  const distinctionCount = marksheetData.filter((r) => (r.percentage || 0) >= 75).length;
 
   return (
     <div className="space-y-6">
@@ -96,44 +199,50 @@ export const ExamResultsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <PillButton variant="outline" size="sm" icon={<Printer className="w-4 h-4" />}>
+          <PillButton variant="outline" size="sm" icon={<Printer className="w-4 h-4" />} onClick={() => window.print()}>
             Print Marksheets
           </PillButton>
-          <PillButton
-            variant="green"
-            size="sm"
-            icon={<Plus className="w-4 h-4" />}
-            onClick={() => setShowAddModal(true)}
-          >
-            Enter Exam Marks
-          </PillButton>
+          {canManage && (
+            <PillButton
+              variant="green"
+              size="sm"
+              icon={<Plus className="w-4 h-4" />}
+              onClick={() => setShowAddModal(true)}
+            >
+              Enter Exam Marks
+            </PillButton>
+          )}
         </div>
       </div>
 
-      {/* KPI Stats */}
+      {/* Live KPI Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">Class Average</span>
-          <p className="text-2xl font-black text-slate-900 mt-1">84.9%</p>
-          <span className="text-[11px] font-bold text-emerald-600 mt-0.5 block">+3.1% over Term 1</span>
+          <p className="text-2xl font-black text-slate-900 mt-1">{classAvg}%</p>
+          <span className="text-[11px] font-bold text-emerald-600 mt-0.5 block">Calculated across {marksheetData.length} students</span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">Pass Rate</span>
-          <p className="text-2xl font-black text-emerald-600 mt-1">100%</p>
-          <span className="text-[11px] font-bold text-slate-400 mt-0.5 block">0 Compartments</span>
+          <p className="text-2xl font-black text-emerald-600 mt-1">{passRate}%</p>
+          <span className="text-[11px] font-bold text-slate-400 mt-0.5 block">{passedCount} of {marksheetData.length} Passed</span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">Highest Score</span>
-          <p className="text-2xl font-black text-blue-600 mt-1">92.8% (464/500)</p>
-          <span className="text-[11px] font-bold text-slate-600 mt-0.5 block">Aarav Sharma</span>
+          <p className="text-2xl font-black text-blue-600 mt-1">
+            {topScorer ? `${topScorer.percentage}% (${topScorer.total}/${topScorer.max || 500})` : 'N/A'}
+          </p>
+          <span className="text-[11px] font-bold text-slate-600 mt-0.5 block">
+            {topScorer ? topScorer.studentName : 'No marks recorded'}
+          </span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">Distinction Count</span>
-          <p className="text-2xl font-black text-slate-900 mt-1">2 Students</p>
-          <span className="text-[11px] font-bold text-emerald-600 mt-0.5 block">&gt;90% Aggregate</span>
+          <p className="text-2xl font-black text-slate-900 mt-1">{distinctionCount} Students</p>
+          <span className="text-[11px] font-bold text-emerald-600 mt-0.5 block">&gt;=75% Aggregate</span>
         </ElevatedCard>
       </div>
 
@@ -146,6 +255,7 @@ export const ExamResultsPage: React.FC = () => {
               onChange={(e) => setSelectedExam(e.target.value)}
               className="px-4 py-2 text-xs font-bold rounded-full border border-slate-200 bg-white text-slate-700"
             >
+              <option value="ALL">All Examinations</option>
               <option value="Mid-Term Examinations 2026">Mid-Term Examinations 2026</option>
               <option value="Pre-Board Exams 2026">Pre-Board Exams 2026</option>
               <option value="Annual Finals 2026">Annual Finals 2026</option>
@@ -156,6 +266,7 @@ export const ExamResultsPage: React.FC = () => {
               onChange={(e) => setSelectedClass(e.target.value)}
               className="px-4 py-2 text-xs font-bold rounded-full border border-slate-200 bg-white text-slate-700"
             >
+              <option value="ALL">All Classes</option>
               <option value="Grade 10-A">Grade 10 - Section A</option>
               <option value="Grade 10-B">Grade 10 - Section B</option>
               <option value="Grade 11-Science">Grade 11 - Science</option>
@@ -177,12 +288,16 @@ export const ExamResultsPage: React.FC = () => {
 
       {/* Marksheet Roster Table */}
       <ElevatedCard hoverable={false} className="overflow-hidden p-0">
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="py-16 text-center text-xs font-bold text-slate-500 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-600" /> Loading exam gradebook...
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="py-16 text-center space-y-2 text-slate-500">
             <Award className="w-8 h-8 text-slate-300 mx-auto" />
             <p className="text-xs font-semibold text-slate-700">No student marksheets tabulated yet.</p>
             <p className="text-[11px] text-slate-400">
-              Click &quot;Enter Exam Marks&quot; to record student marks for this examination.
+              {canManage ? 'Click "Enter Exam Marks" to record student marks for this examination.' : 'Marksheets will appear here once evaluated by faculty.'}
             </p>
           </div>
         ) : (
@@ -206,7 +321,7 @@ export const ExamResultsPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((row) => (
-                  <tr key={row.rollNo} className="hover:bg-slate-50/80 transition-colors font-medium">
+                  <tr key={row._id} className="hover:bg-slate-50/80 transition-colors font-medium">
                     <td className="px-6 py-4">
                       <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-black text-xs ${
                         row.rank === 1 ? 'bg-amber-100 text-amber-800' :
@@ -217,12 +332,12 @@ export const ExamResultsPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4 font-bold text-slate-700">{row.rollNo}</td>
-                    <td className="px-6 py-4 font-bold text-slate-900">{row.name}</td>
-                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks.math}</td>
-                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks.science}</td>
-                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks.english}</td>
-                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks.social}</td>
-                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks.cs}</td>
+                    <td className="px-6 py-4 font-bold text-slate-900">{row.studentName}</td>
+                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks?.math ?? 0}</td>
+                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks?.science ?? 0}</td>
+                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks?.english ?? 0}</td>
+                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks?.social ?? 0}</td>
+                    <td className="px-4 py-4 text-center font-bold text-slate-800">{row.marks?.cs ?? 0}</td>
                     <td className="px-6 py-4 text-center font-black text-slate-900">{row.total}</td>
                     <td className="px-6 py-4 text-center font-black text-emerald-600 text-sm">{row.percentage}%</td>
                     <td className="px-6 py-4 text-center">
@@ -231,9 +346,25 @@ export const ExamResultsPage: React.FC = () => {
                       </Badge>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <PillButton variant="outline" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                        Report Card
-                      </PillButton>
+                      <div className="flex items-center justify-end gap-2">
+                        <PillButton
+                          variant="outline"
+                          size="sm"
+                          icon={<Download className="w-3.5 h-3.5" />}
+                          onClick={() => handleDownloadReportCard(row)}
+                        >
+                          Report Card PDF
+                        </PillButton>
+                        {canManage && (
+                          <button
+                            onClick={() => handleDeleteResult(row._id)}
+                            className="p-1.5 text-slate-300 hover:text-rose-600 transition-colors"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -244,7 +375,7 @@ export const ExamResultsPage: React.FC = () => {
       </ElevatedCard>
 
       {/* Add Marks Modal */}
-      {showAddModal && (
+      {showAddModal && canManage && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -254,7 +385,7 @@ export const ExamResultsPage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900">Enter Student Exam Marks</h3>
-                  <p className="text-xs text-slate-500">Record scorecard for {selectedExam}</p>
+                  <p className="text-xs text-slate-500">Record scorecard directly into database</p>
                 </div>
               </div>
               <button
@@ -273,9 +404,9 @@ export const ExamResultsPage: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Shaik Meharaj"
-                    value={newResult.name}
-                    onChange={(e) => setNewResult({ ...newResult, name: e.target.value })}
+                    placeholder="Enter student name"
+                    value={newResult.studentName}
+                    onChange={(e) => setNewResult({ ...newResult, studentName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
@@ -287,6 +418,27 @@ export const ExamResultsPage: React.FC = () => {
                     placeholder="e.g. 1041"
                     value={newResult.rollNo}
                     onChange={(e) => setNewResult({ ...newResult, rollNo: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Exam Term</label>
+                  <input
+                    type="text"
+                    value={newResult.examTerm}
+                    onChange={(e) => setNewResult({ ...newResult, examTerm: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Class</label>
+                  <input
+                    type="text"
+                    value={newResult.gradeClass}
+                    onChange={(e) => setNewResult({ ...newResult, gradeClass: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
@@ -354,8 +506,8 @@ export const ExamResultsPage: React.FC = () => {
                 <PillButton type="button" variant="outline" size="sm" onClick={() => setShowAddModal(false)}>
                   Cancel
                 </PillButton>
-                <PillButton type="submit" variant="green" size="sm" icon={<Plus className="w-4 h-4" />}>
-                  Save Result
+                <PillButton type="submit" variant="green" size="sm" disabled={submitting} icon={<Plus className="w-4 h-4" />}>
+                  {submitting ? 'Saving...' : 'Save Result'}
                 </PillButton>
               </div>
             </form>

@@ -1,13 +1,27 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { Badge } from '../../components/ui/Badge';
+import { Loader2, ShieldCheck } from 'lucide-react';
+import API from '../../services/api';
 
 export const AuditLogsPage: React.FC = () => {
-  const logs = [
-    { id: 'LOG-801', actor: 'Dr. Ramesh Admin', action: 'CREATE_STUDENT', resource: 'Student STU-1005 (Karan Singh)', timestamp: '2026-09-24 23:14:02', ip: '127.0.0.1' },
-    { id: 'LOG-802', actor: 'Dr. Sunita Rao', action: 'MARK_ATTENDANCE', resource: 'Class Grade 10-A (42 Present)', timestamp: '2026-09-24 22:50:11', ip: '127.0.0.1' },
-    { id: 'LOG-803', actor: 'Vikram Mehta', action: 'COLLECT_FEE', resource: 'Invoice INV-401 ($1,200.00)', timestamp: '2026-09-24 21:30:45', ip: '127.0.0.1' },
-  ];
+  const [logs, setLogs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchAuditLogs = async () => {
+      setLoading(true);
+      try {
+        const res = await API.get('/admin/audit-logs');
+        setLogs(res.data?.data || res.data?.logs || []);
+      } catch (err) {
+        console.error('Error loading audit logs:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchAuditLogs();
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -17,32 +31,44 @@ export const AuditLogsPage: React.FC = () => {
       </div>
 
       <ElevatedCard hoverable={false}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-100 text-slate-400 uppercase font-bold py-3 bg-slate-50/50">
-                <th className="py-3 px-4">Event ID</th>
-                <th className="py-3 px-4">Actor</th>
-                <th className="py-3 px-4">Action</th>
-                <th className="py-3 px-4">Resource Target</th>
-                <th className="py-3 px-4">Timestamp</th>
-                <th className="py-3 px-4 text-right">IP Address</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-              {logs.map((l) => (
-                <tr key={l.id} className="hover:bg-slate-50">
-                  <td className="py-3.5 px-4 font-bold text-slate-900">{l.id}</td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-800">{l.actor}</td>
-                  <td className="py-3.5 px-4"><Badge variant="blue">{l.action}</Badge></td>
-                  <td className="py-3.5 px-4">{l.resource}</td>
-                  <td className="py-3.5 px-4 text-slate-500">{l.timestamp}</td>
-                  <td className="py-3.5 px-4 text-right font-mono text-slate-500">{l.ip}</td>
+        {loading ? (
+          <div className="py-12 text-center text-xs font-bold text-slate-500 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-600" /> Loading audit event stream...
+          </div>
+        ) : logs.length === 0 ? (
+          <div className="py-12 text-center space-y-2 text-slate-500">
+            <ShieldCheck className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-xs font-bold text-slate-700">No system audit events logged yet.</p>
+            <p className="text-[11px] text-slate-400">Actions performed across the platform (student updates, attendance, fee payments) are logged automatically here.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 text-slate-400 uppercase font-bold py-3 bg-slate-50/50">
+                  <th className="py-3 px-4">Event ID</th>
+                  <th className="py-3 px-4">Actor</th>
+                  <th className="py-3 px-4">Action</th>
+                  <th className="py-3 px-4">Resource Target</th>
+                  <th className="py-3 px-4">Timestamp</th>
+                  <th className="py-3 px-4 text-right">IP Address</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                {logs.map((l) => (
+                  <tr key={l._id || l.eventId} className="hover:bg-slate-50">
+                    <td className="py-3.5 px-4 font-bold text-slate-900">{l.eventId}</td>
+                    <td className="py-3.5 px-4 font-semibold text-slate-800">{l.actor}</td>
+                    <td className="py-3.5 px-4"><Badge variant="blue">{l.action}</Badge></td>
+                    <td className="py-3.5 px-4">{l.resource}</td>
+                    <td className="py-3.5 px-4 text-slate-500">{l.createdAt ? new Date(l.createdAt).toLocaleString() : 'Recent'}</td>
+                    <td className="py-3.5 px-4 text-right font-mono text-slate-500">{l.ip || '127.0.0.1'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </ElevatedCard>
     </div>
   );

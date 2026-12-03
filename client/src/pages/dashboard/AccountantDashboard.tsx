@@ -4,19 +4,17 @@ import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { StatCard } from '../../components/ui/StatCard';
 import { PillButton } from '../../components/ui/PillButton';
 import {
-  DollarSign,
+  IndianRupee,
   AlertCircle,
   CreditCard,
   Receipt,
   Users,
   Award,
   Wallet,
-  RotateCcw,
   BarChart3,
   ShieldCheck,
-  Bell,
   RefreshCw,
-  Sparkles,
+  CheckCircle2,
   ArrowRight,
   TrendingUp,
   Building2
@@ -99,8 +97,8 @@ export const AccountantDashboard: React.FC = () => {
       color: 'bg-amber-50 text-amber-600',
     },
     {
-      title: 'Discounts & Scholarships',
-      desc: 'Merit, sports & sibling fee concessions',
+      title: 'Scholarships',
+      desc: 'Merit, sports & academic scholarship schemes',
       icon: Award,
       path: '/finance/scholarships',
       color: 'bg-teal-50 text-teal-600',
@@ -113,15 +111,8 @@ export const AccountantDashboard: React.FC = () => {
       color: 'bg-rose-50 text-rose-600',
     },
     {
-      title: 'Refund Management',
-      desc: 'Caution deposit returns & fee cancellations',
-      icon: RotateCcw,
-      path: '/finance/refunds',
-      color: 'bg-cyan-50 text-cyan-600',
-    },
-    {
       title: 'Financial Reports',
-      desc: 'P&L, annual statements & CSV exports',
+      desc: 'Income & expense statements & CSV exports',
       icon: BarChart3,
       path: '/finance/reports',
       color: 'bg-violet-50 text-violet-600',
@@ -133,34 +124,22 @@ export const AccountantDashboard: React.FC = () => {
       path: '/finance/transactions',
       color: 'bg-slate-100 text-slate-700',
     },
-    {
-      title: 'Notifications',
-      desc: 'Fee deadlines, alerts & parent circulars',
-      icon: Bell,
-      path: '/finance/notifications',
-      color: 'bg-orange-50 text-orange-600',
-    },
   ];
 
   return (
-    <div className="space-y-8 p-6 max-w-7xl mx-auto">
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-xs">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-            <DollarSign className="w-6 h-6" />
+    <div className="space-y-8 pb-8">
+      {/* Top Header Matching Website Portal Design */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Accountant & Finance Portal</h1>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Live INR Treasury
+            </span>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-slate-900 tracking-tight">Accounts & Finance Command Desk</h1>
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                <Sparkles className="w-3 h-3 text-emerald-600" /> Live
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 font-medium">
-              Institutional treasury, automated fee collections, expenditure audit, and reconciliation
-            </p>
-          </div>
+          <p className="text-xs font-semibold text-slate-500 mt-1">
+            Institutional treasury, automated fee collections in INR, expenditure audit & reconciliation
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <PillButton
@@ -186,28 +165,28 @@ export const AccountantDashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
           title="Total Fee Collected"
-          value={`$${(stats.totalCollected || 0).toLocaleString()}`}
-          icon={<DollarSign className="w-6 h-6" />}
+          value={`₹${(stats.totalCollected || 0).toLocaleString()}`}
+          icon={<IndianRupee className="w-6 h-6" />}
           colorScheme="green"
           badgeText={`${stats.collectionEfficiency || 0}% Recovery`}
         />
         <StatCard
           title="Outstanding Due Fees"
-          value={`$${(stats.totalDues || 0).toLocaleString()}`}
+          value={`₹${(stats.totalDues || 0).toLocaleString()}`}
           icon={<AlertCircle className="w-6 h-6" />}
           colorScheme="amber"
           badgeText={`${stats.defaultersCount || 0} Students Due`}
         />
         <StatCard
           title="Campus Expenses"
-          value={`$${(stats.totalExpenses || 0).toLocaleString()}`}
+          value={`₹${(stats.totalExpenses || 0).toLocaleString()}`}
           icon={<Wallet className="w-6 h-6" />}
           colorScheme="amber"
           badgeText="Verified Vouchers"
         />
         <StatCard
           title="Net Cash Position"
-          value={`$${(stats.netBalance || 0).toLocaleString()}`}
+          value={`₹${(stats.netBalance || 0).toLocaleString()}`}
           icon={<TrendingUp className="w-6 h-6" />}
           colorScheme={stats.netBalance >= 0 ? 'indigo' : 'amber'}
           badgeText="Treasury Surplus"
@@ -280,7 +259,7 @@ export const AccountantDashboard: React.FC = () => {
                   </div>
                   <div className="text-right">
                     <span className="font-bold text-emerald-700 text-sm">
-                      +${(p.amountPaid || 0).toLocaleString()}
+                      +₹{(p.amountPaid || 0).toLocaleString()}
                     </span>
                     <p className="text-[10px] text-slate-400">{p.paymentMode} • {p.paymentDate}</p>
                   </div>
@@ -323,7 +302,7 @@ export const AccountantDashboard: React.FC = () => {
                   </div>
                   <div className="text-right">
                     <span className="font-bold text-rose-600 text-sm">
-                      -${(e.amount || 0).toLocaleString()}
+                      -₹{(e.amount || 0).toLocaleString()}
                     </span>
                     <p className="text-[10px] text-slate-400">{e.paidDate}</p>
                   </div>

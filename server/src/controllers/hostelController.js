@@ -20,63 +20,12 @@ const checkDbConnection = (res) => {
   return true;
 };
 
-// Auto-seed default rooms if collection is empty
-const ensureDefaultRooms = async () => {
-  const count = await HostelRoom.countDocuments();
-  if (count === 0) {
-    const defaultRooms = [
-      { blockName: 'Tagore Boys Hostel (Block A)', roomNo: 'Room 101', floor: 'Ground Floor', roomType: 'Double', capacity: 2, occupied: 2, status: 'FULL', amenities: ['Wi-Fi', 'Attached Bath', 'Study Table'], wardenName: 'Shri K. L. Sharma', wardenPhone: '+91 98765 11111', curfewTime: '09:30 PM' },
-      { blockName: 'Tagore Boys Hostel (Block A)', roomNo: 'Room 102', floor: 'Ground Floor', roomType: 'Double', capacity: 2, occupied: 1, status: 'AVAILABLE', amenities: ['Wi-Fi', 'Attached Bath', 'Study Table'], wardenName: 'Shri K. L. Sharma', wardenPhone: '+91 98765 11111', curfewTime: '09:30 PM' },
-      { blockName: 'Tagore Boys Hostel (Block A)', roomNo: 'Room 204', floor: '2nd Floor', roomType: 'Double', capacity: 2, occupied: 1, status: 'AVAILABLE', amenities: ['Wi-Fi', 'Attached Bath', 'Balcony', 'Study Table'], wardenName: 'Shri K. L. Sharma', wardenPhone: '+91 98765 11111', curfewTime: '09:30 PM' },
-      { blockName: 'Tagore Boys Hostel (Block A)', roomNo: 'Room 205', floor: '2nd Floor', roomType: 'Triple', capacity: 3, occupied: 2, status: 'AVAILABLE', amenities: ['Wi-Fi', 'Balcony', 'Study Table'], wardenName: 'Shri K. L. Sharma', wardenPhone: '+91 98765 11111', curfewTime: '09:30 PM' },
-      { blockName: 'Sarojini Girls Hostel (Block B)', roomNo: 'Room 108', floor: '1st Floor', roomType: 'Double', capacity: 2, occupied: 2, status: 'FULL', amenities: ['Wi-Fi', 'Attached Bath', 'Geyser', 'Study Table'], wardenName: 'Mrs. Sunita Verma', wardenPhone: '+91 98765 11112', curfewTime: '09:00 PM' },
-      { blockName: 'Sarojini Girls Hostel (Block B)', roomNo: 'Room 109', floor: '1st Floor', roomType: 'Double', capacity: 2, occupied: 1, status: 'AVAILABLE', amenities: ['Wi-Fi', 'Attached Bath', 'Study Table'], wardenName: 'Mrs. Sunita Verma', wardenPhone: '+91 98765 11112', curfewTime: '09:00 PM' },
-      { blockName: 'Sarojini Girls Hostel (Block B)', roomNo: 'Room 210', floor: '2nd Floor', roomType: 'Single', capacity: 1, occupied: 0, status: 'AVAILABLE', amenities: ['Wi-Fi', 'Attached Bath', 'Balcony', 'Study Table'], wardenName: 'Mrs. Sunita Verma', wardenPhone: '+91 98765 11112', curfewTime: '09:00 PM' },
-      { blockName: 'Ramanujan Scholars (Block C)', roomNo: 'Room 301', floor: '3rd Floor', roomType: 'Single', capacity: 1, occupied: 1, status: 'FULL', amenities: ['High-speed LAN', 'Attached Bath', 'AC', 'Library Desk'], wardenName: 'Dr. Alok Nath', wardenPhone: '+91 98765 11113', curfewTime: '10:00 PM' },
-      { blockName: 'Ramanujan Scholars (Block C)', roomNo: 'Room 302', floor: '3rd Floor', roomType: 'Double', capacity: 2, occupied: 0, status: 'AVAILABLE', amenities: ['Wi-Fi', 'Attached Bath', 'AC', 'Study Table'], wardenName: 'Dr. Alok Nath', wardenPhone: '+91 98765 11113', curfewTime: '10:00 PM' },
-    ];
-    await HostelRoom.insertMany(defaultRooms);
-  }
-};
-
-// Auto-seed default mess menu if empty
-const ensureDefaultMess = async () => {
-  const count = await HostelMess.countDocuments();
-  if (count === 0) {
-    const days = [
-      { day: 'Monday', breakfast: 'Poha, Boiled Sprouts, Jalebi, Masala Tea / Milk', lunch: 'Dal Fry, Jeera Rice, Aloo Gobi Matar, Phulka, Curd, Salad', snacks: 'Veg Cutlet, Green Chutney, Tea / Coffee', dinner: 'Dal Tadka, Steamed Rice, Mix Veg Curry, Roti, Gulab Jamun', specialDiet: 'Fresh Banana & Boiled Eggs' },
-      { day: 'Tuesday', breakfast: 'Idli, Medu Vada, Coconut Chutney, Sambhar, Filter Coffee', lunch: 'Rajma Masala, Steamed Basmati Rice, Bhindi Masala, Chapati, Boondi Raita', snacks: 'Samosa, Mint Chutney, Tea', dinner: 'Kadhi Pakora, Rice, Jeera Aloo, Roti, Fruit Custard', specialDiet: 'Boiled Chickpea Salad' },
-      { day: 'Wednesday', breakfast: 'Aloo Paratha, Butter, Pickle, Dahi, Masala Chai', lunch: 'Chole Masala, Bhature / Rice, Baingan Bharta, Salad, Buttermilk', snacks: 'Bread Pakora, Tomato Sauce, Tea / Coffee', dinner: 'Egg Curry / Paneer Lababdar, Rice, Tandoori Roti, Halwa', specialDiet: 'Double Boiled Egg' },
-      { day: 'Thursday', breakfast: 'Upma, Coconut Chutney, Banana, Tea / Bournvita', lunch: 'Yellow Moong Dal, Steamed Rice, Dum Aloo, Phulka, Cucumber Raita', snacks: 'Bhel Puri, Masala Tea', dinner: 'Dal Makhani, Jeera Pulao, Paneer Do Pyaza, Butter Naan, Ice Cream', specialDiet: 'Sprouted Moong' },
-      { day: 'Friday', breakfast: 'Masala Dosa, Sambhar, Tomato Chutney, Filter Coffee', lunch: 'Dal Palak, Rice, Sev Tamatar, Roti, Curd, Roasted Papad', snacks: 'Kachori, Sweet Chutney, Tea', dinner: 'Veg Biryani / Chicken Biryani (Special), Mirchi Ka Salan, Raita, Rasgulla', specialDiet: 'Chicken / Soya Chaap' },
-      { day: 'Saturday', breakfast: 'Poori, Aloo Tamatar Curry, Suji Halwa, Tea / Milk', lunch: 'Black Chana Curry, Steamed Rice, Seasonal Veg Fry, Chapati, Salad', snacks: 'Biscuits, Roasted Makhana, Tea / Coffee', dinner: 'Lauki Kofta Curry, Dal Tadka, Rice, Phulka, Fruit Salad', specialDiet: 'Boiled Eggs' },
-      { day: 'Sunday', breakfast: 'Chole Kulche, Pickle, Fresh Juice, Masala Tea', lunch: 'Special Festive Pulao, Paneer Tikka Masala, Malai Kofta, Naan, Gulab Jamun', snacks: 'Pav Bhaji, Lemon Water / Tea', dinner: 'Khichdi, Kadhi, Papad, Achar, Ghee, Jaggery / Sweet', specialDiet: 'Seasonal Fresh Fruits' },
-    ];
-    await HostelMess.create({
-      weekLabel: 'Academic Term 2026-27 Master Menu',
-      schedule: days,
-      timings: {
-        breakfast: '07:30 AM - 09:00 AM',
-        lunch: '12:30 PM - 02:30 PM',
-        snacks: '05:00 PM - 06:00 PM',
-        dinner: '08:00 PM - 09:30 PM',
-      },
-      specialNotices: [
-        'Sunday Special Dinner: Festive Thali & Dessert at 08:00 PM.',
-        'Mess Committee monthly review meeting every 1st Saturday at 04:00 PM.',
-      ],
-    });
-  }
-};
-
 // -------------------------------------------------------------
 // 1. DASHBOARD OVERVIEW
 // -------------------------------------------------------------
 exports.getDashboardStats = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
-    await ensureDefaultRooms();
-    await ensureDefaultMess();
 
     const todayStr = new Date().toISOString().split('T')[0];
 
@@ -357,7 +306,6 @@ exports.vacateResident = async (req, res, next) => {
 exports.getRooms = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
-    await ensureDefaultRooms();
 
     const { block, status, search } = req.query;
     const query = {};
@@ -437,8 +385,8 @@ exports.createRoom = async (req, res, next) => {
       occupied: 0,
       status: 'AVAILABLE',
       amenities: amenities || ['Wi-Fi', 'Attached Bath', 'Study Table'],
-      wardenName: wardenName || 'Shri K. L. Sharma',
-      wardenPhone: wardenPhone || '+91 98765 11111',
+      wardenName: wardenName || '',
+      wardenPhone: wardenPhone || '',
       curfewTime: curfewTime || '09:30 PM',
     });
 
@@ -900,7 +848,6 @@ exports.checkOutVisitor = async (req, res, next) => {
 exports.getMessMenu = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
-    await ensureDefaultMess();
 
     const mess = await HostelMess.findOne().sort({ createdAt: -1 });
 

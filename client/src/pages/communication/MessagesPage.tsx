@@ -53,15 +53,6 @@ interface ThreadItem {
   unread?: number;
 }
 
-const DEFAULT_FACULTY = [
-  { name: 'Dr. Sunita Rao', email: 'sunita.rao@apexacademy.edu', subject: 'Mathematics', designation: 'HOD & Senior Faculty' },
-  { name: 'Mr. Vikram Sharma', email: 'vikram.sharma@apexacademy.edu', subject: 'Physics', designation: 'Senior Faculty' },
-  { name: 'Mrs. Kavita Patel', email: 'kavita.patel@apexacademy.edu', subject: 'Chemistry', designation: 'Faculty Member' },
-  { name: 'Mr. Rajesh Anand', email: 'rajesh.anand@apexacademy.edu', subject: 'English', designation: 'Faculty Member' },
-  { name: 'Dr. Amit Kumar', email: 'amit.kumar@apexacademy.edu', subject: 'Computer Science', designation: 'Department Head' },
-  { name: 'Dr. Ramesh Admin', email: 'principal@apexacademy.edu', subject: 'Principal / Administration', designation: 'Principal & Head' },
-];
-
 const SUBJECT_OPTIONS = [
   'Mathematics',
   'Physics',
@@ -80,9 +71,10 @@ export const MessagesPage: React.FC = () => {
   const isParent = user?.role === 'PARENT';
 
   const [threads, setThreads] = useState<ThreadItem[]>([]);
+  const [facultyList, setFacultyList] = useState<any[]>([]);
   const [selectedStudentEmail, setSelectedStudentEmail] = useState<string>('');
-  const [selectedTeacherEmail, setSelectedTeacherEmail] = useState<string>('sunita.rao@apexacademy.edu');
-  const [selectedTeacherName, setSelectedTeacherName] = useState<string>('Dr. Sunita Rao');
+  const [selectedTeacherEmail, setSelectedTeacherEmail] = useState<string>('');
+  const [selectedTeacherName, setSelectedTeacherName] = useState<string>('');
   const [selectedSubject, setSelectedSubject] = useState<string>('Mathematics');
 
   const [messages, setMessages] = useState<MessageItem[]>([]);
@@ -100,22 +92,34 @@ export const MessagesPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // 1. Fetch available communication threads
+  // 1. Fetch available communication threads and faculty roster from MongoDB
   useEffect(() => {
     const fetchThreads = async () => {
       setLoadingThreads(true);
       try {
-        const res = await API.get('/communication/threads');
-        const list: ThreadItem[] = res.data?.threads || [];
+        const [threadRes, tchRes] = await Promise.allSettled([
+          API.get('/communication/threads'),
+          API.get('/teachers'),
+        ]);
+        const list: ThreadItem[] = threadRes.status === 'fulfilled' ? (threadRes.value.data?.threads || []) : [];
+        const dbTeachers = tchRes.status === 'fulfilled' ? (tchRes.value.data?.teachers || []) : [];
         setThreads(list);
+        setFacultyList(
+          dbTeachers.map((t: any) => ({
+            name: t.name,
+            email: t.email,
+            subject: t.department || 'General Academics',
+            designation: t.designation || 'Faculty Member',
+          }))
+        );
 
         if (list.length > 0) {
           if (isParent) {
             // For parent: each thread is a Subject Teacher
             const initialThread = list[0];
-            setSelectedTeacherEmail(initialThread.teacherEmail || DEFAULT_FACULTY[0].email);
-            setSelectedTeacherName(initialThread.teacherName || DEFAULT_FACULTY[0].name);
-            setSelectedSubject(initialThread.subject || DEFAULT_FACULTY[0].subject);
+            setSelectedTeacherEmail(initialThread.teacherEmail || dbTeachers[0]?.email || '');
+            setSelectedTeacherName(initialThread.teacherName || dbTeachers[0]?.name || '');
+            setSelectedSubject(initialThread.subject || dbTeachers[0]?.department || 'General Academics');
             setSelectedStudentEmail(user?.studentEmail || user?.email || initialThread.studentEmail);
           } else {
             // For teacher: each thread is a Student
@@ -166,16 +170,16 @@ export const MessagesPage: React.FC = () => {
 
   const handleSelectThread = (thread: ThreadItem) => {
     if (isParent) {
-      setSelectedTeacherEmail(thread.teacherEmail || DEFAULT_FACULTY[0].email);
-      setSelectedTeacherName(thread.teacherName || DEFAULT_FACULTY[0].name);
-      setSelectedSubject(thread.subject || 'Mathematics');
+      setSelectedTeacherEmail(thread.teacherEmail || '');
+      setSelectedTeacherName(thread.teacherName || '');
+      setSelectedSubject(thread.subject || 'General Academics');
     } else {
       setSelectedStudentEmail(thread.studentEmail);
     }
   };
 
   const handleTeacherChange = (teacherEmail: string) => {
-    const found = DEFAULT_FACULTY.find((f) => f.email === teacherEmail);
+    const found = facultyList.find((f) => f.email === teacherEmail);
     if (found) {
       setSelectedTeacherEmail(found.email);
       setSelectedTeacherName(found.name);
@@ -499,11 +503,15 @@ export const MessagesPage: React.FC = () => {
                     onChange={(e) => handleTeacherChange(e.target.value)}
                     className="px-2.5 py-1 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-blue-500"
                   >
-                    {DEFAULT_FACULTY.map((f) => (
-                      <option key={f.email} value={f.email}>
-                        {f.name} ({f.subject})
-                      </option>
-                    ))}
+                    {facultyList.length === 0 ? (
+                      <option value="">No faculty available</option>
+                    ) : (
+                      facultyList.map((f) => (
+                        <option key={f.email} value={f.email}>
+                          {f.name} ({f.subject})
+                        </option>
+                      ))
+                    )}
                   </select>
                 ) : (
                   <span className="font-bold text-slate-800">{user?.name || 'Faculty Member'}</span>

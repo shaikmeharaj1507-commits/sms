@@ -232,7 +232,7 @@ export const RefundManagementPage: React.FC = () => {
                       <p className="text-[11px] text-slate-500 font-mono">Roll: {ref.studentRoll} • {ref.gradeClass}</p>
                     </td>
                     <td className="py-3 px-3 font-semibold text-slate-800">{ref.refundType}</td>
-                    <td className="py-3 px-3 font-black text-rose-600 text-sm">${(ref.amount || 0).toLocaleString()}</td>
+                    <td className="py-3 px-3 font-black text-rose-600 text-sm">₹{(ref.amount || 0).toLocaleString()}</td>
                     <td className="py-3 px-3 text-slate-600">{ref.paymentMode}</td>
                     <td className="py-3 px-3 text-slate-600 max-w-xs truncate">{ref.accountDetails || 'N/A'}</td>
                     <td className="py-3 px-3">
@@ -352,7 +352,7 @@ export const RefundManagementPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Refund Amount ($) *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Refund Amount (₹) *</label>
                   <input
                     type="number"
                     required
@@ -477,7 +477,7 @@ export const RefundManagementPage: React.FC = () => {
                 </div>
                 <div className="flex justify-between pt-2 border-t border-slate-200 text-sm">
                   <span className="font-black text-slate-900">Disbursed Sum:</span>
-                  <span className="font-black text-rose-700">${Number(selectedRefund.amount).toLocaleString()}</span>
+                  <span className="font-black text-rose-700">₹{Number(selectedRefund.amount).toLocaleString()}</span>
                 </div>
               </div>
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
+import { StatCard } from '../../components/ui/StatCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import {
@@ -10,7 +11,8 @@ import {
   CheckCircle2,
   X,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  IndianRupee
 } from 'lucide-react';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -30,7 +32,7 @@ export const ExpensesPage: React.FC = () => {
   const [form, setForm] = useState({
     title: '',
     category: 'Campus Utilities',
-    amount: 15000,
+    amount: 0,
     paymentMode: 'BANK_TRANSFER',
     vendorName: '',
     paidDate: new Date().toISOString().split('T')[0],
@@ -76,7 +78,7 @@ export const ExpensesPage: React.FC = () => {
       setForm({
         title: '',
         category: 'Campus Utilities',
-        amount: 15000,
+        amount: 0,
         paymentMode: 'BANK_TRANSFER',
         vendorName: '',
         paidDate: new Date().toISOString().split('T')[0],
@@ -101,7 +103,7 @@ export const ExpensesPage: React.FC = () => {
   };
 
   const exportExpenseLedger = () => {
-    const headers = ['Voucher Number', 'Title / Description', 'Category', 'Vendor / Payee', 'Amount ($)', 'Payment Mode', 'Disbursement Date', 'Recorded By', 'Status'];
+    const headers = ['Voucher Number', 'Title / Description', 'Category', 'Vendor / Payee', 'Amount (₹)', 'Payment Mode', 'Disbursement Date', 'Recorded By', 'Status'];
     const rows = expenses.map((e) => [
       e.voucherNumber,
       e.title,
@@ -140,7 +142,7 @@ export const ExpensesPage: React.FC = () => {
   const totalOutflow = filteredExpenses.reduce((sum, e) => sum + (e.amount || 0), 0);
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6 pb-8">
       {/* Toast Notification */}
       {notification && (
         <div
@@ -158,17 +160,14 @@ export const ExpensesPage: React.FC = () => {
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-xs">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
-            <Wallet className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight">Institutional Expenses & Vouchers</h1>
-            <p className="text-xs text-slate-500 font-medium">Vendor disbursements, campus utility bills, laboratory requisitions, and audit trails</p>
-          </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Institutional Expenses & Vouchers</h1>
+          <p className="text-xs font-semibold text-slate-500 mt-1">
+            Vendor disbursements, campus utility bills, laboratory requisitions, and audit trails (INR ₹)
+          </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <PillButton
             variant="outline"
             size="sm"
@@ -183,7 +182,7 @@ export const ExpensesPage: React.FC = () => {
             icon={<FileDown className="w-4 h-4" />}
             onClick={exportExpenseLedger}
           >
-            Export Expense Ledger
+            Export Ledger CSV
           </PillButton>
           <PillButton
             variant="green"
@@ -196,15 +195,29 @@ export const ExpensesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Metric Pill */}
-      <div className="p-5 rounded-3xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <span className="text-[10px] font-black uppercase tracking-wider text-rose-400">Total Filtered Outflow</span>
-          <h2 className="text-2xl font-black tracking-tight">${totalOutflow.toLocaleString()}</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Verified across {filteredExpenses.length} audited institutional expenditure vouchers
-          </p>
-        </div>
+      {/* Consistent Website KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <StatCard
+          title="Total Filtered Outflow"
+          value={`₹${totalOutflow.toLocaleString()}`}
+          icon={<IndianRupee className="w-6 h-6" />}
+          colorScheme="amber"
+          badgeText={`${filteredExpenses.length} Vouchers`}
+        />
+        <StatCard
+          title="Approved & Paid Vouchers"
+          value={String(filteredExpenses.filter((e) => e.status === 'PAID' || e.status === 'APPROVED').length)}
+          icon={<CheckCircle2 className="w-6 h-6" />}
+          colorScheme="green"
+          badgeText="Verified Disbursals"
+        />
+        <StatCard
+          title="Pending Approvals"
+          value={String(filteredExpenses.filter((e) => e.status === 'PENDING_APPROVAL').length)}
+          icon={<Wallet className="w-6 h-6" />}
+          colorScheme="indigo"
+          badgeText="Awaiting Action"
+        />
       </div>
 
       {/* Expense Ledger Directory */}
@@ -286,7 +299,7 @@ export const ExpensesPage: React.FC = () => {
                       <p className="text-[11px] text-slate-500">Payee: {exp.vendorName}</p>
                     </td>
                     <td className="py-3 px-3 font-black text-rose-600 text-sm">
-                      ${(exp.amount || 0).toLocaleString()}
+                      ₹{(exp.amount || 0).toLocaleString()}
                     </td>
                     <td className="py-3 px-3">
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
@@ -373,7 +386,7 @@ export const ExpensesPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Disbursement Amount ($) *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Disbursement Amount (₹) *</label>
                   <input
                     type="number"
                     required

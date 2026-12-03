@@ -52,18 +52,26 @@ exports.createBook = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { title, author, category, isbn, totalCopies, available, shelfLocation } = req.body;
+    const { title, author, category, isbn, totalCopies, copies, available, availableCopies, shelfLocation } = req.body;
     if (!title || !author) {
       return res.status(400).json({ success: false, message: 'Book title and author are required.' });
     }
+
+    const resolvedTotal = Math.max(1, Number(totalCopies ?? copies) || 1);
+    const resolvedAvailable =
+      available !== undefined
+        ? Math.max(0, Number(available))
+        : availableCopies !== undefined
+        ? Math.max(0, Number(availableCopies))
+        : resolvedTotal;
 
     const book = await Book.create({
       title: title.trim(),
       author: author.trim(),
       category: category || 'General',
-      isbn: isbn ? isbn.trim() : `ISBN-${Date.now().toString().slice(-6)}`,
-      totalCopies: totalCopies ? Number(totalCopies) : 1,
-      available: available !== undefined ? Number(available) : (totalCopies ? Number(totalCopies) : 1),
+      isbn: isbn && isbn.trim() ? isbn.trim() : `ISBN-${Date.now().toString().slice(-6)}`,
+      totalCopies: resolvedTotal,
+      available: resolvedAvailable,
       shelfLocation: shelfLocation || 'Shelf A-1',
       institutionId: req.user?.institutionId,
     });
@@ -639,6 +647,14 @@ exports.getAnalytics = async (req, res, next) => {
         totalFineAssessed,
         totalFineCollected,
         totalFinePending,
+      },
+      analytics: {
+        totalBooks,
+        totalCopies,
+        availableCopies,
+        totalIssued: activeLoans,
+        totalOverdue: overdueCount,
+        totalFinesCollected: totalFineCollected,
       },
       categoryStats,
     });

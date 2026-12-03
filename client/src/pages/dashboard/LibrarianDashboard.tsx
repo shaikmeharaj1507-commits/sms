@@ -8,14 +8,13 @@ import {
   BookOpen,
   AlertCircle,
   CheckCircle2,
-  Sparkles,
   Plus,
   ArrowRight,
   Folders,
   RotateCcw,
   Clock,
   AlertTriangle,
-  DollarSign,
+  IndianRupee,
   BarChart3
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -77,7 +76,7 @@ export const LibrarianDashboard: React.FC = () => {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Library Operations Portal</h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Live
+              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Live
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">Catalog Management & Circulation Desk</p>
@@ -133,7 +132,7 @@ export const LibrarianDashboard: React.FC = () => {
       {/* 7 Library Suite Operational Modules Quick Access */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         <button
-          onClick={() => navigate('/library/books?tab=categories')}
+          onClick={() => navigate('/library/categories')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -144,7 +143,7 @@ export const LibrarianDashboard: React.FC = () => {
         </button>
 
         <button
-          onClick={() => navigate('/library/books?tab=issue-return')}
+          onClick={() => navigate('/library/issue-return')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -155,7 +154,7 @@ export const LibrarianDashboard: React.FC = () => {
         </button>
 
         <button
-          onClick={() => navigate('/library/books?tab=issued')}
+          onClick={() => navigate('/library/issued')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -166,7 +165,7 @@ export const LibrarianDashboard: React.FC = () => {
         </button>
 
         <button
-          onClick={() => navigate('/library/books?tab=overdue')}
+          onClick={() => navigate('/library/overdue')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -177,7 +176,7 @@ export const LibrarianDashboard: React.FC = () => {
         </button>
 
         <button
-          onClick={() => navigate('/library/books?tab=lost-damaged')}
+          onClick={() => navigate('/library/lost-damaged')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -188,18 +187,18 @@ export const LibrarianDashboard: React.FC = () => {
         </button>
 
         <button
-          onClick={() => navigate('/library/books?tab=fines')}
+          onClick={() => navigate('/library/fines')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-            <DollarSign className="w-4 h-4" />
+            <IndianRupee className="w-4 h-4" />
           </div>
           <h4 className="text-xs font-bold text-slate-800">Fine Management</h4>
           <p className="text-[10px] text-slate-400">Settlements</p>
         </button>
 
         <button
-          onClick={() => navigate('/library/books?tab=analytics')}
+          onClick={() => navigate('/library/analytics')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">

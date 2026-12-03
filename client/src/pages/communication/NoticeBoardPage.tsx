@@ -16,6 +16,7 @@ import {
   Send
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 
 interface NoticeItem {
@@ -32,11 +33,13 @@ interface NoticeItem {
 
 export const NoticeBoardPage: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Form states
@@ -44,8 +47,10 @@ export const NoticeBoardPage: React.FC = () => {
   const [content, setContent] = useState('');
   const [audience, setAudience] = useState('All Students & Faculty');
   const [priority, setPriority] = useState<'Normal' | 'Important' | 'Urgent'>('Normal');
+  const [noticeDate, setNoticeDate] = useState(() => new Date().toISOString().split('T')[0]);
 
-  const canPostCircular = user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user.role);
+  const canPostCircular =
+    user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(String(user.role).toUpperCase());
 
   const fetchNotices = async () => {
     setLoading(true);
@@ -63,35 +68,50 @@ export const NoticeBoardPage: React.FC = () => {
     fetchNotices();
   }, []);
 
+  const handleOpenModal = () => {
+    setModalError('');
+    setNoticeDate(new Date().toISOString().split('T')[0]);
+    setIsModalOpen(true);
+  };
+
   const handleCreateNotice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !content.trim()) return;
+    if (!title.trim() || !content.trim()) {
+      setModalError('Circular Title and Notice Content are required.');
+      return;
+    }
 
     setSubmitting(true);
+    setModalError('');
     setFeedback(null);
 
     try {
       const res = await API.post('/notices', {
-        title,
-        content,
+        title: title.trim(),
+        content: content.trim(),
         audience,
         priority,
+        date: noticeDate || new Date().toISOString().split('T')[0],
       });
 
       setFeedback({
         type: 'success',
-        message: res.data.message || 'Notice circular published successfully!',
+        message: res.data.message || 'Notice circular published successfully to Notice Board & Calendar!',
       });
       setTitle('');
       setContent('');
       setAudience('All Students & Faculty');
       setPriority('Normal');
+      setNoticeDate(new Date().toISOString().split('T')[0]);
       setIsModalOpen(false);
+      window.dispatchEvent(new Event('eduos_notices_updated'));
       await fetchNotices();
     } catch (err: any) {
+      const msg = err.response?.data?.message || 'Failed to publish circular. Check permissions and try again.';
+      setModalError(msg);
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Failed to publish circular.',
+        message: msg,
       });
     } finally {
       setSubmitting(false);
@@ -103,7 +123,8 @@ export const NoticeBoardPage: React.FC = () => {
 
     try {
       await API.delete(`/notices/${id}`);
-      setFeedback({ type: 'success', message: 'Notice circular removed successfully.' });
+      setFeedback({ type: 'success', message: 'Notice circular removed from Notice Board & Calendar.' });
+      window.dispatchEvent(new Event('eduos_notices_updated'));
       await fetchNotices();
     } catch (err: any) {
       setFeedback({
@@ -132,24 +153,36 @@ export const NoticeBoardPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Institutional Notice Board</h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Active
+              <Sparkles className="w-3 h-3 text-emerald-600" /> Synced with Calendar
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Official announcements, circulars, and academic broadcasts from the Principal & Administration
+            Official announcements and dated circulars (automatically synced with the Events & Academic Calendar)
           </p>
         </div>
 
-        {/* Post New Circular Button - ONLY for Principal or Admin */}
+        {/* Post New Circular Button */}
         {canPostCircular && (
-          <PillButton
-            variant="green"
-            size="sm"
-            icon={<Plus className="w-4 h-4" />}
-            onClick={() => setIsModalOpen(true)}
-          >
-            Post New Circular
-          </PillButton>
+          <div className="flex items-center gap-2">
+            {user?.role === 'INSTITUTION_ADMIN' && (
+              <PillButton
+                variant="outline"
+                size="sm"
+                icon={<Calendar className="w-4 h-4" />}
+                onClick={() => navigate('/admin/events')}
+              >
+                View Calendar
+              </PillButton>
+            )}
+            <PillButton
+              variant="green"
+              size="sm"
+              icon={<Plus className="w-4 h-4" />}
+              onClick={handleOpenModal}
+            >
+              Post New Circular
+            </PillButton>
+          </div>
         )}
       </div>
 
@@ -169,7 +202,7 @@ export const NoticeBoardPage: React.FC = () => {
             )}
             <span>{feedback.message}</span>
           </div>
-          <button onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-700 font-black">
+          <button type="button" onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-700 font-black">
             ×
           </button>
         </div>
@@ -215,8 +248,8 @@ export const NoticeBoardPage: React.FC = () => {
                         <User className="w-3.5 h-3.5 text-slate-400" /> {n.author}
                       </span>
                       <span>•</span>
-                      <span className="flex items-center gap-1 font-medium">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" /> {n.date}
+                      <span className="flex items-center gap-1 font-bold text-emerald-700">
+                        <Calendar className="w-3.5 h-3.5 text-emerald-600" /> Scheduled Date: {n.date}
                       </span>
                     </p>
                   </div>
@@ -228,7 +261,7 @@ export const NoticeBoardPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleDeleteNotice(n._id, n.title)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                       title="Delete Circular"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -245,7 +278,7 @@ export const NoticeBoardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Post Circular Modal (Restricted to Principal/Admin) */}
+      {/* Post Circular Modal */}
       {isModalOpen && canPostCircular && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
@@ -257,15 +290,22 @@ export const NoticeBoardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700"
+                className="p-1 rounded-full text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {modalError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
             <form onSubmit={handleCreateNotice} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Circular Title</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Circular Title *</label>
                 <input
                   type="text"
                   value={title}
@@ -276,7 +316,18 @@ export const NoticeBoardPage: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Notice Date *</label>
+                  <input
+                    type="date"
+                    value={noticeDate}
+                    onChange={(e) => setNoticeDate(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 focus:outline-none focus:border-emerald-500 bg-white"
+                  />
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Target Audience</label>
                   <select
@@ -306,7 +357,7 @@ export const NoticeBoardPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Notice Content</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Notice Content *</label>
                 <textarea
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
