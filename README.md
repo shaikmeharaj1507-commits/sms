@@ -291,6 +291,31 @@ sms/
 
 ---
 
+### Mobile App Setup (`mobile/` — React Native + Expo)
+
+1. **Navigate to the mobile directory**:
+   ```bash
+   cd ../mobile
+   ```
+
+2. **Install mobile dependencies**:
+   ```bash
+   npm install
+   ```
+
+3. **Configure API URL (Optional)**:
+   Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` (for Android emulator use `http://10.0.2.2:5000/api/v1`; for physical devices use your LAN IP or live Render URL; you can also configure the API URL directly on the mobile login screen).
+
+4. **Start Expo**:
+   ```bash
+   npm start
+   # or from repo root:
+   npm run mobile
+   ```
+   Scan the QR code with **Expo Go** or press `a` / `i` for Android Emulator / iOS Simulator.
+
+---
+
 ## 👥 Default Demonstration Accounts
 
 You can test any role immediately by logging in with the default credentials below (password: `Password@123`):
