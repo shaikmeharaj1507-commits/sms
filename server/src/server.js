@@ -91,6 +91,7 @@ const admissionRoutes = require('./routes/admissionRoutes');
 const examRoutes = require('./routes/examRoutes');
 const documentRoutes = require('./routes/documentRoutes');
 const transportRoutes = require('./routes/transportRoutes');
+const { protect } = require('./middleware/authMiddleware');
 const Institution = require('./models/Institution');
 
 // API Routes Base Endpoint
@@ -102,7 +103,7 @@ app.get('/api/v1', (req, res) => {
   });
 });
 
-app.get('/api/v1/institutions', async (req, res, next) => {
+app.get('/api/v1/institutions', protect, async (req, res, next) => {
   try {
     if (mongoose.connection.readyState !== 1) {
       return res.status(503).json({ success: false, message: 'Database disconnected' });

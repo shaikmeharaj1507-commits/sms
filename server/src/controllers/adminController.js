@@ -84,8 +84,59 @@ exports.getDashboardStats = async (req, res) => {
       return { day, attendance: pct };
     });
 
-    const recentComplaints = await AdminComplaint.find().sort({ createdAt: -1 }).limit(5);
-    const upcomingEvents = await InstitutionEvent.find().sort({ startDate: 1 }).limit(4);
+    const [
+      recentComplaints,
+      upcomingEvents,
+      pendingAdmissionsCount,
+      overdueBooksCount,
+      highPriorityComplaintsCount,
+      settingsDoc,
+    ] = await Promise.all([
+      AdminComplaint.find().sort({ createdAt: -1 }).limit(5),
+      InstitutionEvent.find().sort({ startDate: 1 }).limit(4),
+      Admission.countDocuments({ status: { $in: ['SUBMITTED', 'UNDER_REVIEW', 'Pending'] } }),
+      BookIssue.countDocuments({ status: 'OVERDUE' }),
+      AdminComplaint.countDocuments({ status: { $in: ['OPEN', 'IN_PROGRESS'] }, priority: { $in: ['HIGH', 'CRITICAL', 'Urgent'] } }),
+      InstitutionSetting.findOne().lean(),
+    ]);
+
+    const systemAlerts = [];
+    if (highPriorityComplaintsCount > 0) {
+      systemAlerts.push({
+        id: 'complaints-urgent',
+        severity: 'critical',
+        title: `${highPriorityComplaintsCount} High-Priority Grievance${highPriorityComplaintsCount > 1 ? 's' : ''}`,
+        description: 'Open complaints flagged for urgent administrative review.',
+        route: '/admin/complaints',
+      });
+    }
+    if (pendingAdmissionsCount > 0) {
+      systemAlerts.push({
+        id: 'admissions-pending',
+        severity: 'warning',
+        title: `${pendingAdmissionsCount} Pending Admission Application${pendingAdmissionsCount > 1 ? 's' : ''}`,
+        description: 'Applications awaiting review and approval workflow.',
+        route: '/admin/admissions',
+      });
+    }
+    if (overdueBooksCount > 0) {
+      systemAlerts.push({
+        id: 'library-overdue',
+        severity: 'warning',
+        title: `${overdueBooksCount} Overdue Library Loan${overdueBooksCount > 1 ? 's' : ''}`,
+        description: 'Active book issues past scheduled return dates.',
+        route: '/admin/library',
+      });
+    }
+    if (totalDues > 0) {
+      systemAlerts.push({
+        id: 'finance-dues',
+        severity: 'info',
+        title: `₹${totalDues.toLocaleString()} Outstanding Fee Dues`,
+        description: 'Unpaid balances tracked across active student fee invoices.',
+        route: '/admin/finance',
+      });
+    }
 
     res.status(200).json({
       success: true,
@@ -96,14 +147,19 @@ exports.getDashboardStats = async (req, res) => {
           totalRevenue: totalCollected,
           totalOutstandingDues: totalDues,
           activeComplaints: complaintCount,
+          criticalAlertsCount: highPriorityComplaintsCount,
+          pendingAdmissionsCount,
+          overdueBooksCount,
           totalBooks: bookCount,
           activeResidents: residentCount,
           upcomingEvents: eventCount,
           attendanceAverage,
+          academicYear: settingsDoc?.academicYear || null,
         },
         weeklyAttendance,
         recentComplaints,
         upcomingEvents,
+        systemAlerts,
       },
     });
   } catch (err) {
@@ -731,5 +787,56 @@ exports.getAnalytics = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to load institutional analytics', error: err.message });
+  }
+};
+
+// -------------------------------------------------------------
+// 9. UNIFIED ROLE-AWARE LIVE SEARCH
+// -------------------------------------------------------------
+exports.globalSearch = async (req, res) => {
+  try {
+    const rawQ = String(req.query.q || '').trim();
+    if (!rawQ) {
+      return res.status(200).json({
+        success: true,
+        data: { students: [], teachers: [], books: [], notices: [], departments: [] },
+      });
+    }
+
+    const regex = { $regex: rawQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    const role = req.user?.role || 'STUDENT';
+    const canViewStudents = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER'].includes(role);
+
+    const [students, teachers, books, notices, departments] = await Promise.all([
+      canViewStudents
+        ? Student.find({ $or: [{ name: regex }, { studentId: regex }, { rollNo: regex }, { email: regex }] })
+            .select('_id studentId name gradeClass section rollNo email studentType')
+            .limit(8)
+            .lean()
+        : Promise.resolve([]),
+      Teacher.find({ $or: [{ name: regex }, { email: regex }, { department: regex }, { subject: regex }] })
+        .select('_id teacherId name email department subject designation')
+        .limit(8)
+        .lean(),
+      Book.find({ $or: [{ title: regex }, { author: regex }, { isbn: regex }] })
+        .select('_id title author isbn availableCopies totalCopies')
+        .limit(8)
+        .lean(),
+      Notice.find({ status: 'Active', $or: [{ title: regex }, { content: regex }, { category: regex }] })
+        .select('_id title category priority date audience')
+        .limit(8)
+        .lean(),
+      Department.find({ $or: [{ name: regex }, { code: regex }, { headName: regex }] })
+        .select('_id name code headName')
+        .limit(6)
+        .lean(),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: { students, teachers, books, notices, departments },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Search failed', error: err.message });
   }
 };

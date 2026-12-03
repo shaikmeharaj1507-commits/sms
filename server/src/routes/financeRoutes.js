@@ -1,55 +1,59 @@
 const express = require('express');
 const router = express.Router();
 const financeController = require('../controllers/financeController');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
 
-// 1. Dashboard
-router.get('/dashboard', financeController.getDashboardStats);
-router.get('/my-invoices', protect, financeController.getMyInvoices);
+const FINANCE_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'];
+
+router.use(protect);
+
+// 1. Dashboard & Student Invoices
+router.get('/dashboard', authorize(...FINANCE_ROLES), financeController.getDashboardStats);
+router.get('/my-invoices', financeController.getMyInvoices);
 
 // 2. Student Fee Management
 router.get('/student-fees', financeController.getStudentFees);
-router.post('/student-fees/assign', financeController.assignFeePlan);
+router.post('/student-fees/assign', authorize(...FINANCE_ROLES), financeController.assignFeePlan);
 
 // 3. Fee Structure
 router.get('/fee-structures', financeController.getFeeStructures);
-router.post('/fee-structures', financeController.createFeeStructure);
-router.delete('/fee-structures/:id', financeController.deleteFeeStructure);
+router.post('/fee-structures', authorize(...FINANCE_ROLES), financeController.createFeeStructure);
+router.delete('/fee-structures/:id', authorize(...FINANCE_ROLES), financeController.deleteFeeStructure);
 
 // 4. Fee Collection & Payments
-router.post('/collect', financeController.collectPayment);
+router.post('/collect', authorize(...FINANCE_ROLES), financeController.collectPayment);
 
 // 5. Fee Receipts
 router.get('/receipts', financeController.getReceipts);
 
 // 6. Pending & Due Fees
-router.get('/dues', financeController.getPendingDues);
-router.post('/dues/remind', financeController.sendDueReminder);
+router.get('/dues', authorize(...FINANCE_ROLES), financeController.getPendingDues);
+router.post('/dues/remind', authorize(...FINANCE_ROLES), financeController.sendDueReminder);
 
 // 7. Discounts & Scholarships
-router.get('/scholarships', financeController.getScholarships);
-router.post('/scholarships', financeController.createScholarship);
-router.post('/scholarships/grant', financeController.grantScholarship);
+router.get('/scholarships', authorize(...FINANCE_ROLES, 'STUDENT', 'PARENT'), financeController.getScholarships);
+router.post('/scholarships', authorize(...FINANCE_ROLES), financeController.createScholarship);
+router.post('/scholarships/grant', authorize(...FINANCE_ROLES), financeController.grantScholarship);
 
 // 8. Expenses
-router.get('/expenses', financeController.getExpenses);
-router.post('/expenses', financeController.createExpense);
-router.put('/expenses/:id/approve', financeController.approveExpense);
+router.get('/expenses', authorize(...FINANCE_ROLES), financeController.getExpenses);
+router.post('/expenses', authorize(...FINANCE_ROLES), financeController.createExpense);
+router.put('/expenses/:id/approve', authorize(...FINANCE_ROLES), financeController.approveExpense);
 
 // 9. Refund Management
-router.get('/refunds', financeController.getRefunds);
+router.get('/refunds', authorize(...FINANCE_ROLES, 'STUDENT', 'PARENT'), financeController.getRefunds);
 router.post('/refunds', financeController.createRefundRequest);
-router.put('/refunds/:id/process', financeController.processRefund);
+router.put('/refunds/:id/process', authorize(...FINANCE_ROLES), financeController.processRefund);
 
 // 10. Financial Reports
-router.get('/reports', financeController.getFinancialReports);
+router.get('/reports', authorize(...FINANCE_ROLES), financeController.getFinancialReports);
 
 // 11. Transactions & Audit History
-router.get('/transactions', financeController.getTransactionsAudit);
-router.post('/transactions/void', financeController.voidTransaction);
+router.get('/transactions', authorize(...FINANCE_ROLES), financeController.getTransactionsAudit);
+router.post('/transactions/void', authorize(...FINANCE_ROLES), financeController.voidTransaction);
 
 // 12. Notifications
-router.get('/notifications', financeController.getNotifications);
-router.post('/notifications', financeController.sendFinanceNotification);
+router.get('/notifications', authorize(...FINANCE_ROLES), financeController.getNotifications);
+router.post('/notifications', authorize(...FINANCE_ROLES), financeController.sendFinanceNotification);
 
 module.exports = router;

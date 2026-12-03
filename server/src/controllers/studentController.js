@@ -44,7 +44,7 @@ exports.getStudents = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { search, grade, section } = req.query;
+    const { search, grade, section, page, limit } = req.query;
     const query = {};
 
     if (search) {
@@ -65,7 +65,16 @@ exports.getStudents = async (req, res, next) => {
       query.section = { $regex: `^${cleanSection}$`, $options: 'i' };
     }
 
-    const students = await Student.find(query).sort({ createdAt: -1 }).lean();
+    const usePagination = page !== undefined || limit !== undefined;
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 25));
+
+    const total = usePagination ? await Student.countDocuments(query) : null;
+    let studentQuery = Student.find(query).sort({ createdAt: -1 });
+    if (usePagination) {
+      studentQuery = studentQuery.skip((pageNum - 1) * limitNum).limit(limitNum);
+    }
+    const students = await studentQuery.lean();
     const attMap = await computeStudentAttendanceMap(students.map((s) => s.email).filter(Boolean));
     const enrichedStudents = students.map((s) => {
       const emailKey = (s.email || '').toLowerCase().trim();
@@ -75,11 +84,21 @@ exports.getStudents = async (req, res, next) => {
       };
     });
 
-    res.status(200).json({
+    const response = {
       success: true,
       count: enrichedStudents.length,
       students: enrichedStudents,
-    });
+    };
+    if (usePagination) {
+      response.pagination = {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.ceil(total / limitNum),
+      };
+    }
+
+    res.status(200).json(response);
   } catch (error) {
     next(error);
   }

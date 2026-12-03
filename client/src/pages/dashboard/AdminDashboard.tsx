@@ -25,6 +25,7 @@ export const AdminDashboard: React.FC = () => {
     { day: 'Sat', attendance: 0 },
   ]);
   const [dbStatus, setDbStatus] = useState<{ connected: boolean; host?: string; database?: string } | null>(null);
+  const [systemAlerts, setSystemAlerts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -52,6 +53,9 @@ export const AdminDashboard: React.FC = () => {
           if (d.stats) setAdminStats(d.stats);
           if (d.weeklyAttendance && d.weeklyAttendance.length > 0) {
             setAttendanceData(d.weeklyAttendance);
+          }
+          if (Array.isArray(d.systemAlerts)) {
+            setSystemAlerts(d.systemAlerts);
           }
         }
       } catch (err) {
@@ -148,23 +152,46 @@ export const AdminDashboard: React.FC = () => {
         </ElevatedCard>
 
         {/* Action Needed Alerts */}
-        <ElevatedCard title="System Action Alerts" subtitle="Operational tasks & notifications">
+        <ElevatedCard title="System Action Alerts" subtitle="Live operational tasks & DB status">
           <div className="space-y-3 mt-2">
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <div className={`p-3.5 rounded-xl border flex items-start gap-3 ${
+              dbStatus?.connected
+                ? 'bg-emerald-50 border-emerald-200/80'
+                : 'bg-amber-50 border-amber-200/80'
+            }`}>
+              <CheckCircle2 className={`w-5 h-5 shrink-0 mt-0.5 ${dbStatus?.connected ? 'text-emerald-600' : 'text-amber-600'}`} />
               <div>
-                <p className="text-xs font-bold text-emerald-900">Database Connected</p>
-                <p className="text-[11px] text-emerald-700 mt-0.5">MongoDB Atlas services are healthy and operational.</p>
+                <p className={`text-xs font-bold ${dbStatus?.connected ? 'text-emerald-900' : 'text-amber-900'}`}>
+                  {dbStatus?.connected ? 'Database Connected' : 'Database Status Pending'}
+                </p>
+                <p className={`text-[11px] mt-0.5 ${dbStatus?.connected ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {dbStatus?.connected
+                    ? `Connected to ${dbStatus.database || 'MongoDB'}${adminStats.academicYear ? ` • Session ${adminStats.academicYear}` : ''}`
+                    : 'Waiting for live database health confirmation.'}
+                </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200/80 flex items-start gap-3">
-              <Calendar className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-xs font-bold text-blue-900">Academic Year Active</p>
-                <p className="text-[11px] text-blue-700 mt-0.5">Institution ready for enrollment and course allocation.</p>
+            {systemAlerts.length === 0 ? (
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 font-medium">
+                No urgent pending operational alerts in database.
               </div>
-            </div>
+            ) : (
+              systemAlerts.slice(0, 3).map((alertItem) => (
+                <button
+                  key={alertItem.id}
+                  type="button"
+                  onClick={() => alertItem.route && navigate(alertItem.route)}
+                  className="w-full text-left p-3.5 rounded-xl bg-blue-50 hover:bg-blue-100/70 border border-blue-200/80 flex items-start gap-3 transition-colors"
+                >
+                  <Calendar className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-bold text-blue-900">{alertItem.title}</p>
+                    <p className="text-[11px] text-blue-700 mt-0.5">{alertItem.description}</p>
+                  </div>
+                </button>
+              ))
+            )}
           </div>
         </ElevatedCard>
       </div>

@@ -1,0 +1,159 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useAuth } from '../../src/context/AuthContext';
+import { useToast } from '../../src/context/ToastContext';
+import type { UserRole } from '../../src/types';
+import { ScreenShell, FormField } from '../../src/components/ui/ScreenShell';
+import { ElevatedCard } from '../../src/components/ui/ElevatedCard';
+import { PillButton } from '../../src/components/ui/PillButton';
+import { Colors, Radii } from '../../src/theme/tokens';
+
+const ROLE_OPTIONS: { role: UserRole; label: string }[] = [
+  { role: 'STUDENT', label: 'Student' },
+  { role: 'PARENT', label: 'Parent / Guardian' },
+  { role: 'TEACHER', label: 'Teacher / Faculty' },
+  { role: 'INSTITUTION_ADMIN', label: 'Institution Admin' },
+  { role: 'ACCOUNTANT', label: 'Accountant' },
+  { role: 'LIBRARIAN', label: 'Librarian' },
+  { role: 'TRANSPORT_MANAGER', label: 'Transport' },
+  { role: 'WARDEN', label: 'Hostel Warden' },
+];
+
+export default function RegisterScreen() {
+  const { registerUser } = useAuth();
+  const { showToast } = useToast();
+  const router = useRouter();
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [role, setRole] = useState<UserRole>('STUDENT');
+  const [loading, setLoading] = useState(false);
+
+  const handleRegister = async () => {
+    if (!name.trim() || !email.trim() || !password) {
+      showToast('Name, email, and password are required.', 'error');
+      return;
+    }
+    if (password.length < 6) {
+      showToast('Password must be at least 6 characters.', 'error');
+      return;
+    }
+    if (password !== confirmPassword) {
+      showToast('Passwords do not match.', 'error');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await registerUser({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        role,
+        phone: phone.trim(),
+      });
+      showToast('Account created successfully!', 'success');
+      router.replace('/(tabs)/dashboard');
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Registration failed. Please check your details.';
+      showToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <ScreenShell title="Create Account" subtitle="Real-Time Cloud Registration" showBack>
+      <ElevatedCard title="Account Details" subtitle="All accounts persist in MongoDB Atlas">
+        <View style={styles.gap}>
+          <FormField label="Full Name" required value={name} onChangeText={setName} placeholder="e.g. Aarav Sharma" />
+          <FormField
+            label="Email Address"
+            required
+            value={email}
+            onChangeText={setEmail}
+            placeholder="name@institution.edu"
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <FormField
+            label="Phone Number"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="+91 98765 43210"
+            keyboardType="phone-pad"
+          />
+          <FormField
+            label="Password"
+            required
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Minimum 6 characters"
+            secureTextEntry
+          />
+          <FormField
+            label="Confirm Password"
+            required
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            placeholder="Re-enter password"
+            secureTextEntry
+          />
+
+          <Text style={styles.roleHeading}>Select Account Role</Text>
+          <View style={styles.roleGrid}>
+            {ROLE_OPTIONS.map((opt) => {
+              const selected = role === opt.role;
+              return (
+                <TouchableOpacity
+                  key={opt.role}
+                  onPress={() => setRole(opt.role)}
+                  style={[styles.roleChip, selected && styles.roleChipActive]}
+                >
+                  <Text style={[styles.roleText, selected && styles.roleTextActive]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <PillButton
+            label={loading ? 'Creating Account...' : 'Register Account'}
+            onPress={handleRegister}
+            loading={loading}
+            size="lg"
+            variant="green"
+            style={{ marginTop: 8 }}
+          />
+        </View>
+      </ElevatedCard>
+    </ScreenShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  gap: { gap: 12 },
+  roleHeading: { fontSize: 12, fontWeight: '700', color: Colors.textPrimary, marginTop: 4 },
+  roleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  roleChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceMuted,
+  },
+  roleChipActive: {
+    backgroundColor: Colors.emeraldSoft,
+    borderColor: Colors.emeraldBrand,
+  },
+  roleText: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary },
+  roleTextActive: { color: Colors.emeraldDeep },
+});

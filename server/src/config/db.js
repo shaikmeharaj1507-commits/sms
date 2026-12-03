@@ -19,41 +19,50 @@ const connectDB = async () => {
 
   isConnecting = true;
 
-  const atlasUri =
-    process.env.MONGODB_URI ||
-    'mongodb+srv://apresidentialcollege_db_user:AlaijTgsi0wSjSPi@cluster0.qfcufl5.mongodb.net/';
+  const configuredUri = process.env.MONGODB_URI || process.env.MONGO_URI;
   const localUri = 'mongodb://127.0.0.1:27017/school_college_sms';
+  const isProd = process.env.NODE_ENV === 'production';
 
-  // 1. Try Atlas URI
-  try {
-    console.log('[MongoDB] Connecting to MongoDB Atlas cluster...');
-    const conn = await mongoose.connect(atlasUri, {
-      dbName: 'school_college_sms',
-      serverSelectionTimeoutMS: 10000,
-    });
-    console.log(`[MongoDB] Connected successfully to Atlas host: ${conn.connection.host}`);
-    console.log(`[MongoDB] Database: ${conn.connection.db.databaseName}`);
-    isConnecting = false;
-    if (retryTimeout) {
-      clearTimeout(retryTimeout);
-      retryTimeout = null;
+  // 1. Connect using configured environment URI (Atlas or custom MongoDB)
+  if (configuredUri) {
+    try {
+      console.log('[MongoDB] Connecting to configured MongoDB URI...');
+      const conn = await mongoose.connect(configuredUri, {
+        dbName: process.env.MONGODB_DB_NAME || 'school_college_sms',
+        serverSelectionTimeoutMS: 10000,
+      });
+      console.log(`[MongoDB] Connected successfully to host: ${conn.connection.host}`);
+      console.log(`[MongoDB] Database: ${conn.connection.db.databaseName}`);
+      isConnecting = false;
+      if (retryTimeout) {
+        clearTimeout(retryTimeout);
+        retryTimeout = null;
+      }
+      return;
+    } catch (atlasErr) {
+      console.error(`[MongoDB] Primary Connection Error: ${atlasErr.message}`);
     }
+  } else if (isProd) {
+    console.error('[MongoDB] CRITICAL: MONGODB_URI (or MONGO_URI) environment variable is not set in production.');
+    isConnecting = false;
     return;
-  } catch (atlasErr) {
-    console.error(`[MongoDB] Atlas Connection Error: ${atlasErr.message}`);
+  } else {
+    console.warn('[MongoDB] MONGODB_URI not set in .env; attempting local development MongoDB...');
   }
 
-  // 2. Fallback to local MongoDB instance if Atlas is unreachable
-  try {
-    console.log('[MongoDB] Trying local MongoDB fallback (mongodb://127.0.0.1:27017/school_college_sms)...');
-    const conn = await mongoose.connect(localUri, {
-      serverSelectionTimeoutMS: 3000,
-    });
-    console.log(`[MongoDB] Connected successfully to local MongoDB host: ${conn.connection.host}`);
-    isConnecting = false;
-    return;
-  } catch (localErr) {
-    console.error(`[MongoDB] Local MongoDB also unavailable: ${localErr.message}`);
+  // 2. In non-production only, try local MongoDB instance if primary URI is missing or unreachable
+  if (!isProd) {
+    try {
+      console.log('[MongoDB] Trying local MongoDB (mongodb://127.0.0.1:27017/school_college_sms)...');
+      const conn = await mongoose.connect(localUri, {
+        serverSelectionTimeoutMS: 3000,
+      });
+      console.log(`[MongoDB] Connected successfully to local MongoDB host: ${conn.connection.host}`);
+      isConnecting = false;
+      return;
+    } catch (localErr) {
+      console.error(`[MongoDB] Local MongoDB unavailable: ${localErr.message}`);
+    }
   }
 
   isConnecting = false;

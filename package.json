@@ -7,6 +7,8 @@
     "dev": "node start-all.js",
     "server": "npm --prefix server run dev",
     "client": "npm --prefix client run dev",
+    "mobile": "npm --prefix mobile start",
+    "mobile:typecheck": "npm --prefix mobile run typecheck",
     "build": "npm --prefix client run build",
     "start": "npm --prefix server start",
     "check-db": "npm --prefix server run check-db"

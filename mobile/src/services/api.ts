@@ -1,0 +1,186 @@
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import { deleteSecureItem, getSecureItem, setSecureItem } from './storage';
+
+export const TOKEN_KEY = 'eduos_access_token';
+export const REFRESH_TOKEN_KEY = 'eduos_refresh_token';
+export const USER_KEY = 'eduos_user_json';
+export const STUDENT_TYPE_KEY = 'eduos_student_type';
+export const CUSTOM_API_URL_KEY = 'eduos_custom_api_url';
+
+export function resolveDefaultApiUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (envUrl && envUrl.trim().length > 0) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+
+  // Derive LAN host from Expo dev server when running on physical devices
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } }).manifest2?.extra?.expoGo?.debuggerHost;
+
+  if (hostUri) {
+    const host = hostUri.split(':')[0];
+    if (host && host !== 'localhost' && host !== '127.0.0.1') {
+      return `http://${host}:5000/api/v1`;
+    }
+  }
+
+  if (Platform.OS === 'android') {
+    return 'http://10.0.2.2:5000/api/v1';
+  }
+  return 'http://127.0.0.1:5000/api/v1';
+}
+
+let activeBaseUrl = resolveDefaultApiUrl();
+
+export function getActiveApiUrl(): string {
+  return activeBaseUrl;
+}
+
+export async function hydrateCustomApiUrl(): Promise<string> {
+  const custom = await getSecureItem(CUSTOM_API_URL_KEY);
+  if (custom && custom.trim().length > 0) {
+    activeBaseUrl = custom.trim().replace(/\/+$/, '');
+    API.defaults.baseURL = activeBaseUrl;
+  }
+  return activeBaseUrl;
+}
+
+export async function setCustomApiUrl(url: string | null): Promise<string> {
+  if (!url || !url.trim()) {
+    await deleteSecureItem(CUSTOM_API_URL_KEY);
+    activeBaseUrl = resolveDefaultApiUrl();
+  } else {
+    const cleaned = url.trim().replace(/\/+$/, '');
+    await setSecureItem(CUSTOM_API_URL_KEY, cleaned);
+    activeBaseUrl = cleaned;
+  }
+  API.defaults.baseURL = activeBaseUrl;
+  return activeBaseUrl;
+}
+
+type UnauthorizedListener = () => void;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+export function onSessionExpired(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifySessionExpired() {
+  unauthorizedListeners.forEach((fn) => fn());
+}
+
+const API = axios.create({
+  baseURL: activeBaseUrl,
+  timeout: 15000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+API.interceptors.request.use(
+  async (config: InternalAxiosRequestConfig) => {
+    config.baseURL = activeBaseUrl;
+    const token = await getSecureItem(TOKEN_KEY);
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+interface RetryableConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+let isRefreshing = false;
+let refreshWaitQueue: Array<{
+  resolve: (token: string) => void;
+  reject: (err: unknown) => void;
+}> = [];
+
+function flushRefreshQueue(err: unknown, token: string | null) {
+  refreshWaitQueue.forEach((p) => {
+    if (err || !token) {
+      p.reject(err);
+    } else {
+      p.resolve(token);
+    }
+  });
+  refreshWaitQueue = [];
+}
+
+API.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as RetryableConfig | undefined;
+    const url = originalRequest?.url || '';
+
+    const isAuthRoute =
+      url.includes('/auth/login') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/forgot-password') ||
+      url.includes('/auth/reset-password') ||
+      url.includes('/auth/refresh-token');
+
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthRoute) {
+      originalRequest._retry = true;
+
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          refreshWaitQueue.push({
+            resolve: (newToken: string) => {
+              if (originalRequest.headers) {
+                originalRequest.headers.Authorization = `Bearer ${newToken}`;
+              }
+              resolve(API(originalRequest));
+            },
+            reject,
+          });
+        });
+      }
+
+      isRefreshing = true;
+      try {
+        const refreshToken = await getSecureItem(REFRESH_TOKEN_KEY);
+        if (!refreshToken) {
+          throw new Error('No refresh token available');
+        }
+        const res = await axios.post(`${activeBaseUrl}/auth/refresh-token`, { refreshToken }, { timeout: 10000 });
+        const newToken = res.data?.token;
+        const newRefresh = res.data?.refreshToken;
+        if (!newToken) {
+          throw new Error('Token refresh failed');
+        }
+        await setSecureItem(TOKEN_KEY, newToken);
+        if (newRefresh) {
+          await setSecureItem(REFRESH_TOKEN_KEY, newRefresh);
+        }
+        flushRefreshQueue(null, newToken);
+        if (originalRequest.headers) {
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        }
+        return API(originalRequest);
+      } catch (refreshErr) {
+        flushRefreshQueue(refreshErr, null);
+        await deleteSecureItem(TOKEN_KEY);
+        await deleteSecureItem(REFRESH_TOKEN_KEY);
+        await deleteSecureItem(USER_KEY);
+        notifySessionExpired();
+        return Promise.reject(refreshErr);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export default API;
