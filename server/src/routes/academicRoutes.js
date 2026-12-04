@@ -9,8 +9,10 @@ router.post('/departments', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINC
 router.delete('/departments/:id', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), academicController.deleteDepartment);
 
 router.get('/classes', academicController.getClasses);
-router.post('/classes', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), academicController.createClass);
-router.delete('/classes/:id', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), academicController.deleteClass);
+router.post('/classes', authorize('TEACHER', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), academicController.createClass);
+router.post('/sections/bulk', authorize('TEACHER', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), academicController.createSectionsByStrength);
+router.put('/classes/:id', authorize('TEACHER', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), academicController.updateClass);
+router.delete('/classes/:id', authorize('TEACHER', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), academicController.deleteClass);
 
 router.get('/subjects', academicController.getSubjects);
 router.post('/subjects', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), academicController.createSubject);

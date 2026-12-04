@@ -224,40 +224,150 @@ exports.getUsers = async (req, res) => {
   }
 };
 
+exports.getParentApprovals = async (req, res) => {
+  try {
+    const [parentUsers, students] = await Promise.all([
+      User.find({ role: 'PARENT' })
+        .select('-password')
+        .populate('linkedStudentId', 'name rollNo studentId gradeClass section studentType email parentEmail')
+        .sort({ createdAt: -1 })
+        .lean(),
+      Student.find()
+        .select('_id name rollNo studentId gradeClass section studentType email parentEmail parentName')
+        .sort({ gradeClass: 1, name: 1 })
+        .lean(),
+    ]);
+
+    const normalizedParents = parentUsers.map((p) => {
+      let approvalStatus = p.parentApprovalStatus;
+      if (!approvalStatus || (approvalStatus === 'APPROVED' && p.parentApproved === false)) {
+        approvalStatus = p.parentApproved === false ? 'PENDING' : 'APPROVED';
+      }
+      const autoMatchedStudent =
+        p.linkedStudentId ||
+        students.find(
+          (s) =>
+            (s.parentEmail && s.parentEmail.toLowerCase().trim() === (p.email || '').toLowerCase().trim()) ||
+            (p.linkedStudentEmail && s.email && s.email.toLowerCase().trim() === p.linkedStudentEmail.toLowerCase().trim())
+        ) ||
+        null;
+
+      return {
+        ...p,
+        approvalStatus,
+        parentApprovalStatus: approvalStatus,
+        suggestedStudent: autoMatchedStudent,
+      };
+    });
+
+    const summary = {
+      total: normalizedParents.length,
+      pending: normalizedParents.filter((p) => p.approvalStatus === 'PENDING').length,
+      approved: normalizedParents.filter((p) => p.approvalStatus === 'APPROVED').length,
+      rejected: normalizedParents.filter((p) => p.approvalStatus === 'REJECTED').length,
+    };
+
+    res.status(200).json({
+      success: true,
+      summary,
+      data: normalizedParents,
+      students,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to load parent approval requests', error: err.message });
+  }
+};
+
 exports.approveAndLinkParent = async (req, res) => {
   try {
-    const { studentId, approved = true } = req.body;
+    const { studentId, approved = true, action, remark = '' } = req.body;
     const parentUser = await User.findById(req.params.id);
     if (!parentUser) {
       return res.status(404).json({ success: false, message: 'Parent user account not found.' });
     }
-    if (!studentId && approved) {
-      return res.status(400).json({ success: false, message: 'Please select a student to link with this parent.' });
-    }
 
-    if (!approved) {
+    const decision =
+      action || (approved === false ? 'REJECT' : approved === true ? 'APPROVE' : 'APPROVE');
+    const reviewerName = req.user?.name || req.user?.role || 'Administration';
+
+    if (decision === 'REJECT' || approved === false) {
       parentUser.parentApproved = false;
+      parentUser.parentApprovalStatus = action === 'PENDING' ? 'PENDING' : 'REJECTED';
+      parentUser.parentApprovalRemark =
+        String(remark || '').trim() ||
+        (action === 'PENDING' ? 'Returned to pending verification' : 'Website visit request declined by Principal / Admin');
+      parentUser.parentReviewedBy = reviewerName;
+      parentUser.parentReviewedAt = new Date();
       parentUser.linkedStudentId = null;
       parentUser.linkedStudentEmail = '';
       await parentUser.save();
+
       await Student.updateMany(
         { parentUserId: parentUser._id },
         { $set: { parentUserId: null } }
       ).catch(() => {});
+
+      await logAudit({
+        actor: reviewerName,
+        actorEmail: req.user?.email,
+        actorRole: req.user?.role || 'INSTITUTION_ADMIN',
+        action: action === 'PENDING' ? 'REVOKE_PARENT_ACCESS' : 'REJECT_PARENT_ACCESS',
+        resource: `Parent ${parentUser.email}`,
+        req,
+      });
+
+      emitRealtimeEvent({
+        event: 'parent_approval_updated',
+        roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN', 'ADMIN'],
+        emails: [parentUser.email],
+        data: {
+          action: parentUser.parentApprovalStatus,
+          parentId: parentUser._id,
+          parentEmail: parentUser.email,
+        },
+      });
+
       return res.status(200).json({
         success: true,
-        message: `Parent approval revoked for ${parentUser.name}.`,
+        message:
+          action === 'PENDING'
+            ? `Parent account moved back to pending approval for ${parentUser.name}.`
+            : `Website visit request rejected for ${parentUser.name}.`,
         data: parentUser,
       });
     }
 
-    const student = await Student.findById(studentId);
+    // Resolve explicit studentId or auto-match student by parentEmail / linkedStudentEmail
+    let student = null;
+    if (studentId) {
+      student = await Student.findById(studentId);
+    } else if (parentUser.linkedStudentId) {
+      student = await Student.findById(parentUser.linkedStudentId);
+    } else {
+      const pEmail = String(parentUser.email || '').toLowerCase().trim();
+      student = await Student.findOne({
+        $or: [
+          { parentEmail: new RegExp(`^${pEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+          ...(parentUser.linkedStudentEmail
+            ? [{ email: new RegExp(`^${String(parentUser.linkedStudentEmail).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }]
+            : []),
+        ],
+      });
+    }
+
     if (!student) {
-      return res.status(404).json({ success: false, message: 'Selected student not found.' });
+      return res.status(400).json({
+        success: false,
+        message: 'Please select a student to link with this parent before approving website access.',
+      });
     }
 
     parentUser.role = 'PARENT';
     parentUser.parentApproved = true;
+    parentUser.parentApprovalStatus = 'APPROVED';
+    parentUser.parentApprovalRemark = String(remark || '').trim() || 'Approved for student portal access';
+    parentUser.parentReviewedBy = reviewerName;
+    parentUser.parentReviewedAt = new Date();
     parentUser.isActive = true;
     parentUser.linkedStudentId = student._id;
     parentUser.linkedStudentEmail = student.email;
@@ -271,12 +381,24 @@ exports.approveAndLinkParent = async (req, res) => {
     await student.save();
 
     await logAudit({
-      actor: req.user?.name || 'Admin',
+      actor: reviewerName,
       actorEmail: req.user?.email,
       actorRole: req.user?.role || 'INSTITUTION_ADMIN',
       action: 'APPROVE_LINK_PARENT',
       resource: `Parent ${parentUser.email} -> Student ${student.name} (Roll ${student.rollNo})`,
       req,
+    });
+
+    emitRealtimeEvent({
+      event: 'parent_approval_updated',
+      roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN', 'ADMIN'],
+      emails: [parentUser.email, student.email],
+      data: {
+        action: 'APPROVED',
+        parentId: parentUser._id,
+        parentEmail: parentUser.email,
+        studentId: student._id,
+      },
     });
 
     const updated = await User.findById(parentUser._id)
@@ -285,7 +407,7 @@ exports.approveAndLinkParent = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: `${parentUser.name} approved and linked exclusively to ${student.name} (Roll ${student.rollNo})!`,
+      message: `${parentUser.name} approved for website access & linked exclusively to ${student.name} (Roll ${student.rollNo})!`,
       data: updated,
     });
   } catch (err) {

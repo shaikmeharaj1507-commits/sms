@@ -166,7 +166,7 @@ export const SubjectListPage: React.FC = () => {
               onChange={(e) => setSelectedDept(e.target.value)}
               className="px-4 py-2 text-xs font-bold rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white text-slate-700"
             >
-              <option value="ALL">All Departments</option>
+              <option value="ALL">All Academic Streams</option>
               {deptNames.map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
@@ -283,7 +283,7 @@ export const SubjectListPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Department</label>
+                <label className="block font-bold text-slate-700 mb-1">Academic Stream</label>
                 <input
                   type="text"
                   required

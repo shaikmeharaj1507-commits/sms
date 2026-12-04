@@ -108,7 +108,7 @@ export const FeeInvoicesPage: React.FC = () => {
       amountPaid: inv.paidAmount || inv.totalAmount || 0,
       paymentDate: matchingPayment?.paymentDate || inv.dueDate || new Date().toISOString().split('T')[0],
       paymentMode: matchingPayment?.paymentMode || 'Institutional Accounts Portal',
-      collectedBy: matchingPayment?.collectedBy || 'Accounts & Finance Department',
+      collectedBy: matchingPayment?.collectedBy || 'Accounts & Finance Office',
       transactionReference: matchingPayment?.transactionReference || `TXN-${inv.invoiceNumber}`,
     });
   };

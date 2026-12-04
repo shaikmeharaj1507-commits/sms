@@ -33,6 +33,8 @@ export const ParentDashboard: React.FC = () => {
 
   const [studentData, setStudentData] = useState<any>(null);
   const [awaitingApproval, setAwaitingApproval] = useState(false);
+  const [approvalStatus, setApprovalStatus] = useState<'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
+  const [approvalRemark, setApprovalRemark] = useState('');
   const [assignments, setAssignments] = useState<any[]>([]);
   const [notices, setNotices] = useState<any[]>([]);
   const [teacherMessages, setTeacherMessages] = useState<any[]>([]);
@@ -71,6 +73,8 @@ export const ParentDashboard: React.FC = () => {
       const isPendingApproval = Boolean(stuRes.data?.awaitingApproval) || !s;
 
       setAwaitingApproval(isPendingApproval);
+      setApprovalStatus(stuRes.data?.parentApprovalStatus || (isPendingApproval ? 'PENDING' : 'APPROVED'));
+      setApprovalRemark(stuRes.data?.parentApprovalRemark || '');
       setStudentData(s);
 
       if (isPendingApproval || !s) {
@@ -218,7 +222,7 @@ export const ParentDashboard: React.FC = () => {
   }, [user?._id]);
 
   useRealtimeSync(
-    ['student_updated', 'notice_updated', 'event_updated', 'finance_updated', 'hostel_updated', 'leave_updated', 'allocation_updated'],
+    ['student_updated', 'notice_updated', 'event_updated', 'finance_updated', 'hostel_updated', 'leave_updated', 'allocation_updated', 'parent_approval_updated'],
     () => {
       fetchChildPortalData(true);
     }
@@ -276,17 +280,40 @@ export const ParentDashboard: React.FC = () => {
 
 
   if (!loading && awaitingApproval) {
+    const isRejected = approvalStatus === 'REJECTED';
     return (
       <div className="max-w-2xl mx-auto py-12 space-y-6">
-        <ElevatedCard hoverable={false} className="p-8 text-center space-y-4 border border-amber-200 bg-amber-50/40">
-          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+        <ElevatedCard
+          hoverable={false}
+          className={`p-8 text-center space-y-4 border ${
+            isRejected ? 'border-rose-200 bg-rose-50/40' : 'border-amber-200 bg-amber-50/40'
+          }`}
+        >
+          <div
+            className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto ${
+              isRejected ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
+            }`}
+          >
             <ShieldCheck className="w-7 h-7" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-black text-slate-900">Awaiting Administrator Approval</h2>
+            <h2 className="text-xl font-black text-slate-900">
+              {isRejected
+                ? 'Parent Website Visit Request Declined'
+                : 'Awaiting Principal & Administrator Approval'}
+            </h2>
             <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-              Welcome <strong>{user?.name}</strong> ({user?.email}). For student privacy, parent portals display{' '}
-              <strong>only</strong> your own child&apos;s verified records once approved and linked by the Institution Administrator.
+              {isRejected ? (
+                <>
+                  Your portal visit request for <strong>{user?.name}</strong> ({user?.email}) was declined by Administration.
+                  {approvalRemark ? ` Reason: "${approvalRemark}".` : ''} Please contact the school office for assistance.
+                </>
+              ) : (
+                <>
+                  Welcome <strong>{user?.name}</strong> ({user?.email}). Your parent profile request has been sent to the{' '}
+                  <strong>Principal &amp; Institution Administrator</strong>. Once approved and linked to your child, this portal will unlock automatically.
+                </>
+              )}
             </p>
           </div>
           <div className="pt-2 flex justify-center gap-3">

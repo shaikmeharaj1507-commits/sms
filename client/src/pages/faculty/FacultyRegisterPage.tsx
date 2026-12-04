@@ -96,7 +96,7 @@ export const FacultyRegisterPage: React.FC = () => {
           </button>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Onboard Faculty Member</h1>
           <p className="text-xs font-semibold text-slate-500 mt-0.5">
-            Register teacher identity, department affiliation, and assigned class loads
+            Register teacher identity, academic stream, and assigned class loads
           </p>
         </div>
       </div>
@@ -149,7 +149,7 @@ export const FacultyRegisterPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Department</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Academic Stream</label>
               <div className="relative">
                 <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <select

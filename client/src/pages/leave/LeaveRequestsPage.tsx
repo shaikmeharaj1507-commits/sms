@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
+import { AnimatedKpiContainer } from '../../components/ui/AnimatedKpiContainer';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import {
@@ -300,57 +301,79 @@ export const LeaveRequestsPage: React.FC = () => {
         </div>
       )}
 
-      {/* KPI Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <ElevatedCard hoverable={false} className="p-5">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Review</span>
-          <p className="text-2xl font-black text-amber-600 mt-1">{pendingCount} Application(s)</p>
-          <span className="text-[11px] font-semibold text-amber-600 mt-0.5 block">
-            {isStaffReviewer ? 'Assigned for your review' : 'Pending assigned reviewer decision'}
-          </span>
-        </ElevatedCard>
+      {/* KPI Stats (Redesigned Animated Containers + Counting Numbers) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <AnimatedKpiContainer
+          title="Pending Review"
+          numericValue={pendingCount}
+          icon={<Clock className="w-6 h-6" />}
+          subtitle={isStaffReviewer ? 'Assigned for your review' : 'Pending reviewer decision'}
+          badgeText="Action Queue"
+          theme="amber"
+          loading={loading}
+          delayIndex={0}
+          progressPercent={leaves.length > 0 ? Math.round((pendingCount / leaves.length) * 100) : 0}
+          onClick={() => setStatusFilter('PENDING_APPROVAL')}
+        />
 
-        <ElevatedCard hoverable={false} className="p-5">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Approved Leaves</span>
-          <p className="text-2xl font-black text-emerald-600 mt-1">{approvedCount} Leaves</p>
-          <span className="text-[11px] font-semibold text-emerald-700 mt-0.5 block">Cleared & archived</span>
-        </ElevatedCard>
+        <AnimatedKpiContainer
+          title="Approved Leaves"
+          numericValue={approvedCount}
+          icon={<CheckCircle2 className="w-6 h-6" />}
+          subtitle="Cleared & archived"
+          badgeText="Approved"
+          theme="emerald"
+          loading={loading}
+          delayIndex={1}
+          progressPercent={leaves.length > 0 ? Math.round((approvedCount / leaves.length) * 100) : 0}
+          onClick={() => setStatusFilter('APPROVED')}
+        />
 
-        <ElevatedCard hoverable={false} className="p-5">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Rejected & Cancelled</span>
-          <p className="text-2xl font-black text-rose-600 mt-1">{rejectedCount + cancelledCount} Application(s)</p>
-          <span className="text-[11px] font-semibold text-slate-500 mt-0.5 block">
-            {rejectedCount} Rejected • {cancelledCount} Cancelled
-          </span>
-        </ElevatedCard>
+        <AnimatedKpiContainer
+          title="Rejected & Cancelled"
+          numericValue={rejectedCount + cancelledCount}
+          icon={<XCircle className="w-6 h-6" />}
+          subtitle={`${rejectedCount} Rejected · ${cancelledCount} Cancelled`}
+          badgeText="Closed"
+          theme="rose"
+          loading={loading}
+          delayIndex={2}
+          progressPercent={leaves.length > 0 ? Math.round(((rejectedCount + cancelledCount) / leaves.length) * 100) : 0}
+          onClick={() => setStatusFilter('REJECTED')}
+        />
 
-        <ElevatedCard hoverable={false} className="p-5">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Routing Rule</span>
-          <p className="text-lg font-black text-blue-700 mt-1">
-            {isExecutiveApprover
+        <AnimatedKpiContainer
+          title="Routing Rule"
+          textValue={
+            isExecutiveApprover
               ? user?.role === 'PRINCIPAL'
                 ? 'Principal Office'
                 : 'Institution Admin'
               : user?.role === 'WARDEN'
               ? 'Hostel Warden'
               : user?.role === 'TEACHER'
-              ? 'Faculty / Class Teacher'
+              ? 'Faculty Desk'
               : recipientContext.studentType === 'Hostel'
               ? 'Warden & Principal'
-              : 'Class Teacher & Principal'}
-          </p>
-          <span className="text-[11px] font-semibold text-slate-500 mt-0.5 block">
-            {user?.role === 'TEACHER'
-              ? 'Your leaves go to Principal & Admin; Day Scholar leaves come to you'
+              : 'Teacher & Principal'
+          }
+          icon={<ShieldCheck className="w-6 h-6" />}
+          subtitle={
+            user?.role === 'TEACHER'
+              ? 'Leaves → Principal & Admin'
               : user?.role === 'WARDEN'
-              ? 'Reviews Hostel student leave requests'
+              ? 'Hostel student requests'
               : isExecutiveApprover
-              ? 'Receives only role-targeted approvals'
+              ? 'Role-targeted approvals'
               : recipientContext.studentType === 'Hostel'
-              ? 'Hostel leaves route to Warden & Principal'
-              : 'Day Scholar leaves route to Class Teacher & Principal'}
-          </span>
-        </ElevatedCard>
+              ? 'Hostel → Warden & Principal'
+              : 'Day Scholar → Teacher & Principal'
+          }
+          badgeText="Active Policy"
+          theme="blue"
+          loading={loading}
+          delayIndex={3}
+        />
       </div>
 
       {/* Main Table */}

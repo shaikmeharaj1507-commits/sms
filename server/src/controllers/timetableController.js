@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Timetable = require('../models/Timetable');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -34,10 +35,14 @@ exports.createTimetableEntry = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { day, timeSlot, periodNumber, subject, gradeClass, section, room, teacherName } = req.body;
+    const { day, timeSlot, periodNumber, subject, gradeClass, section, room, teacherName, teacherEmail } = req.body;
 
     if (!day || !timeSlot || !subject || !gradeClass) {
       return res.status(400).json({ success: false, message: 'Day, timeSlot, subject, and class are required' });
+    }
+
+    if (/^(grade|class)\s*-?\s*11\b|^11$/i.test(String(gradeClass).trim())) {
+      return res.status(400).json({ success: false, message: 'Class 11 is not available in institutional curriculum' });
     }
 
     const assignedTeacher = teacherName || (req.user ? req.user.name : 'Faculty Member');
@@ -51,13 +56,62 @@ exports.createTimetableEntry = async (req, res, next) => {
       section: section || '',
       room: room || '',
       teacherName: assignedTeacher,
-      teacherEmail: req.user?.email || '',
+      teacherEmail: teacherEmail || req.user?.email || '',
       institutionId: req.user?.institutionId,
+    });
+
+    emitRealtimeEvent({
+      event: 'timetable_updated',
+      roles: ['*'],
+      data: { action: 'CREATE', entryId: entry._id, gradeClass: entry.gradeClass, section: entry.section },
     });
 
     res.status(201).json({
       success: true,
       message: 'Timetable period successfully saved!',
+      entry,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.updateTimetableEntry = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+
+    const entry = await Timetable.findById(req.params.id);
+    if (!entry) {
+      return res.status(404).json({ success: false, message: 'Timetable entry not found' });
+    }
+
+    const { day, timeSlot, periodNumber, subject, gradeClass, section, room, teacherName, teacherEmail } = req.body;
+
+    if (gradeClass && /^(grade|class)\s*-?\s*11\b|^11$/i.test(String(gradeClass).trim())) {
+      return res.status(400).json({ success: false, message: 'Class 11 is not available in institutional curriculum' });
+    }
+
+    if (day !== undefined) entry.day = day;
+    if (timeSlot !== undefined) entry.timeSlot = timeSlot;
+    if (periodNumber !== undefined) entry.periodNumber = Number(periodNumber) || 1;
+    if (subject !== undefined) entry.subject = subject;
+    if (gradeClass !== undefined) entry.gradeClass = gradeClass;
+    if (section !== undefined) entry.section = section;
+    if (room !== undefined) entry.room = room;
+    if (teacherName !== undefined) entry.teacherName = teacherName || 'Faculty Member';
+    if (teacherEmail !== undefined) entry.teacherEmail = teacherEmail;
+
+    await entry.save();
+
+    emitRealtimeEvent({
+      event: 'timetable_updated',
+      roles: ['*'],
+      data: { action: 'UPDATE', entryId: entry._id, gradeClass: entry.gradeClass, section: entry.section },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Timetable entry updated successfully!',
       entry,
     });
   } catch (error) {
@@ -73,6 +127,11 @@ exports.deleteTimetableEntry = async (req, res, next) => {
     if (!entry) {
       return res.status(404).json({ success: false, message: 'Timetable entry not found' });
     }
+    emitRealtimeEvent({
+      event: 'timetable_updated',
+      roles: ['*'],
+      data: { action: 'DELETE', entryId: req.params.id },
+    });
     res.status(200).json({ success: true, message: 'Timetable entry deleted successfully' });
   } catch (error) {
     next(error);

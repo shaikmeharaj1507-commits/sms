@@ -827,7 +827,7 @@ export const DocumentsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Authorized Department / Source</label>
+                  <label className="block font-bold text-slate-700 mb-1">Authorized Office / Source</label>
                   <input
                     type="text"
                     value={uploadForm.verifiedBy}

@@ -119,3 +119,102 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #94A3B8;
 }
+
+/* Animated KPI Container Border Beams & Motion */
+@property --kpi-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes kpiBorderSpin {
+  from {
+    --kpi-angle: 0deg;
+  }
+  to {
+    --kpi-angle: 360deg;
+  }
+}
+
+@keyframes kpiFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes kpiCardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.kpi-animated-border {
+  position: relative;
+  border-radius: 1.5rem;
+  padding: 2px;
+  --kpi-accent-a: #10b981;
+  --kpi-accent-b: #3b82f6;
+  --kpi-track: rgba(226, 232, 240, 0.75);
+  background: conic-gradient(
+    from var(--kpi-angle),
+    var(--kpi-track) 0deg,
+    var(--kpi-track) 220deg,
+    var(--kpi-accent-a) 290deg,
+    var(--kpi-accent-b) 330deg,
+    var(--kpi-track) 360deg
+  );
+  animation: kpiBorderSpin 4.5s linear infinite, kpiCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+
+.kpi-animated-border:hover {
+  transform: translateY(-5px) scale(1.015);
+  animation-duration: 2.2s, 0.55s;
+}
+
+.kpi-animated-border.kpi-emerald {
+  --kpi-accent-a: #10b981;
+  --kpi-accent-b: #06b6d4;
+  --kpi-track: rgba(167, 243, 208, 0.55);
+  box-shadow: 0 12px 30px -12px rgba(16, 185, 129, 0.28);
+}
+
+.kpi-animated-border.kpi-blue {
+  --kpi-accent-a: #3b82f6;
+  --kpi-accent-b: #6366f1;
+  --kpi-track: rgba(191, 219, 254, 0.55);
+  box-shadow: 0 12px 30px -12px rgba(59, 130, 246, 0.28);
+}
+
+.kpi-animated-border.kpi-indigo {
+  --kpi-accent-a: #6366f1;
+  --kpi-accent-b: #a855f7;
+  --kpi-track: rgba(199, 210, 254, 0.55);
+  box-shadow: 0 12px 30px -12px rgba(99, 102, 241, 0.28);
+}
+
+.kpi-animated-border.kpi-amber {
+  --kpi-accent-a: #f59e0b;
+  --kpi-accent-b: #ef4444;
+  --kpi-track: rgba(253, 230, 138, 0.55);
+  box-shadow: 0 12px 30px -12px rgba(245, 158, 11, 0.28);
+}
+
+.kpi-animated-border.kpi-rose {
+  --kpi-accent-a: #f43f5e;
+  --kpi-accent-b: #ec4899;
+  --kpi-track: rgba(254, 205, 211, 0.55);
+  box-shadow: 0 12px 30px -12px rgba(244, 63, 94, 0.28);
+}
+
+.kpi-icon-float {
+  animation: kpiFloatSlow 3.2s ease-in-out infinite;
+}

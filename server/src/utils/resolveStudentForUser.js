@@ -29,18 +29,28 @@ const resolveStudentForUser = async (reqUser) => {
   if (role === 'PARENT') {
     const dbUser = await User.findById(reqUser._id).lean().catch(() => null);
 
-    // Check explicit approval flag if User is natively a PARENT account
+    // Check explicit approval flag and explicit review status if User is natively a PARENT account
     const isNativeParent = dbUser?.role === 'PARENT' || reqUser.role === 'PARENT';
-    const isApproved = dbUser ? dbUser.parentApproved !== false : true;
+    const approvalStatus =
+      dbUser?.parentApprovalStatus ||
+      (dbUser ? (dbUser.parentApproved !== false ? 'APPROVED' : 'PENDING') : 'APPROVED');
+    const approvalMeta = {
+      approvalStatus,
+      approvalRemark: dbUser?.parentApprovalRemark || '',
+      reviewedBy: dbUser?.parentReviewedBy || '',
+    };
+    const isApproved = dbUser
+      ? dbUser.parentApproved !== false && approvalStatus !== 'REJECTED'
+      : true;
 
     // 1. Check linkedStudentId on Parent User
     if (dbUser?.linkedStudentId) {
       if (!isApproved) {
-        return { student: null, awaitingApproval: true };
+        return { student: null, awaitingApproval: true, ...approvalMeta };
       }
       const linked = await Student.findById(dbUser.linkedStudentId);
       if (linked) {
-        return { student: linked, awaitingApproval: false };
+        return { student: linked, awaitingApproval: false, ...approvalMeta };
       }
     }
 
@@ -48,13 +58,13 @@ const resolveStudentForUser = async (reqUser) => {
     const targetEmail = String(dbUser?.linkedStudentEmail || reqUser.linkedStudentEmail || '').toLowerCase().trim();
     if (targetEmail) {
       if (!isApproved) {
-        return { student: null, awaitingApproval: true };
+        return { student: null, awaitingApproval: true, ...approvalMeta };
       }
       const linked = await Student.findOne({
         email: { $regex: new RegExp(`^${escapeRegex(targetEmail)}$`, 'i') },
       });
       if (linked) {
-        return { student: linked, awaitingApproval: false };
+        return { student: linked, awaitingApproval: false, ...approvalMeta };
       }
     }
 
@@ -67,9 +77,9 @@ const resolveStudentForUser = async (reqUser) => {
     });
     if (studentByParentRef) {
       if (isNativeParent && !isApproved) {
-        return { student: null, awaitingApproval: true };
+        return { student: null, awaitingApproval: true, ...approvalMeta };
       }
-      return { student: studentByParentRef, awaitingApproval: false };
+      return { student: studentByParentRef, awaitingApproval: false, ...approvalMeta };
     }
 
     // 4. Legacy: If User logged in via child's student email directly (dbUser.role === 'STUDENT')
@@ -78,12 +88,12 @@ const resolveStudentForUser = async (reqUser) => {
         email: { $regex: new RegExp(`^${escapeRegex(userEmail)}$`, 'i') },
       });
       if (ownStudent) {
-        return { student: ownStudent, awaitingApproval: false };
+        return { student: ownStudent, awaitingApproval: false, ...approvalMeta };
       }
     }
 
     // Unlinked / unapproved parent -> return awaitingApproval: true and null student (NEVER another student!)
-    return { student: null, awaitingApproval: true };
+    return { student: null, awaitingApproval: true, ...approvalMeta };
   }
 
   return { student: null, awaitingApproval: false };

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import {
   LayoutDashboard,
   Users,
@@ -53,6 +54,40 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   const [studentType, setStudentType] = useState<string>(() => {
     if (role === 'PARENT') return 'NONE';
     return localStorage.getItem('eduos_student_type') || user?.studentType || 'Day Scholar';
+  });
+  const [pendingParentApprovals, setPendingParentApprovals] = useState<number>(0);
+
+  const isApprovalManager = role === 'PRINCIPAL' || role === 'INSTITUTION_ADMIN' || role === 'SUPER_ADMIN';
+
+  const fetchPendingParentApprovals = async () => {
+    if (!isApprovalManager) return;
+    try {
+      const res = await API.get('/admin/parent-approvals');
+      const pending = Number(res.data?.summary?.pending ?? 0);
+      setPendingParentApprovals(pending);
+    } catch {
+      // ignore transient poll errors
+    }
+  };
+
+  useEffect(() => {
+    if (!isApprovalManager) return;
+    fetchPendingParentApprovals();
+    const onChanged = () => fetchPendingParentApprovals();
+    window.addEventListener('eduos_parent_approvals_changed', onChanged);
+    window.addEventListener('focus', onChanged);
+    const poll = setInterval(fetchPendingParentApprovals, 20000);
+    return () => {
+      window.removeEventListener('eduos_parent_approvals_changed', onChanged);
+      window.removeEventListener('focus', onChanged);
+      clearInterval(poll);
+    };
+  }, [isApprovalManager, role]);
+
+  useRealtimeSync(['parent_approval_updated'], () => {
+    if (isApprovalManager) {
+      fetchPendingParentApprovals();
+    }
   });
 
   useEffect(() => {
@@ -162,7 +197,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Students', path: '/students', icon: Users, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: GraduationCap, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
-    { label: 'Academics', path: '/academics/classes', icon: BookOpen, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Class Sections (5th–10th)', path: '/academics/classes', icon: BookOpen, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'Mark Attendance', path: '/attendance/mark', icon: CheckSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'My Attendance', path: '/attendance/report', icon: CheckSquare, roles: ['STUDENT', 'PARENT', 'TEACHER'] },
     { label: 'Timetable', path: '/timetable/class', icon: Calendar, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
@@ -204,6 +239,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Academic Calendar', path: '/events', icon: Calendar, roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
     { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'TEACHER', 'PARENT'] },
     { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN'] },
+    { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Documents & Vault', path: '/documents', icon: FileCheck, roles: ['SUPER_ADMIN', 'STUDENT'] },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
@@ -215,9 +251,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Student Management', path: '/admin/students', icon: Users },
     { label: 'Faculty & Staff', path: '/admin/faculty', icon: GraduationCap },
     { label: 'Academic Management', path: '/admin/academics', icon: BookOpen },
+    { label: 'Class Sections (5th–10th)', path: '/academics/classes', icon: GraduationCap },
+    { label: 'Timetable Matrix', path: '/timetable/class', icon: Calendar },
     { label: 'Admissions', path: '/admin/admissions', icon: UserPlus },
     { label: 'Fees & Financial Overview', path: '/admin/finance', icon: IndianRupee },
     { label: 'Role & User Management', path: '/admin/users', icon: ShieldCheck },
+    { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck },
     { label: 'Library Overview', path: '/admin/library', icon: Library },
     { label: 'Hostel Overview', path: '/admin/hostel', icon: Home },
     { label: 'Transport Management', path: '/admin/transport', icon: Bus },
@@ -230,9 +269,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   const principalNavItems = [
     { label: 'Dashboard', path: '/dashboard/principal', icon: LayoutDashboard },
     { label: 'Approvals & Leave Desk', path: '/leave/requests', icon: CalendarCheck },
+    { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck },
     { label: 'Students Directory', path: '/students', icon: Users },
     { label: 'Faculty Directory', path: '/faculty', icon: GraduationCap },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: UserCheck },
+    { label: 'Class Sections (5th–10th)', path: '/academics/classes', icon: BookOpen },
     { label: 'Daily Attendance Logs', path: '/attendance/report', icon: CheckSquare },
     { label: 'Timetable Matrix', path: '/timetable/class', icon: Calendar },
     { label: 'Examinations & Results', path: '/exams', icon: FileSearch },
@@ -303,7 +344,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
                 }
               >
                 <Icon className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate flex-1">{item.label}</span>
+                {item.path === '/approvals/parents' && pendingParentApprovals > 0 && (
+                  <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-amber-500 text-white shadow-xs animate-pulse">
+                    {pendingParentApprovals}
+                  </span>
+                )}
               </NavLink>
             );
           })}

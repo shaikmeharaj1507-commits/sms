@@ -1,7 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
-import { Plus, Loader2, Trash2, X, CheckCircle2, AlertCircle, ShieldCheck, BookOpen } from 'lucide-react';
+import {
+  Plus,
+  Loader2,
+  Trash2,
+  Edit3,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+  BookOpen,
+  Clock,
+  GraduationCap,
+  Table2,
+  LayoutGrid,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 
@@ -17,25 +31,65 @@ const isClass11 = (val: string) =>
   /^(grade|class)\s*-?\s*11\b|^11$/i.test(String(val || '').trim()) ||
   /grade\s*-?\s*11|class\s*-?\s*11/i.test(String(val || ''));
 
+const STANDARD_TIME_SLOTS = [
+  '09:00 - 09:45 AM',
+  '09:45 - 10:30 AM',
+  '10:45 - 11:30 AM',
+  '11:30 - 12:15 PM',
+  '01:00 - 01:45 PM',
+  '01:45 - 02:30 PM',
+];
+
+const parseTimeStartMinutes = (slotStr: string): number => {
+  const match = String(slotStr || '').match(/(\d{1,2})[:.](\d{2})\s*(AM|PM)?/i);
+  if (!match) return 9999;
+  let hours = Number(match[1]);
+  const mins = Number(match[2]);
+  const meridiem = (match[3] || '').toUpperCase();
+  if (meridiem === 'PM' && hours < 12) hours += 12;
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+  // Assume 01:xx..05:xx without explicit AM/PM in school hours is afternoon (PM)
+  if (!meridiem && hours >= 1 && hours <= 6) hours += 12;
+  return hours * 60 + mins;
+};
+
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 export const TimetablePage: React.FC = () => {
   const { user } = useAuth();
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
   const [classOptions, setClassOptions] = useState<string[]>([]);
   const [sectionOptions, setSectionOptions] = useState<string[]>([]);
+  const [teachers, setTeachers] = useState<any[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
   const [timetable, setTimetable] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<'TABLE' | 'CARDS'>('TABLE');
 
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showSlotModal, setShowSlotModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const isStudent = user?.role === 'STUDENT' || user?.role === 'PARENT';
-  const isAdmin = user?.role === 'INSTITUTION_ADMIN' || user?.role === 'PRINCIPAL' || user?.role === 'SUPER_ADMIN';
+  const isAdmin =
+    user?.role === 'INSTITUTION_ADMIN' || user?.role === 'PRINCIPAL' || user?.role === 'SUPER_ADMIN';
   const isTeacher = user?.role === 'TEACHER';
 
+  const [slotForm, setSlotForm] = useState({
+    day: 'Monday',
+    timeSlot: STANDARD_TIME_SLOTS[0],
+    periodNumber: 1,
+    subject: '',
+    gradeClass: '',
+    section: 'A',
+    room: '',
+    teacherName: user?.name || '',
+    teacherEmail: '',
+  });
+
   useEffect(() => {
-    // If student, lock strictly to their enrolled class and section
     if (isStudent) {
       API.get('/students/me')
         .then((res) => {
@@ -53,7 +107,6 @@ export const TimetablePage: React.FC = () => {
         })
         .catch(() => {});
     } else if (isTeacher && user?.email) {
-      // If teacher, automatically select their assigned class from administration
       API.get('/allocations', { params: { teacherEmail: user.email } })
         .then((res) => {
           const allocs = res.data?.allocations || [];
@@ -66,10 +119,15 @@ export const TimetablePage: React.FC = () => {
     }
 
     if (!isStudent) {
-      Promise.allSettled([API.get('/academics/classes'), API.get('/students')]).then(([clsRes, stuRes]) => {
+      Promise.allSettled([
+        API.get('/academics/classes'),
+        API.get('/students'),
+        API.get('/teachers'),
+        API.get('/academics/subjects'),
+      ]).then(([clsRes, stuRes, tchRes, subRes]) => {
         const clsList =
           clsRes.status === 'fulfilled'
-            ? (clsRes.value.data?.classes || clsRes.value.data?.data || [])
+            ? clsRes.value.data?.classes || clsRes.value.data?.data || []
             : [];
         const clsNames = clsList
           .map((c: any) => String(c.grade || c.name || c.gradeClass || '').trim())
@@ -85,7 +143,10 @@ export const TimetablePage: React.FC = () => {
           .map((s: any) => normalizeSectionCode(s.section || ''))
           .filter(Boolean);
 
-        const mergedClasses = Array.from(new Set([...clsNames, ...stuGrades])) as string[];
+        const defaultGrades = ['Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'];
+        const mergedClasses = Array.from(
+          new Set([...clsNames, ...stuGrades, ...defaultGrades])
+        ).filter((g) => !isClass11(g)) as string[];
         const mergedSections = Array.from(
           new Set(['A', 'B', 'C', ...clsSections, ...stuSections])
         ).sort() as string[];
@@ -94,186 +155,313 @@ export const TimetablePage: React.FC = () => {
         setSectionOptions(mergedSections);
         if (mergedClasses.length > 0) {
           setSelectedClass((prev) => prev || mergedClasses[0]);
-          setSlotForm((f) => ({ ...f, gradeClass: f.gradeClass || mergedClasses[0], section: f.section || 'A' }));
+          setSlotForm((f) => ({
+            ...f,
+            gradeClass: f.gradeClass || mergedClasses[0],
+            section: f.section || 'A',
+          }));
+        }
+
+        if (tchRes.status === 'fulfilled') {
+          const tList = tchRes.value.data?.data || tchRes.value.data?.teachers || [];
+          setTeachers(tList);
+          if (tList.length > 0) {
+            setSlotForm((f) => ({
+              ...f,
+              teacherName: f.teacherName || tList[0].name,
+              teacherEmail: f.teacherEmail || tList[0].email || '',
+            }));
+          }
+        }
+        if (subRes.status === 'fulfilled') {
+          setSubjects(subRes.value.data?.data || subRes.value.data?.subjects || []);
         }
       });
     }
   }, [isStudent, isTeacher, user?.email]);
 
-  const [slotForm, setSlotForm] = useState({
-    day: 'Monday',
-    timeSlot: '09:00 - 09:45 AM',
-    periodNumber: 1,
-    subject: '',
-    gradeClass: '',
-    section: '',
-    room: '',
-    teacherName: user?.name || 'Faculty Member',
-  });
-
-  const fetchTimetable = async () => {
+  const fetchTimetable = useCallback(async () => {
     setLoading(true);
     try {
       const params: Record<string, string> = {};
       if (selectedClass) params.gradeClass = selectedClass;
       if (selectedSection) params.section = selectedSection;
       const res = await API.get('/timetable', { params });
-      setTimetable(res.data.timetable || []);
+      const raw = res.data?.timetable || [];
+      setTimetable(raw.filter((item: any) => !isClass11(item.gradeClass || '')));
     } catch (err) {
       console.error('Error fetching timetable:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedClass, selectedSection]);
 
   useEffect(() => {
     fetchTimetable();
-  }, [selectedClass, selectedSection]);
+    const onSync = () => fetchTimetable();
+    window.addEventListener('eduos_realtime_sync', onSync);
+    return () => window.removeEventListener('eduos_realtime_sync', onSync);
+  }, [fetchTimetable]);
 
-  const handleAddSlot = async (e: React.FormEvent) => {
+  const openCreateModal = (presetDay = 'Monday', presetTimeSlot = STANDARD_TIME_SLOTS[0], presetPeriod = 1) => {
+    setEditingId(null);
+    const defaultTeacher = teachers[0];
+    setSlotForm({
+      day: presetDay,
+      timeSlot: presetTimeSlot,
+      periodNumber: presetPeriod,
+      subject: subjects[0]?.name || '',
+      gradeClass: selectedClass || classOptions[0] || 'Grade 5',
+      section: normalizeSectionCode(selectedSection) || sectionOptions[0] || 'A',
+      room: '',
+      teacherName: defaultTeacher?.name || user?.name || '',
+      teacherEmail: defaultTeacher?.email || '',
+    });
+    setShowSlotModal(true);
+  };
+
+  const openEditModal = (slot: any) => {
+    setEditingId(slot._id);
+    setSlotForm({
+      day: slot.day || 'Monday',
+      timeSlot: slot.timeSlot || STANDARD_TIME_SLOTS[0],
+      periodNumber: Number(slot.periodNumber) || 1,
+      subject: slot.subject || '',
+      gradeClass: slot.gradeClass || selectedClass || 'Grade 5',
+      section: normalizeSectionCode(slot.section || selectedSection) || 'A',
+      room: slot.room || '',
+      teacherName: slot.teacherName || '',
+      teacherEmail: slot.teacherEmail || '',
+    });
+    setShowSlotModal(true);
+  };
+
+  const handleSaveSlot = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setFeedback(null);
 
     try {
-      const res = await API.post('/timetable', slotForm);
-      setFeedback({ type: 'success', message: res.data.message || 'Timetable slot created successfully!' });
-      setShowAddModal(false);
-      fetchTimetable();
+      const payload = {
+        ...slotForm,
+        gradeClass: slotForm.gradeClass || selectedClass || 'Grade 5',
+        section: normalizeSectionCode(slotForm.section || selectedSection) || 'A',
+      };
+
+      const res = editingId
+        ? await API.put(`/timetable/${editingId}`, payload)
+        : await API.post('/timetable', payload);
+
+      setFeedback({
+        type: 'success',
+        message:
+          res.data?.message ||
+          (editingId ? 'Timetable entry updated successfully!' : 'Timetable period created & synced!'),
+      });
+      setShowSlotModal(false);
+      setEditingId(null);
+      await fetchTimetable();
       setTimeout(() => setFeedback(null), 4000);
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to save timetable slot.' });
+      setFeedback({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to save timetable slot.',
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteSlot = async (id: string) => {
-    if (!window.confirm('Delete this lecture period?')) return;
+    if (!window.confirm('Delete this lecture period from the timetable?')) return;
     try {
       await API.delete(`/timetable/${id}`);
-      fetchTimetable();
+      setFeedback({ type: 'success', message: 'Timetable period deleted.' });
+      await fetchTimetable();
+      setTimeout(() => setFeedback(null), 3000);
     } catch (err: any) {
-      alert('Failed to delete slot: ' + (err.response?.data?.message || err.message));
+      setFeedback({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to delete period.',
+      });
     }
   };
 
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  // Build ordered unique time-slot rows for the Day × Time Matrix Table
+  const matrixTimeRows = useMemo(() => {
+    const existingSlots = Array.from(
+      new Set(timetable.map((t) => String(t.timeSlot || '').trim()).filter(Boolean))
+    );
+    const merged = isAdmin
+      ? Array.from(new Set([...STANDARD_TIME_SLOTS, ...existingSlots]))
+      : existingSlots;
+    return merged.sort((a, b) => parseTimeStartMinutes(a) - parseTimeStartMinutes(b));
+  }, [timetable, isAdmin]);
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Class Timetable Matrix</h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <ShieldCheck className="w-3 h-3 text-emerald-600" /> Active
+              <ShieldCheck className="w-3 h-3 text-emerald-600" /> Live Schedule
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Weekly instructional schedule loaded dynamically
+            Day × Time table displaying Subject & Assigned Faculty for each allotted class period
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {isStudent ? (
-            <div className="flex items-center gap-2">
-              <span className="px-3.5 py-1.5 text-xs font-black rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1.5 shadow-xs">
-                <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
-                Class: {selectedClass} - Section {selectedSection}
-              </span>
-            </div>
+            <span className="px-3.5 py-1.5 text-xs font-black rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1.5 shadow-xs">
+              <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
+              Class: {selectedClass} - Section {selectedSection}
+            </span>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold text-slate-600">Class:</span>
               <select
                 value={selectedClass}
-                onChange={(e) => {
-                  setSelectedClass(e.target.value);
-                  setSlotForm(f => ({ ...f, gradeClass: e.target.value }));
-                }}
+                onChange={(e) => setSelectedClass(e.target.value)}
                 className="px-3 py-1.5 text-xs font-bold rounded-full border border-slate-200 bg-white"
               >
                 <option value="">All Classes</option>
                 {classOptions.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
               </select>
 
               <select
                 value={selectedSection}
-                onChange={(e) => {
-                  setSelectedSection(e.target.value);
-                  setSlotForm(f => ({ ...f, section: e.target.value }));
-                }}
+                onChange={(e) => setSelectedSection(e.target.value)}
                 className="px-3 py-1.5 text-xs font-bold rounded-full border border-slate-200 bg-white"
               >
                 <option value="">All Sections</option>
                 {sectionOptions.map((sec) => (
-                  <option key={sec} value={sec}>Section {sec}</option>
+                  <option key={sec} value={sec}>
+                    Section {sec}
+                  </option>
                 ))}
               </select>
             </div>
           )}
 
+          {/* View Mode Switcher */}
+          <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('TABLE')}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition-all ${
+                viewMode === 'TABLE' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" /> Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('CARDS')}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition-all ${
+                viewMode === 'CARDS' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Cards
+            </button>
+          </div>
+
           {isTeacher && (
             <span className="px-3 py-1.5 text-[11px] font-bold rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-              Assigned Faculty View (Configured by Admin)
+              Assigned Faculty View
             </span>
           )}
 
           {isAdmin && (
-            <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setShowAddModal(true)}>
-              Add Timetable Period
+            <PillButton
+              variant="green"
+              size="sm"
+              icon={<Plus className="w-4 h-4" />}
+              onClick={() => openCreateModal()}
+            >
+              Allot Class & Faculty
             </PillButton>
           )}
         </div>
       </div>
 
       {feedback && (
-        <div className={`p-4 rounded-xl text-xs font-bold flex items-center gap-2.5 ${
-          feedback.type === 'success' ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-rose-50 border border-rose-200 text-rose-800'
-        }`}>
-          {feedback.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> : <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />}
+        <div
+          className={`p-4 rounded-xl text-xs font-bold flex items-center gap-2.5 ${
+            feedback.type === 'success'
+              ? 'bg-emerald-50 border border-emerald-200 text-emerald-900'
+              : 'bg-rose-50 border border-rose-200 text-rose-800'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          ) : (
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+          )}
           <span>{feedback.message}</span>
         </div>
       )}
 
-      {/* Modal for Admin/Principal to Add Slot */}
-      {showAddModal && isAdmin && (
+      {/* Modal for Admin/Principal to Allot or Edit Slot */}
+      {showSlotModal && isAdmin && (
         <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Add Period Slot to Database</h3>
-                <p className="text-xs text-slate-500">Live allocation for students in {selectedClass}-{selectedSection}</p>
+                <h3 className="text-base font-bold text-slate-900">
+                  {editingId ? 'Edit Timetable Slot' : 'Allot Class, Subject & Faculty'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {slotForm.day} · {slotForm.timeSlot} ({slotForm.gradeClass} - Section {slotForm.section})
+                </p>
               </div>
-              <button onClick={() => setShowAddModal(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSlotModal(false);
+                  setEditingId(null);
+                }}
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleAddSlot} className="space-y-4 text-xs">
+            <form onSubmit={handleSaveSlot} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Class</label>
                   <select
-                    value={slotForm.gradeClass || selectedClass}
+                    value={slotForm.gradeClass}
                     onChange={(e) => setSlotForm({ ...slotForm, gradeClass: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   >
-                    {classOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                    {classOptions.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Section</label>
                   <select
-                    value={normalizeSectionCode(slotForm.section || selectedSection) || 'A'}
+                    value={normalizeSectionCode(slotForm.section) || 'A'}
                     onChange={(e) => setSlotForm({ ...slotForm, section: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   >
-                    {sectionOptions.map((sec) => <option key={sec} value={sec}>Section {sec}</option>)}
+                    {sectionOptions.map((sec) => (
+                      <option key={sec} value={sec}>
+                        Section {sec}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -286,65 +474,130 @@ export const TimetablePage: React.FC = () => {
                     onChange={(e) => setSlotForm({ ...slotForm, day: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   >
-                    {days.map(d => <option key={d} value={d}>{d}</option>)}
+                    {DAYS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Period Time Slot</label>
+                  <label className="block font-bold text-slate-700 mb-1">Time Slot *</label>
                   <input
                     type="text"
                     required
+                    list="timetable-standard-slots"
                     placeholder="e.g. 09:00 - 09:45 AM"
                     value={slotForm.timeSlot}
                     onChange={(e) => setSlotForm({ ...slotForm, timeSlot: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
+                  <datalist id="timetable-standard-slots">
+                    {STANDARD_TIME_SLOTS.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Subject</label>
+                  <label className="block font-bold text-slate-700 mb-1">Subject Name *</label>
                   <input
                     type="text"
                     required
+                    list="timetable-subjects-list"
                     placeholder="e.g. Mathematics"
                     value={slotForm.subject}
                     onChange={(e) => setSlotForm({ ...slotForm, subject: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                  />
+                  <datalist id="timetable-subjects-list">
+                    {subjects.map((sub) => (
+                      <option key={sub._id || sub.code} value={sub.name} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Assigned Faculty *</label>
+                  {teachers.length > 0 ? (
+                    <select
+                      required
+                      value={slotForm.teacherName}
+                      onChange={(e) => {
+                        const chosen = teachers.find((t) => t.name === e.target.value);
+                        setSlotForm({
+                          ...slotForm,
+                          teacherName: e.target.value,
+                          teacherEmail: chosen?.email || '',
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                    >
+                      <option value="">Select Faculty Member...</option>
+                      {teachers.map((t) => (
+                        <option key={t._id || t.email} value={t.name}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Prof. S. Rao"
+                      value={slotForm.teacherName}
+                      onChange={(e) => setSlotForm({ ...slotForm, teacherName: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Classroom / Lab</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Room 302"
+                    value={slotForm.room}
+                    onChange={(e) => setSlotForm({ ...slotForm, room: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Classroom / Room</label>
+                  <label className="block font-bold text-slate-700 mb-1">Period Number</label>
                   <input
-                    type="text"
-                    required
-                    placeholder="e.g. Room 204"
-                    value={slotForm.room}
-                    onChange={(e) => setSlotForm({ ...slotForm, room: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={slotForm.periodNumber}
+                    onChange={(e) =>
+                      setSlotForm({ ...slotForm, periodNumber: Number(e.target.value) || 1 })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Assigned Teacher Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Faculty Name"
-                  value={slotForm.teacherName}
-                  onChange={(e) => setSlotForm({ ...slotForm, teacherName: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <PillButton type="button" variant="outline" size="sm" onClick={() => setShowAddModal(false)}>
+                <PillButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setShowSlotModal(false);
+                    setEditingId(null);
+                  }}
+                >
                   Cancel
                 </PillButton>
                 <PillButton type="submit" variant="green" size="sm" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Save Period'}
+                  {submitting
+                    ? 'Saving...'
+                    : editingId
+                    ? 'Update Timetable Slot'
+                    : 'Save & Sync Period'}
                 </PillButton>
               </div>
             </form>
@@ -352,26 +605,147 @@ export const TimetablePage: React.FC = () => {
         </div>
       )}
 
-      {/* Day by Day Timetable Grid */}
-      <ElevatedCard hoverable={false}>
+      {/* Weekly Timetable Display: Structured Table Matrix (Default) or Day Cards */}
+      <ElevatedCard hoverable={false} className="overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center space-y-2 text-slate-500">
-            <Loader2 className="w-6 h-6 animate-spin text-emerald-600 mx-auto" />
-            <p className="text-xs font-bold">Loading timetable...</p>
+          <div className="py-16 flex flex-col items-center justify-center text-slate-400 space-y-2">
+            <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
+            <p className="text-xs font-bold">Loading timetable matrix...</p>
           </div>
+        ) : viewMode === 'TABLE' ? (
+          matrixTimeRows.length === 0 ? (
+            <div className="py-16 text-center space-y-2 text-slate-500">
+              <p className="text-sm font-bold text-slate-800">
+                No timetable periods scheduled for {selectedClass || 'All Classes'}
+                {selectedSection ? ` - Section ${selectedSection}` : ''} yet.
+              </p>
+              <p className="text-xs text-slate-400">
+                {isAdmin
+                  ? "Click 'Allot Class & Faculty' to schedule periods in the matrix table."
+                  : 'Your class timetable will appear here once configured by administration.'}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[920px]">
+                <thead>
+                  <tr className="bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider">
+                    <th className="py-3.5 px-4 border-r border-slate-700 w-40">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-emerald-400" /> Time Slot
+                      </span>
+                    </th>
+                    {DAYS.map((day) => (
+                      <th key={day} className="py-3.5 px-3 border-r border-slate-700 last:border-r-0 text-center">
+                        {day}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 text-xs">
+                  {matrixTimeRows.map((timeRow, rowIdx) => (
+                    <tr key={timeRow} className="hover:bg-slate-50/40 align-top">
+                      <td className="py-3.5 px-3.5 bg-slate-50 border-r border-slate-200 font-bold text-slate-800 whitespace-nowrap">
+                        <span className="block text-[10px] uppercase tracking-wider text-emerald-700 font-black">
+                          Period {rowIdx + 1}
+                        </span>
+                        <span className="text-xs font-extrabold text-slate-900">{timeRow}</span>
+                      </td>
+
+                      {DAYS.map((day) => {
+                        const cellEntries = timetable.filter(
+                          (t) =>
+                            t.day === day &&
+                            String(t.timeSlot || '').trim().toLowerCase() === timeRow.toLowerCase()
+                        );
+
+                        return (
+                          <td
+                            key={`${timeRow}-${day}`}
+                            className="p-2 border-r border-slate-200 last:border-r-0 min-w-[140px]"
+                          >
+                            {cellEntries.length === 0 ? (
+                              isAdmin ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openCreateModal(day, timeRow, rowIdx + 1)}
+                                  className="w-full h-full min-h-[66px] rounded-xl border border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-[11px] font-bold text-slate-400 hover:text-emerald-700 flex items-center justify-center gap-1 transition-all cursor-pointer"
+                                >
+                                  <Plus className="w-3.5 h-3.5" /> Assign
+                                </button>
+                              ) : (
+                                <div className="min-h-[66px] flex items-center justify-center text-[11px] text-slate-300 font-semibold">
+                                  —
+                                </div>
+                              )
+                            ) : (
+                              <div className="space-y-2">
+                                {cellEntries.map((slot) => (
+                                  <div
+                                    key={slot._id}
+                                    className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 shadow-2xs space-y-1 relative group"
+                                  >
+                                    <div className="flex items-start justify-between gap-1">
+                                      <p className="font-black text-slate-900 leading-tight text-xs">
+                                        {slot.subject}
+                                      </p>
+                                      {isAdmin && (
+                                        <div className="flex items-center gap-0.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={() => openEditModal(slot)}
+                                            className="p-1 rounded-lg bg-white text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-200 transition-colors"
+                                            title="Edit Subject / Faculty / Time"
+                                          >
+                                            <Edit3 className="w-3 h-3" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteSlot(slot._id)}
+                                            className="p-1 rounded-lg bg-white text-rose-500 hover:bg-rose-600 hover:text-white border border-rose-200 transition-colors"
+                                            title="Delete period"
+                                          >
+                                            <Trash2 className="w-3 h-3" />
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    <p className="text-[11px] font-bold text-emerald-800 flex items-center gap-1">
+                                      <GraduationCap className="w-3 h-3 shrink-0 text-emerald-600" />
+                                      <span className="truncate">{slot.teacherName || 'Faculty'}</span>
+                                    </p>
+
+                                    <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 pt-0.5 border-t border-emerald-200/50">
+                                      <span>
+                                        {slot.gradeClass}
+                                        {slot.section ? `-${slot.section}` : ''}
+                                      </span>
+                                      {slot.room && <span>{slot.room}</span>}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
         ) : timetable.length === 0 ? (
           <div className="py-16 text-center space-y-2 text-slate-500">
-            <p className="text-sm font-bold text-slate-800">No periods scheduled for {selectedClass}-{selectedSection} yet.</p>
-            <p className="text-xs text-slate-400">
-              {isAdmin
-                ? "Click 'Add Timetable Period' to assign courses and periods to this class."
-                : "Your class schedule will appear here once configured by administration."}
+            <p className="text-sm font-bold text-slate-800">
+              No periods scheduled for {selectedClass}-{selectedSection} yet.
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-2">
-            {days.map(d => {
-              const daySlots = timetable.filter(t => t.day === d);
+            {DAYS.map((d) => {
+              const daySlots = timetable.filter((t) => t.day === d);
               if (daySlots.length === 0) return null;
               return (
                 <div key={d} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
@@ -383,24 +757,33 @@ export const TimetablePage: React.FC = () => {
                   </div>
 
                   <div className="space-y-2.5">
-                    {daySlots.map(slot => (
+                    {daySlots.map((slot) => (
                       <div key={slot._id} className="p-3 bg-white rounded-xl border border-slate-200/80 shadow-xs relative group">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-slate-900">{slot.subject}</span>
                           <span className="text-[10px] font-bold text-slate-500">{slot.timeSlot}</span>
                         </div>
                         <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600">
-                          <span>{slot.room}</span>
+                          <span>{slot.room || `${slot.gradeClass}-${slot.section}`}</span>
                           <span className="font-semibold text-emerald-700">{slot.teacherName}</span>
                         </div>
                         {isAdmin && (
-                          <button
-                            onClick={() => handleDeleteSlot(slot._id)}
-                            className="absolute top-2 right-2 p-1 text-slate-300 hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-all"
-                            title="Delete period"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="mt-2 pt-2 border-t border-slate-100 flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(slot)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-bold"
+                            >
+                              <Edit3 className="w-3 h-3" /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSlot(slot._id)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-[10px] font-bold"
+                            >
+                              <Trash2 className="w-3 h-3" /> Delete
+                            </button>
+                          </div>
                         )}
                       </div>
                     ))}

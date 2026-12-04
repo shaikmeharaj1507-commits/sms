@@ -4,7 +4,6 @@ import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import {
   BookOpen,
-  Building2,
   GraduationCap,
   Layers,
   Plus,
@@ -17,7 +16,7 @@ import {
 import API from '../../services/api';
 
 export const AcademicManagementPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'CLASSES' | 'SUBJECTS' | 'DEPARTMENTS'>('CLASSES');
+  const [activeTab, setActiveTab] = useState<'CLASSES' | 'SUBJECTS'>('CLASSES');
   const [loading, setLoading] = useState(true);
 
   // Real Academics state from MongoDB
@@ -161,7 +160,7 @@ export const AcademicManagementPage: React.FC = () => {
   const exportCurriculumCSV = () => {
     const csvContent =
       'data:text/csv;charset=utf-8,' +
-      'Subject Code,Course Name,Department,Credits,Type\n' +
+      'Subject Code,Course Name,Academic Stream,Credits,Type\n' +
       subjects.map((s) => `"${s.code}","${s.name}","${s.department}",${s.credits},"${s.type}"`).join('\n');
     const encoded = encodeURI(csvContent);
     const link = document.createElement('a');
@@ -188,7 +187,7 @@ export const AcademicManagementPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Academic Management</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Department governance, classes, sections, course structures, and faculty allocations
+            Classes, sections, course structures, and faculty allocations
           </p>
         </div>
 
@@ -206,20 +205,7 @@ export const AcademicManagementPage: React.FC = () => {
       </div>
 
       {/* Top Academic Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <ElevatedCard hoverable={false} className="p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Departments</p>
-              <h3 className="text-2xl font-black text-slate-900 mt-1">{departments.length}</h3>
-              <span className="text-[11px] font-semibold text-emerald-600 mt-0.5 inline-block">Active Faculties</span>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600">
-              <Building2 className="w-6 h-6" />
-            </div>
-          </div>
-        </ElevatedCard>
-
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
         <ElevatedCard hoverable={false} className="p-5">
           <div className="flex items-center justify-between">
             <div>
@@ -284,67 +270,14 @@ export const AcademicManagementPage: React.FC = () => {
         >
           Course Catalog ({subjects.length})
         </button>
-        <button
-          onClick={() => setActiveTab('DEPARTMENTS')}
-          className={`pb-3 px-4 text-xs font-black transition-all border-b-2 ${
-            activeTab === 'DEPARTMENTS'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Departments ({departments.length})
-        </button>
       </div>
-
-      {/* Tab 1: Departments */}
-      {activeTab === 'DEPARTMENTS' && (
-        <ElevatedCard title="Academic Departments" subtitle="Organized academic faculties and leadership">
-          {loading ? (
-            <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading...</div>
-          ) : departments.length === 0 ? (
-            <div className="py-12 text-center text-xs text-slate-400">No academic departments recorded yet.</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
-                    <th className="py-3 px-4 rounded-l-xl">Dept Code</th>
-                    <th className="py-3 px-4">Department Name</th>
-                    <th className="py-3 px-4">Head of Department (HOD)</th>
-                    <th className="py-3 px-4 text-center">Faculty Count</th>
-                    <th className="py-3 px-4 text-right rounded-r-xl">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                  {departments.map((dept) => (
-                    <tr key={dept._id || dept.id || dept.code} className="hover:bg-slate-50/80 transition-all">
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{dept.code}</td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-800">{dept.name}</td>
-                      <td className="py-3.5 px-4 text-slate-600">{dept.hodName || dept.head || 'To be appointed'}</td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
-                          {dept.facultyCount || 0} Faculty
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right flex items-center justify-end gap-2">
-                        <Badge variant="green">Active</Badge>
-                        <button onClick={() => handleDelete('departments', dept._id || dept.id)} className="p-1 text-slate-400 hover:text-rose-600" title="Delete">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </ElevatedCard>
-      )}
 
       {/* Tab 2: Classes & Sections */}
       {activeTab === 'CLASSES' && (
         <ElevatedCard title="Classroom & Section Cohorts" subtitle="Roster of class sections, teacher allocation, and capacities">
-          {classes.length === 0 ? (
+          {loading ? (
+            <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading classes...</div>
+          ) : classes.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-400">No class sections created yet. Click &quot;Add Class / Section&quot; above.</div>
           ) : (
             <div className="overflow-x-auto">
@@ -398,7 +331,7 @@ export const AcademicManagementPage: React.FC = () => {
                   <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
                     <th className="py-3 px-4 rounded-l-xl">Course Code</th>
                     <th className="py-3 px-4">Subject Name</th>
-                    <th className="py-3 px-4">Department</th>
+                    <th className="py-3 px-4">Academic Stream</th>
                     <th className="py-3 px-4 text-center">Credit Hours</th>
                     <th className="py-3 px-4 text-right rounded-r-xl">Actions</th>
                   </tr>
@@ -525,7 +458,7 @@ export const AcademicManagementPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Department</label>
+                <label className="block font-bold text-slate-700 mb-1">Academic Stream</label>
                 <input
                   type="text"
                   required
