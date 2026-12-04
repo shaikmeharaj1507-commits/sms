@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
+  AlertCircle,
   BookOpen,
   Building2,
   Bus,
@@ -146,6 +147,18 @@ export default function MoreTab() {
       route: '/(modules)/documents',
       roles: ['PRINCIPAL', 'STUDENT'],
       icon: <FileCheck size={18} color={Colors.emeraldDeep} />,
+    },
+    {
+      label: 'Academic Calendar',
+      route: '/(modules)/events',
+      roles: ALL_MOBILE_ROLES,
+      icon: <Calendar size={18} color={Colors.blueBrand} />,
+    },
+    {
+      label: 'Complaints & Support',
+      route: '/(modules)/complaints',
+      roles: ALL_MOBILE_ROLES,
+      icon: <AlertCircle size={18} color={Colors.amberBrand} />,
     },
   ];
 

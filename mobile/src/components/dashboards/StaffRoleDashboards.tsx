@@ -9,7 +9,6 @@ import {
   CreditCard,
   IndianRupee,
   Library,
-  MapPin,
   ShieldCheck,
   Users,
 } from 'lucide-react-native';
@@ -19,7 +18,7 @@ import { StatCard, Badge } from '../ui/StatCard';
 import { PillButton } from '../ui/PillButton';
 import { Colors, Radii } from '../../theme/tokens';
 import { formatINR, getStatusTone } from '../../utils/formatters';
-import type { FeePaymentRecord, TransportRouteRecord } from '../../types';
+import type { FeePaymentRecord } from '../../types';
 
 export const AccountantRoleDashboard: React.FC = () => {
   const router = useRouter();
@@ -244,68 +243,6 @@ export const WardenRoleDashboard: React.FC = () => {
                   <Text style={styles.rowSub}>{o.destination || 'Campus Outpass'}</Text>
                 </View>
                 <Badge label={o.status} tone={getStatusTone(o.status)} />
-              </View>
-            ))}
-          </View>
-        )}
-      </ElevatedCard>
-    </View>
-  );
-};
-
-export const TransportRoleDashboard: React.FC = () => {
-  const router = useRouter();
-  const { data, isLoading } = useQuery({
-    queryKey: ['transport-dashboard'],
-    queryFn: async () => {
-      const res = await API.get('/transport/dashboard');
-      return res.data?.data || {};
-    },
-  });
-
-  const routes: TransportRouteRecord[] = data?.routes || [];
-
-  return (
-    <View style={styles.container}>
-      <View style={styles.statsGrid}>
-        <StatCard
-          title="Active Routes"
-          value={isLoading ? '...' : String(data?.activeRoutesCount || 0)}
-          icon={<MapPin size={20} color={Colors.emeraldBrand} />}
-          tone="green"
-        />
-        <StatCard
-          title="Commuters"
-          value={isLoading ? '...' : String(data?.allocatedStudentsCount || 0)}
-          icon={<Users size={20} color={Colors.indigoBrand} />}
-          tone="indigo"
-        />
-      </View>
-
-      <ElevatedCard
-        title="Active Bus Lines"
-        rightAction={
-          <PillButton
-            label="Manage"
-            size="sm"
-            variant="green"
-            onPress={() => router.push('/(modules)/transport')}
-          />
-        }
-      >
-        {routes.length === 0 ? (
-          <Text style={styles.muted}>No transport routes added yet.</Text>
-        ) : (
-          <View style={styles.listGap}>
-            {routes.slice(0, 5).map((r) => (
-              <View key={r._id} style={styles.rowCard}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>{r.routeName}</Text>
-                  <Text style={styles.rowSub}>
-                    {r.vehicleNo} • Driver: {r.driver} ({r.phone})
-                  </Text>
-                </View>
-                <Badge label={r.morningPickup || 'Scheduled'} tone="green" />
               </View>
             ))}
           </View>

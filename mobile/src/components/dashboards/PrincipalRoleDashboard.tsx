@@ -20,6 +20,30 @@ import { Colors, Radii } from '../../theme/tokens';
 import { formatINR, getStatusTone } from '../../utils/formatters';
 import type { LeaveRecord, StudentRecord } from '../../types';
 
+interface PrincipalDashboardPayload {
+  stats?: {
+    totalStudents?: number;
+    activeFaculty?: number;
+    totalDepartments?: number;
+    attendanceAverage?: number;
+    pendingLeavesCount?: number;
+    pendingAdmissionsCount?: number;
+    totalFeeCollected?: number;
+    totalExpenses?: number;
+    pendingFeeDues?: number;
+    openComplaintsCount?: number;
+    activeHostelResidents?: number;
+  };
+  pendingLeaves?: LeaveRecord[];
+  recentAdmissions?: Array<{
+    _id: string;
+    applicationId?: string;
+    applicantName?: string;
+    applyingFor?: string;
+    status: string;
+  }>;
+}
+
 export const PrincipalRoleDashboard: React.FC = () => {
   const { academicYear, institutionName } = useAuth();
   const router = useRouter();
@@ -27,51 +51,26 @@ export const PrincipalRoleDashboard: React.FC = () => {
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['principal-dashboard'],
     queryFn: async () => {
-      const [stuRes, tchRes, admRes, leaveRes, finRes, attRes] = await Promise.allSettled([
-        API.get('/students', { params: { limit: 6 } }),
-        API.get('/teachers'),
-        API.get('/admissions'),
-        API.get('/leaves'),
-        API.get('/finance/receipts'),
-        API.get('/attendance'),
+      const [prinRes, stuRes] = await Promise.allSettled([
+        API.get('/principal/dashboard'),
+        API.get('/students', { params: { limit: 5 } }),
       ]);
 
+      const dash: PrincipalDashboardPayload =
+        prinRes.status === 'fulfilled' ? prinRes.value.data?.data || {} : {};
       const students: StudentRecord[] =
         stuRes.status === 'fulfilled' ? stuRes.value.data?.students || [] : [];
-      const studentTotal: number =
-        stuRes.status === 'fulfilled'
-          ? stuRes.value.data?.pagination?.total ?? stuRes.value.data?.count ?? students.length
-          : 0;
-      const teachersCount: number =
-        tchRes.status === 'fulfilled'
-          ? tchRes.value.data?.count ?? tchRes.value.data?.teachers?.length ?? 0
-          : 0;
-      const admissions: Array<{ status: string }> =
-        admRes.status === 'fulfilled' ? admRes.value.data?.applications || admRes.value.data?.data || [] : [];
-      const pendingAdmissions = admissions.filter((a) => a.status === 'UNDER_REVIEW').length;
-      const leaves: LeaveRecord[] =
-        leaveRes.status === 'fulfilled' ? leaveRes.value.data?.leaves || [] : [];
-      const pendingLeaves = leaves.filter((l) => l.status === 'PENDING_APPROVAL');
-      const receipts: Array<{ amountPaid?: number }> =
-        finRes.status === 'fulfilled' ? finRes.value.data?.data || [] : [];
-      const totalRevenue = receipts.reduce((s, r) => s + (r.amountPaid || 0), 0);
-      const attRecords: Array<{ status: string }> =
-        attRes.status === 'fulfilled' ? attRes.value.data?.records || [] : [];
-      const presentAtt = attRecords.filter((a) => a.status === 'Present' || a.status === 'Late').length;
-      const attendanceAverage =
-        attRecords.length > 0 ? Number(((presentAtt / attRecords.length) * 100).toFixed(1)) : 0;
 
       return {
+        stats: dash.stats || {},
+        pendingLeaves: dash.pendingLeaves || [],
+        recentAdmissions: dash.recentAdmissions || [],
         students,
-        studentTotal,
-        teachersCount,
-        pendingAdmissions,
-        pendingLeaves,
-        totalRevenue,
-        attendanceAverage,
       };
     },
   });
+
+  const stats = data?.stats || {};
 
   return (
     <View style={styles.container}>
@@ -88,33 +87,34 @@ export const PrincipalRoleDashboard: React.FC = () => {
       <View style={styles.statsGrid}>
         <StatCard
           title="Students"
-          value={isLoading ? '...' : String(data?.studentTotal ?? 0)}
+          value={isLoading ? '...' : String(stats.totalStudents ?? 0)}
           icon={<Users size={20} color={Colors.emeraldBrand} />}
           tone="green"
         />
         <StatCard
           title="Faculty"
-          value={isLoading ? '...' : String(data?.teachersCount ?? 0)}
+          value={isLoading ? '...' : String(stats.activeFaculty ?? 0)}
           icon={<GraduationCap size={20} color={Colors.blueBrand} />}
           tone="blue"
         />
         <StatCard
           title="Attendance"
-          value={isLoading ? '...' : `${data?.attendanceAverage ?? 0}%`}
+          value={isLoading ? '...' : `${stats.attendanceAverage ?? 0}%`}
           icon={<CheckCircle2 size={20} color={Colors.indigoBrand} />}
           tone="indigo"
         />
         <StatCard
-          title="Fee Receipts"
-          value={isLoading ? '...' : formatINR(data?.totalRevenue || 0)}
+          title="Fee Collected"
+          value={isLoading ? '...' : formatINR(stats.totalFeeCollected || 0)}
           icon={<IndianRupee size={20} color={Colors.amberBrand} />}
+          badgeText={stats.openComplaintsCount ? `${stats.openComplaintsCount} Open Tickets` : undefined}
           tone="amber"
         />
       </View>
 
       <View style={styles.quickRow}>
         <PillButton
-          label={`Admissions (${data?.pendingAdmissions || 0})`}
+          label={`Admissions (${stats.pendingAdmissionsCount || 0})`}
           variant="blue"
           size="sm"
           style={{ flex: 1 }}
@@ -122,7 +122,7 @@ export const PrincipalRoleDashboard: React.FC = () => {
           onPress={() => router.push('/(modules)/admissions')}
         />
         <PillButton
-          label={`Leaves (${data?.pendingLeaves.length || 0})`}
+          label={`Leaves (${stats.pendingLeavesCount ?? data?.pendingLeaves.length ?? 0})`}
           variant="green"
           size="sm"
           style={{ flex: 1 }}
