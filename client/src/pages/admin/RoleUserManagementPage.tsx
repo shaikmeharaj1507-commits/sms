@@ -15,6 +15,8 @@ import {
   Ban
 } from 'lucide-react';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
+import { useAuth } from '../../context/AuthContext';
 
 const ALL_ROLES = [
   'SUPER_ADMIN',
@@ -29,6 +31,7 @@ const ALL_ROLES = [
 ];
 
 export const RoleUserManagementPage: React.FC = () => {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -82,6 +85,10 @@ export const RoleUserManagementPage: React.FC = () => {
     }
   };
 
+  useRealtimeSync(['account_approval_updated'], () => {
+    fetchUsers();
+  });
+
   const handleApproveParent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!approveParentUser || !selectedStudentId) return;
@@ -111,6 +118,21 @@ export const RoleUserManagementPage: React.FC = () => {
       fetchUsers();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to revoke parent approval.');
+    }
+  };
+
+  const handleReviewAccount = async (userObj: any, action: 'APPROVE' | 'REJECT') => {
+    const prompt = action === 'REJECT' ? window.prompt('Optional reason for rejecting this account:') : '';
+    if (action === 'REJECT' && prompt === null) return;
+    try {
+      const res = await API.put(`/admin/users/${userObj._id}/account-approval`, {
+        action,
+        remark: prompt || '',
+      });
+      triggerToast(res.data?.message || `Account ${action.toLowerCase()}d.`);
+      fetchUsers();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to review account request.');
     }
   };
 
@@ -361,12 +383,36 @@ export const RoleUserManagementPage: React.FC = () => {
                       )}
                     </td>
                     <td className="py-3.5 px-4">
-                      <Badge variant={user.isActive !== false ? 'green' : 'amber'}>
-                        {user.isActive !== false ? 'Active' : 'Suspended'}
+                      <Badge variant={user.accountApprovalStatus === 'PENDING' ? 'amber' : user.accountApprovalStatus === 'REJECTED' || user.isActive === false ? 'red' : 'green'}>
+                        {user.accountApprovalStatus === 'PENDING'
+                          ? 'Awaiting Approval'
+                          : user.accountApprovalStatus === 'REJECTED'
+                          ? 'Request Rejected'
+                          : user.isActive !== false ? 'Active' : 'Suspended'}
                       </Badge>
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {currentUser?.role === 'INSTITUTION_ADMIN' && ['PENDING', 'REJECTED'].includes(user.accountApprovalStatus) && user.role !== 'PARENT' && (
+                          <>
+                            <button
+                              onClick={() => handleReviewAccount(user, 'APPROVE')}
+                              title="Approve account for this institution"
+                              className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 transition-colors"
+                            >
+                              Approve
+                            </button>
+                            {user.accountApprovalStatus === 'PENDING' && (
+                              <button
+                                onClick={() => handleReviewAccount(user, 'REJECT')}
+                                title="Reject account request"
+                                className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-800 transition-colors"
+                              >
+                                Reject
+                              </button>
+                            )}
+                          </>
+                        )}
                         {user.role === 'PARENT' && (
                           <button
                             onClick={() => {

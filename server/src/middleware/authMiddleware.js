@@ -22,6 +22,15 @@ const protect = async (req, res, next) => {
       if (!user.isActive) {
         return res.status(403).json({ success: false, message: 'Account is deactivated' });
       }
+      if (user.accountApprovalStatus === 'PENDING' || user.accountApprovalStatus === 'REJECTED') {
+        return res.status(403).json({
+          success: false,
+          code: user.accountApprovalStatus === 'PENDING' ? 'ACCOUNT_PENDING_APPROVAL' : 'ACCOUNT_APPROVAL_REJECTED',
+          message: user.accountApprovalStatus === 'PENDING'
+            ? 'Your account is awaiting approval from your Institution Administrator.'
+            : user.accountApprovalRemark || 'Your account request was not approved. Contact your Institution Administrator.',
+        });
+      }
       if (!decoded.sid || !(await RefreshSession.exists({
         sessionId: decoded.sid,
         userId: user._id,

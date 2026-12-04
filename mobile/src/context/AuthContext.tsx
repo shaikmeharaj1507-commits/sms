@@ -20,6 +20,12 @@ interface RegisterPayload {
   institutionId?: string;
 }
 
+interface RegisterResult {
+  pendingApproval?: boolean;
+  message?: string;
+  user?: User;
+}
+
 interface AuthContextType {
   user: User | null;
   token: string | null;
@@ -30,7 +36,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   loading: boolean;
   login: (email: string, password: string, portal?: 'PARENT') => Promise<User>;
-  registerUser: (data: RegisterPayload) => Promise<User>;
+  registerUser: (data: RegisterPayload) => Promise<RegisterResult>;
   updateUser: (updatedFields: Partial<User>) => Promise<void>;
   setStudentTypeMode: (type: StudentType) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -205,7 +211,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return loggedUser;
   };
 
-  const registerUser = async (data: RegisterPayload): Promise<User> => {
+  const registerUser = async (data: RegisterPayload): Promise<RegisterResult> => {
     if (WEB_ONLY_ROLES.includes(data.role)) {
       throw new Error(
         'Super Admin and Admin accounts can only be used on the Edu Sync AI Web Dashboard.'
@@ -213,6 +219,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const res = await API.post('/auth/register', data);
+    if (res.data?.pendingApproval || !res.data?.token) {
+      return {
+        pendingApproval: Boolean(res.data?.pendingApproval),
+        message: res.data?.message || 'Your account request was sent for institution approval.',
+      };
+    }
     const registeredUser: User = res.data.user;
 
     if (WEB_ONLY_ROLES.includes(registeredUser.role)) {
@@ -236,7 +248,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       syncInstitutionBranding(res.data?.institution || registeredUser.institution || null),
     ]);
 
-    return registeredUser;
+    return { pendingApproval: false, user: registeredUser, message: res.data?.message };
   };
 
   const updateUser = async (updatedFields: Partial<User>) => {

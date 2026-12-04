@@ -77,6 +77,24 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  accountApprovalStatus: {
+    type: String,
+    enum: ['PENDING', 'APPROVED', 'REJECTED'],
+    default: 'APPROVED',
+    index: true,
+  },
+  accountApprovalRemark: {
+    type: String,
+    default: '',
+  },
+  accountReviewedBy: {
+    type: String,
+    default: '',
+  },
+  accountReviewedAt: {
+    type: Date,
+    default: null,
+  },
   avatar: {
     type: String,
   },

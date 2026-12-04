@@ -51,6 +51,7 @@ export interface User {
   studentEmail?: string;
   studentType?: StudentType;
   isActive: boolean;
+  accountApprovalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
   createdAt?: string;
 }
 

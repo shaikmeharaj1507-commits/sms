@@ -85,7 +85,7 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      await registerUser({
+      const result = await registerUser({
         name: name.trim(),
         email: email.trim(),
         password,
@@ -93,7 +93,12 @@ export default function RegisterScreen() {
         phone: phone.trim(),
         institutionCode: institutionCode.trim().toUpperCase(),
       });
-      showToast('Account created successfully!', 'success');
+      if (result.pendingApproval) {
+        showToast(result.message || 'Your request was sent to your Institution Administrator for approval.', 'success');
+        router.replace('/(auth)/login');
+        return;
+      }
+      showToast(result.message || 'Account created successfully!', 'success');
       router.replace('/(tabs)/dashboard');
     } catch (err: unknown) {
       const msg =
@@ -157,6 +162,11 @@ export default function RegisterScreen() {
           />
 
           <Text style={styles.roleHeading}>Select Account Role</Text>
+          {role !== 'PARENT' && (
+            <Text style={{ fontSize: 12, lineHeight: 18, color: Colors.textSecondary }}>
+              Self-created accounts are sent to the selected institution for approval. Your Institution Administrator can also create your account directly.
+            </Text>
+          )}
           <View style={styles.roleGrid}>
             {ROLE_OPTIONS.map((opt) => {
               const selected = role === opt.role;
