@@ -194,7 +194,7 @@ exports.register = async (req, res, next) => {
         if (!configuredKey || !setupKey || String(setupKey).trim() !== configuredKey) {
           return res.status(403).json({
             success: false,
-            message: `Institution code '${normalizedCode}' already exists. Contact Platform Super Admin to add admins to an existing institution.`,
+            message: `Institution code '${normalizedCode}' already exists. Each institution manages its own administrator accounts directly.`,
           });
         }
       } else {

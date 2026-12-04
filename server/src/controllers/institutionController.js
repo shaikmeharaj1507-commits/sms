@@ -164,10 +164,6 @@ exports.createInstitution = async (req, res, next) => {
       amountPaid,
       paymentReference,
       isActive,
-      adminName,
-      adminEmail,
-      adminPassword,
-      adminPhone,
     } = req.body;
 
     if (!name || !code) {
@@ -184,22 +180,6 @@ exports.createInstitution = async (req, res, next) => {
         success: false,
         message: `Institution code '${normalizedCode}' is already registered.`,
       });
-    }
-
-    if (adminEmail) {
-      const existingAdmin = await User.findOne({ email: String(adminEmail).trim().toLowerCase() });
-      if (existingAdmin) {
-        return res.status(400).json({
-          success: false,
-          message: `An account with admin email '${adminEmail}' already exists.`,
-        });
-      }
-      if (!adminPassword || String(adminPassword).length < 6) {
-        return res.status(400).json({
-          success: false,
-          message: 'Initial Institution Admin password must be at least 6 characters.',
-        });
-      }
     }
 
     let resolvedPlan = null;
@@ -260,19 +240,6 @@ exports.createInstitution = async (req, res, next) => {
       currencySymbol: currencySymbol || '₹',
     });
 
-    let createdAdmin = null;
-    if (adminEmail && adminPassword) {
-      createdAdmin = await User.create({
-        name: (adminName || `${institution.name} Admin`).trim(),
-        email: String(adminEmail).trim().toLowerCase(),
-        password: adminPassword,
-        role: 'INSTITUTION_ADMIN',
-        institutionId: institution._id,
-        phone: adminPhone ? String(adminPhone).trim() : '',
-        isActive: true,
-      });
-    }
-
     await logAudit({
       action: 'INSTITUTION_CREATED',
       actor: req.user,
@@ -289,10 +256,8 @@ exports.createInstitution = async (req, res, next) => {
         branding: buildInstitutionBranding(institution, setting),
         studentCount: 0,
         teacherCount: 0,
-        userCount: createdAdmin ? 1 : 0,
-        admins: createdAdmin
-          ? [{ _id: createdAdmin._id, name: createdAdmin.name, email: createdAdmin.email, phone: createdAdmin.phone, isActive: true }]
-          : [],
+        userCount: 0,
+        admins: [],
       },
     });
   } catch (error) {
@@ -402,79 +367,18 @@ exports.getInstitutionAdmins = async (req, res, next) => {
   }
 };
 
-exports.createInstitutionAdmin = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { name, email, password, phone } = req.body;
-
-    const institution = await Institution.findById(id);
-    if (!institution) {
-      return res.status(404).json({ success: false, message: 'Institution not found.' });
-    }
-
-    if (!name || !email || !password) {
-      return res.status(400).json({ success: false, message: 'Admin name, email, and password are required.' });
-    }
-    if (String(password).length < 6) {
-      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
-    }
-
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const existing = await User.findOne({ email: normalizedEmail });
-    if (existing) {
-      return res.status(400).json({ success: false, message: 'An account with this email already exists.' });
-    }
-
-    const admin = await User.create({
-      name: String(name).trim(),
-      email: normalizedEmail,
-      password,
-      role: 'INSTITUTION_ADMIN',
-      institutionId: institution._id,
-      phone: phone ? String(phone).trim() : '',
-      isActive: true,
-    });
-
-    await logAudit({
-      action: 'INSTITUTION_ADMIN_CREATED',
-      actor: req.user,
-      resource: `Institution Admin: ${admin.email} (${institution.name})`,
-      institutionId: institution._id,
-      req,
-    }).catch(() => {});
-
-    const adminObj = admin.toObject();
-    delete adminObj.password;
-
-    res.status(201).json({
-      success: true,
-      message: `Institution Admin '${admin.name}' created for ${institution.name}.`,
-      admin: adminObj,
-    });
-  } catch (error) {
-    next(error);
-  }
+exports.createInstitutionAdmin = async (_req, res) => {
+  return res.status(403).json({
+    success: false,
+    message: 'Super Admin cannot assign or create institution admins. Each institution registers and manages its own administrators.',
+  });
 };
 
-exports.toggleInstitutionAdminStatus = async (req, res, next) => {
-  try {
-    const { id, userId } = req.params;
-    const admin = await User.findOne({ _id: userId, institutionId: id, role: 'INSTITUTION_ADMIN' }).select('-password');
-    if (!admin) {
-      return res.status(404).json({ success: false, message: 'Institution admin not found.' });
-    }
-
-    admin.isActive = typeof req.body.isActive === 'boolean' ? req.body.isActive : !admin.isActive;
-    await admin.save();
-
-    res.status(200).json({
-      success: true,
-      message: `Admin ${admin.email} is now ${admin.isActive ? 'active' : 'suspended'}.`,
-      admin,
-    });
-  } catch (error) {
-    next(error);
-  }
+exports.toggleInstitutionAdminStatus = async (_req, res) => {
+  return res.status(403).json({
+    success: false,
+    message: 'Super Admin cannot modify individual institution admin accounts directly. Use institution-level Suspend/Activate access control instead.',
+  });
 };
 
 exports.recordSubscriptionPayment = async (req, res, next) => {

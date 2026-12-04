@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Search, Bell, User as UserIcon, LogOut, X } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Search, Bell, User as UserIcon, LogOut, X, ShieldAlert, CheckCheck, ArrowRight } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { User } from '../../types';
 import API from '../../services/api';
+import { getSeenAlertIds, markAlertIdsSeen } from '../../utils/notificationState';
 
 interface NavbarProps {
   user: User | null;
@@ -18,43 +19,166 @@ interface SearchResults {
   departments: Array<{ _id: string; name: string; code?: string }>;
 }
 
+interface NavAlertItem {
+  _id: string;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  status?: string;
+}
+
 export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
   const [showDropdown, setShowDropdown] = useState(false);
+  const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
+  const [alerts, setAlerts] = useState<NavAlertItem[]>([]);
   const [noticeCount, setNoticeCount] = useState<number>(0);
+  const [selectedNoticeTenant, setSelectedNoticeTenant] = useState(() =>
+    localStorage.getItem('super_admin_institution_id') || ''
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResults | null>(null);
   const [searching, setSearching] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const alertsBoxRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const userKey = user?._id || user?.email || user?.role || 'default';
+  const noticesTargetRoute = isSuperAdmin ? '/super-admin/notices' : '/communication/notices';
+
+  const fetchAlertsAndCount = useCallback(async () => {
+    if (!user) return;
+    if (isSuperAdmin) {
+      try {
+        const res = await API.get('/platform-notices', {
+          params: { direction: 'SCHOOL_TO_SUPER_ADMIN' },
+        });
+        const list: any[] = res.data?.notices || [];
+        const mapped: NavAlertItem[] = list.map((n) => ({
+          _id: String(n._id),
+          title: n.title || 'School Platform Notice',
+          subtitle: n.targetInstitutionName
+            ? `${n.targetInstitutionName}${n.targetInstitutionCode ? ` (${n.targetInstitutionCode})` : ''}`
+            : n.senderName || 'Institution',
+          badge: n.category || 'ALERT',
+          status: n.status || 'OPEN',
+        }));
+        setAlerts(mapped);
+
+        const isAlertsPageOpen =
+          location.pathname.startsWith('/super-admin/notices') ||
+          location.pathname.startsWith('/communication/platform-notices');
+        const activeIds = mapped.filter((a) => a.status === 'OPEN').map((a) => a._id);
+
+        if ((isAlertsPageOpen || showAlertsDropdown) && mapped.length > 0) {
+          markAlertIdsSeen('platform', mapped.map((a) => a._id), userKey, false);
+          setNoticeCount(0);
+        } else {
+          const seen = getSeenAlertIds('platform', userKey);
+          setNoticeCount(activeIds.filter((id) => !seen.has(id)).length);
+        }
+      } catch {
+        setNoticeCount(0);
+      }
+      return;
+    }
+
+    const requestedTenant = localStorage.getItem('super_admin_institution_id') || '';
+    const requestHeaders = requestedTenant ? { 'X-Institution-Id': requestedTenant } : undefined;
+    try {
+      const [countRes, listRes] = await Promise.allSettled([
+        API.get('/notices/unread-count', { headers: requestHeaders }),
+        API.get('/notices', { headers: requestHeaders }),
+      ]);
+      if (listRes.status === 'fulfilled') {
+        const items: any[] = listRes.value.data?.notices || [];
+        setAlerts(
+          items.map((n) => ({
+            _id: String(n._id),
+            title: n.title || 'Campus Circular',
+            subtitle: `${n.audience || 'All Campus'} • ${n.author || 'Administration'}`,
+            badge: n.priority || 'Normal',
+          }))
+        );
+      }
+      if (countRes.status === 'fulfilled') {
+        setNoticeCount(Number(countRes.value.data?.unreadCount) || 0);
+      }
+    } catch {
+      setNoticeCount(0);
+    }
+  }, [user, isSuperAdmin, userKey, location.pathname, showAlertsDropdown, selectedNoticeTenant]);
 
   useEffect(() => {
-    const fetchNoticeCount = async () => {
-      try {
-        const res = await API.get('/notices');
-        setNoticeCount(res.data.count || res.data.notices?.length || 0);
-      } catch {
-        // Silently continue if network busy
-      }
+    const getSelectedTenant = () => localStorage.getItem('super_admin_institution_id') || '';
+    const syncTenant = () => {
+      const nextTenant = getSelectedTenant();
+      setSelectedNoticeTenant((current) => (current === nextTenant ? current : nextTenant));
     };
-    fetchNoticeCount();
-    const interval = setInterval(fetchNoticeCount, 60000);
-    window.addEventListener('eduos_notices_updated', fetchNoticeCount);
+    fetchAlertsAndCount();
+    const refreshTenantAndCount = () => {
+      syncTenant();
+      fetchAlertsAndCount();
+    };
+    const interval = setInterval(refreshTenantAndCount, 45000);
+    window.addEventListener('eduos_notices_updated', fetchAlertsAndCount);
+    window.addEventListener('eduos_notice_reads_updated', fetchAlertsAndCount);
+    window.addEventListener('eduos_platform_notices_updated', fetchAlertsAndCount);
+    window.addEventListener('eduos_tenant_changed', refreshTenantAndCount);
+    window.addEventListener('storage', syncTenant);
     return () => {
       clearInterval(interval);
-      window.removeEventListener('eduos_notices_updated', fetchNoticeCount);
+      window.removeEventListener('eduos_notices_updated', fetchAlertsAndCount);
+      window.removeEventListener('eduos_notice_reads_updated', fetchAlertsAndCount);
+      window.removeEventListener('eduos_platform_notices_updated', fetchAlertsAndCount);
+      window.removeEventListener('eduos_tenant_changed', refreshTenantAndCount);
+      window.removeEventListener('storage', syncTenant);
     };
-  }, []);
+  }, [fetchAlertsAndCount]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (searchBoxRef.current && !searchBoxRef.current.contains(target)) {
         setShowSearchResults(false);
+      }
+      if (alertsBoxRef.current && !alertsBoxRef.current.contains(target)) {
+        setShowAlertsDropdown(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
+
+  const markVisibleAlertsRead = async () => {
+    if (isSuperAdmin) {
+      if (alerts.length > 0) {
+        markAlertIdsSeen('platform', alerts.map((a) => a._id), userKey, false);
+      }
+      setNoticeCount(0);
+      return;
+    }
+    setNoticeCount(0);
+    try {
+      if (noticeCount > 0) {
+        await API.patch('/notices/read-all');
+        window.dispatchEvent(new Event('eduos_notice_reads_updated'));
+      }
+    } catch {
+      // Keep UI cleared cleanly
+    }
+  };
+
+  const handleToggleAlertsDropdown = () => {
+    const nextOpen = !showAlertsDropdown;
+    setShowAlertsDropdown(nextOpen);
+    setShowDropdown(false);
+    if (nextOpen) {
+      void markVisibleAlertsRead();
+    }
+  };
 
   useEffect(() => {
     const q = searchQuery.trim();
@@ -168,7 +292,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                     <button
                       key={`nt-${n._id}`}
                       type="button"
-                      onClick={() => navigateAndClose('/communication/notices')}
+                      onClick={() => navigateAndClose(noticesTargetRoute)}
                       className="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center justify-between"
                     >
                       <span className="font-bold text-slate-800">{n.title}</span>
@@ -201,21 +325,106 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
           <span>Edu Sync AI</span>
         </span>
 
-        {/* Notification Bell with Dynamic Circulars Badge */}
-        <button
-          onClick={() => navigate('/communication/notices')}
-          title="Institutional Notice Board & Circulars"
-          className="relative p-2 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all"
-        >
-          <Bell className="w-5 h-5" />
-          {noticeCount > 0 ? (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white shadow-xs">
-              {noticeCount > 9 ? '9+' : noticeCount}
-            </span>
-          ) : (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-slate-300 ring-2 ring-white"></span>
+        {/* Notification Bell with Role-Specific Alerts & Unread Auto-Clear */}
+        <div className="relative" ref={alertsBoxRef}>
+          <button
+            type="button"
+            onClick={handleToggleAlertsDropdown}
+            title={isSuperAdmin ? 'Platform Super Admin Notice Alerts' : 'Institutional Notice Board & Circulars'}
+            className={`relative p-2 rounded-full transition-all cursor-pointer ${
+              showAlertsDropdown
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            <Bell className="w-5 h-5" />
+            {noticeCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white shadow-xs">
+                {noticeCount > 9 ? '9+' : noticeCount}
+              </span>
+            )}
+          </button>
+
+          {showAlertsDropdown && (
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-emerald-400" />
+                  <div>
+                    <p className="text-xs font-black">
+                      {isSuperAdmin ? 'Platform Notice Alerts' : 'Campus Circulars & Notices'}
+                    </p>
+                    <p className="text-[10px] text-slate-300">
+                      {isSuperAdmin
+                        ? 'School-to-Super-Admin alerts & billing messages'
+                        : 'Recent institution announcements & updates'}
+                    </p>
+                  </div>
+                </div>
+                {alerts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void markVisibleAlertsRead()}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-emerald-300 cursor-pointer"
+                  >
+                    <CheckCheck className="w-3 h-3" /> Cleared
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                {alerts.length > 0 ? (
+                  alerts.slice(0, 6).map((item) => (
+                    <button
+                      key={item._id}
+                      type="button"
+                      onClick={() => {
+                        void markVisibleAlertsRead();
+                        setShowAlertsDropdown(false);
+                        navigate(noticesTargetRoute);
+                      }}
+                      className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex flex-col gap-1 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
+                          {item.badge || 'NOTICE'}
+                        </span>
+                        {item.status && (
+                          <span
+                            className={`text-[10px] font-bold ${
+                              item.status === 'OPEN' ? 'text-amber-700' : 'text-slate-400'
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-bold text-slate-900 line-clamp-1">{item.title}</p>
+                      <p className="text-[11px] text-slate-500 line-clamp-1">{item.subtitle}</p>
+                    </button>
+                  ))
+                ) : (
+                  <div className="px-4 py-8 text-center text-xs text-slate-500 font-medium">
+                    {isSuperAdmin ? 'No incoming school alerts right now.' : 'No campus notices published yet.'}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void markVisibleAlertsRead();
+                  setShowAlertsDropdown(false);
+                  navigate(noticesTargetRoute);
+                }}
+                className="w-full px-4 py-2.5 bg-slate-50 hover:bg-slate-100 border-t border-slate-200/80 text-xs font-black text-emerald-700 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>{isSuperAdmin ? 'Open Platform Notice Board' : 'View All Campus Notices'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           )}
-        </button>
+        </div>
 
         {/* User Profile Dropdown */}
         <div className="relative">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { StatCard } from '../../components/ui/StatCard';
 import { Badge } from '../../components/ui/Badge';
@@ -10,13 +11,11 @@ import {
   Sparkles,
   Plus,
   Power,
-  UserPlus,
   Edit3,
   CheckCircle2,
   AlertCircle,
   X,
   Upload,
-  ShieldCheck,
   Package,
   CreditCard,
   IndianRupee,
@@ -82,6 +81,7 @@ interface InstitutionRow {
 }
 
 export const SuperAdminDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'institutions' | 'packages'>('institutions');
   const [institutions, setInstitutions] = useState<InstitutionRow[]>([]);
   const [plans, setPlans] = useState<PlanRow[]>([]);
@@ -109,16 +109,7 @@ export const SuperAdminDashboard: React.FC = () => {
     billingCycle: 'YEARLY' as 'MONTHLY' | 'YEARLY',
     amountPaid: '',
     paymentReference: '',
-    adminName: '',
-    adminEmail: '',
-    adminPassword: '',
-    adminPhone: '',
   });
-
-  // Manage Institution Admins modal
-  const [adminModalInst, setAdminModalInst] = useState<InstitutionRow | null>(null);
-  const [adminForm, setAdminForm] = useState({ name: '', email: '', password: '', phone: '' });
-  const [submittingAdmin, setSubmittingAdmin] = useState(false);
 
   // Record Subscription Payment modal
   const [payModalInst, setPayModalInst] = useState<InstitutionRow | null>(null);
@@ -190,6 +181,16 @@ export const SuperAdminDashboard: React.FC = () => {
 
   useEffect(() => {
     fetchPlatformData();
+    const refreshAlerts = () => {
+      API.get('/platform-notices', { params: { direction: 'SCHOOL_TO_SUPER_ADMIN' } })
+        .then((res) => {
+          const openNotices = (res.data?.notices || []).filter((n: any) => n.status === 'OPEN');
+          setCriticalAlertsCount(openNotices.length);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('eduos_platform_notices_updated', refreshAlerts);
+    return () => window.removeEventListener('eduos_platform_notices_updated', refreshAlerts);
   }, []);
 
   const openCreateModal = () => {
@@ -208,10 +209,6 @@ export const SuperAdminDashboard: React.FC = () => {
       billingCycle: 'YEARLY',
       amountPaid: defaultPlan ? String(defaultPlan.yearlyPrice) : '',
       paymentReference: '',
-      adminName: '',
-      adminEmail: '',
-      adminPassword: '',
-      adminPhone: '',
     });
     setShowCreateModal(true);
   };
@@ -311,40 +308,6 @@ export const SuperAdminDashboard: React.FC = () => {
       showToast(err.response?.data?.message || 'Failed to record payment.', 'error');
     } finally {
       setSubmittingPay(false);
-    }
-  };
-
-  const handleCreateAdminForSchool = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!adminModalInst) return;
-    setSubmittingAdmin(true);
-    try {
-      const res = await API.post(`/institutions/${adminModalInst._id}/admins`, adminForm);
-      showToast(res.data?.message || 'Institution Admin created!');
-      setAdminForm({ name: '', email: '', password: '', phone: '' });
-      const refreshed = await API.get('/institutions');
-      const list: InstitutionRow[] = refreshed.data?.institutions || [];
-      setInstitutions(list);
-      setAdminModalInst(list.find((i) => i._id === adminModalInst._id) || null);
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to add Institution Admin.', 'error');
-    } finally {
-      setSubmittingAdmin(false);
-    }
-  };
-
-  const handleToggleAdminStatus = async (instId: string, adminId: string, currentActive: boolean) => {
-    try {
-      const res = await API.patch(`/institutions/${instId}/admins/${adminId}/status`, {
-        isActive: !currentActive,
-      });
-      showToast(res.data?.message || 'Admin access updated.');
-      const refreshed = await API.get('/institutions');
-      const list: InstitutionRow[] = refreshed.data?.institutions || [];
-      setInstitutions(list);
-      setAdminModalInst(list.find((i) => i._id === instId) || null);
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to update admin status.', 'error');
     }
   };
 
@@ -519,13 +482,24 @@ export const SuperAdminDashboard: React.FC = () => {
           icon={<GraduationCap className="w-6 h-6" />}
           colorScheme="indigo"
         />
-        <StatCard
-          title="Open Alerts"
-          value={loading ? '...' : `${criticalAlertsCount} Active`}
-          icon={<ShieldAlert className="w-6 h-6" />}
-          badgeText={criticalAlertsCount > 0 ? 'Action Needed' : 'Healthy'}
-          colorScheme="amber"
-        />
+        <div
+          onClick={() => navigate('/super-admin/notices')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') navigate('/super-admin/notices');
+          }}
+          className="cursor-pointer"
+          title="Open Platform Notice Board"
+        >
+          <StatCard
+            title="Open Alerts"
+            value={loading ? '...' : `${criticalAlertsCount} Open`}
+            icon={<ShieldAlert className="w-6 h-6" />}
+            badgeText={criticalAlertsCount > 0 ? 'Review Alerts' : 'Clear'}
+            colorScheme="amber"
+          />
+        </div>
       </div>
 
       {activeTab === 'institutions' ? (
@@ -540,7 +514,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   <th className="py-3 pr-3">School</th>
                   <th className="py-3 px-2">Code</th>
                   <th className="py-3 px-2">Package &amp; Payment</th>
-                  <th className="py-3 px-2">Admins</th>
+                  <th className="py-3 px-2">Primary Admin</th>
                   <th className="py-3 px-2">Access</th>
                   <th className="py-3 pl-2 text-right">Actions</th>
                 </tr>
@@ -625,13 +599,6 @@ export const SuperAdminDashboard: React.FC = () => {
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" /> View
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setAdminModalInst(inst)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px] cursor-pointer"
-                            >
-                              <UserPlus className="w-3.5 h-3.5" /> Admins
                             </button>
                             <button
                               type="button"
@@ -1178,45 +1145,6 @@ export const SuperAdminDashboard: React.FC = () => {
                 />
               </div>
 
-              {!editingInst && (
-                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/70 space-y-3">
-                  <div className="flex items-center gap-2 text-emerald-900 font-bold">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Primary School Admin Account (Optional)</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      placeholder="Admin Full Name"
-                      value={instForm.adminName}
-                      onChange={(e) => setInstForm({ ...instForm, adminName: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white focus:outline-none focus:border-emerald-500"
-                    />
-                    <input
-                      type="email"
-                      placeholder="Admin Login Email"
-                      value={instForm.adminEmail}
-                      onChange={(e) => setInstForm({ ...instForm, adminEmail: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white focus:outline-none focus:border-emerald-500"
-                    />
-                    <input
-                      type="password"
-                      placeholder="Admin Password (min 6 chars)"
-                      value={instForm.adminPassword}
-                      onChange={(e) => setInstForm({ ...instForm, adminPassword: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white focus:outline-none focus:border-emerald-500"
-                    />
-                    <input
-                      type="tel"
-                      placeholder="Admin Phone"
-                      value={instForm.adminPhone}
-                      onChange={(e) => setInstForm({ ...instForm, adminPhone: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                </div>
-              )}
-
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1227,91 +1155,6 @@ export const SuperAdminDashboard: React.FC = () => {
                 </button>
                 <PillButton type="submit" variant="green" size="sm" disabled={submittingInst}>
                   {submittingInst ? 'Saving...' : editingInst ? 'Save Institution Changes' : 'Create Institution'}
-                </PillButton>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Manage School Admins Modal */}
-      {adminModalInst && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 border border-slate-100">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <div>
-                <h2 className="text-base font-black text-slate-900">Admins — {adminModalInst.name}</h2>
-                <p className="text-[11px] text-slate-500 font-mono">Code: {adminModalInst.code}</p>
-              </div>
-              <button type="button" onClick={() => setAdminModalInst(null)} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2 max-h-48 overflow-y-auto mb-5">
-              {adminModalInst.admins && adminModalInst.admins.length > 0 ? (
-                adminModalInst.admins.map((adm) => (
-                  <div key={adm._id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
-                    <div>
-                      <p className="font-bold text-slate-900">{adm.name}</p>
-                      <p className="text-[11px] text-slate-500">{adm.email}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleAdminStatus(adminModalInst._id, adm._id, adm.isActive !== false)}
-                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] ${
-                        adm.isActive !== false
-                          ? 'bg-emerald-100 text-emerald-800 hover:bg-rose-100 hover:text-rose-700'
-                          : 'bg-rose-100 text-rose-700 hover:bg-emerald-100 hover:text-emerald-800'
-                      }`}
-                    >
-                      {adm.isActive !== false ? 'Active (Suspend)' : 'Suspended (Activate)'}
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <p className="text-xs text-slate-500 text-center py-3">No Institution Admins assigned yet.</p>
-              )}
-            </div>
-
-            <form onSubmit={handleCreateAdminForSchool} className="space-y-3 text-xs pt-3 border-t border-slate-100">
-              <p className="font-bold text-slate-800">Assign New Institution Admin</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  required
-                  placeholder="Admin Full Name"
-                  value={adminForm.name}
-                  onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-                <input
-                  type="email"
-                  required
-                  placeholder="Admin Email"
-                  value={adminForm.email}
-                  onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-                <input
-                  type="password"
-                  required
-                  placeholder="Password (min 6 chars)"
-                  value={adminForm.password}
-                  onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-                <input
-                  type="tel"
-                  placeholder="Phone (optional)"
-                  value={adminForm.phone}
-                  onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div className="flex justify-end">
-                <PillButton type="submit" variant="green" size="sm" disabled={submittingAdmin}>
-                  {submittingAdmin ? 'Creating...' : 'Create Institution Admin'}
                 </PillButton>
               </div>
             </form>

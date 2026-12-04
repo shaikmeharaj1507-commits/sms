@@ -18,6 +18,7 @@ import {
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
+import { markAlertIdsSeen } from '../../utils/notificationState';
 
 interface PlatformNoticeItem {
   _id: string;
@@ -83,7 +84,12 @@ export const PlatformNoticeBoardPage: React.FC = () => {
           search: debouncedSearch || undefined,
         },
       });
-      setNotices(res.data?.notices || []);
+      const loadedNotices: PlatformNoticeItem[] = res.data?.notices || [];
+      setNotices(loadedNotices);
+      if (loadedNotices.length > 0) {
+        const userKey = user?._id || user?.email || user?.role || 'default';
+        markAlertIdsSeen('platform', loadedNotices.map((n) => n._id), userKey, true);
+      }
       if (res.data?.summary) {
         setSummary(res.data.summary);
       }
@@ -92,7 +98,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [directionFilter, schoolFilter, categoryFilter, statusFilter, debouncedSearch, isSuperAdmin]);
+  }, [directionFilter, schoolFilter, categoryFilter, statusFilter, debouncedSearch, isSuperAdmin, user?._id, user?.email, user?.role]);
 
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -148,6 +154,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
       const res = await API.post('/platform-notices', payload);
       showToast(res.data?.message || 'Notice dispatched successfully.');
       setForm((prev) => ({ ...prev, title: '', message: '' }));
+      window.dispatchEvent(new Event('eduos_platform_notices_updated'));
       await fetchNotices();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to send notice.', 'error');
@@ -159,6 +166,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
   const handleStatusChange = async (id: string, status: 'ACKNOWLEDGED' | 'RESOLVED') => {
     try {
       await API.patch(`/platform-notices/${id}/status`, { status });
+      window.dispatchEvent(new Event('eduos_platform_notices_updated'));
       await fetchNotices();
     } catch {}
   };
@@ -167,6 +175,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
     try {
       await API.delete(`/platform-notices/${id}`);
       showToast('Platform notice removed.');
+      window.dispatchEvent(new Event('eduos_platform_notices_updated'));
       await fetchNotices();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Could not remove notice.', 'error');
