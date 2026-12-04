@@ -3,6 +3,7 @@ import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { AnimatedKpiContainer } from '../../components/ui/AnimatedKpiContainer';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
+import { StatCard } from '../../components/ui/StatCard';
 import {
   Plus,
   Search,
@@ -302,7 +303,23 @@ export const LeaveRequestsPage: React.FC = () => {
         </div>
       )}
 
-      {/* KPI Stats (Redesigned Animated Containers + Counting Numbers) */}
+      {/* Use the shared project stat cards for student and parent views. */}
+      {isApplicant ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div role="button" tabIndex={0} className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => setStatusFilter('PENDING_APPROVAL')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setStatusFilter('PENDING_APPROVAL'); }}>
+            <StatCard title="Pending Review" value={pendingCount} icon={<Clock className="h-5 w-5" />} badgeText="Awaiting decision" colorScheme="amber" />
+          </div>
+          <div role="button" tabIndex={0} className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => setStatusFilter('APPROVED')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setStatusFilter('APPROVED'); }}>
+            <StatCard title="Approved Leaves" value={approvedCount} icon={<CheckCircle2 className="h-5 w-5" />} badgeText="Approved" colorScheme="green" />
+          </div>
+          <div role="button" tabIndex={0} className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => setStatusFilter('REJECTED')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setStatusFilter('REJECTED'); }}>
+            <StatCard title="Rejected Leaves" value={rejectedCount} icon={<XCircle className="h-5 w-5" />} badgeText="Reviewed" colorScheme="indigo" />
+          </div>
+          <div role="button" tabIndex={0} className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => setStatusFilter('ALL')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setStatusFilter('ALL'); }}>
+            <StatCard title="Total Requests" value={leaves.length} icon={<FileText className="h-5 w-5" />} badgeText={`${cancelledCount} cancelled`} colorScheme="blue" />
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <AnimatedKpiContainer
           title="Pending Review"
@@ -376,6 +393,7 @@ export const LeaveRequestsPage: React.FC = () => {
           delayIndex={3}
         />
       </div>
+      )}
 
       {/* Main Table */}
       <ElevatedCard hoverable={false} className="overflow-hidden p-0">
