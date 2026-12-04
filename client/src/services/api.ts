@@ -14,8 +14,15 @@ export const apiBaseURL = resolveApiBaseUrl();
 let accessToken: string | null = null;
 let refreshPromise: Promise<string> | null = null;
 
+export function getAccessToken() {
+  return accessToken;
+}
+
 export function setAccessToken(token: string | null) {
   accessToken = token;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('eduos_auth_token_ready', { detail: { hasToken: Boolean(token) } }));
+  }
 }
 
 export function refreshWebSession(): Promise<string> {

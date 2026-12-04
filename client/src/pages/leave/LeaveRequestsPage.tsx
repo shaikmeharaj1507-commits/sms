@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
-import { AnimatedKpiContainer } from '../../components/ui/AnimatedKpiContainer';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import { StatCard } from '../../components/ui/StatCard';
@@ -96,7 +95,6 @@ export const LeaveRequestsPage: React.FC = () => {
   const [recipientContext, setRecipientContext] = useState<{ studentType?: string; gradeClass?: string; section?: string; assignedWarden?: { wardenEmail: string; wardenName: string } | null }>({});
 
   const isExecutiveApprover = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user.role));
-  const isStaffReviewer = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN'].includes(user.role));
   const isApplicant = Boolean(user && ['STUDENT', 'PARENT'].includes(user.role));
 
   const isOwnLeave = (item: LeaveRequestItem) =>
@@ -307,98 +305,14 @@ export const LeaveRequestsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Use the shared project stat cards for student and parent views. */}
-      {isApplicant ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <div role="button" tabIndex={0} className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => setStatusFilter('PENDING_APPROVAL')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setStatusFilter('PENDING_APPROVAL'); }}>
-            <StatCard title="Pending Review" value={pendingCount} icon={<Clock className="h-5 w-5" />} badgeText="Awaiting decision" colorScheme="amber" />
-          </div>
-          <div role="button" tabIndex={0} className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => setStatusFilter('APPROVED')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setStatusFilter('APPROVED'); }}>
-            <StatCard title="Approved Leaves" value={approvedCount} icon={<CheckCircle2 className="h-5 w-5" />} badgeText="Approved" colorScheme="green" />
-          </div>
-          <div role="button" tabIndex={0} className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => setStatusFilter('REJECTED')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setStatusFilter('REJECTED'); }}>
-            <StatCard title="Rejected Leaves" value={rejectedCount} icon={<XCircle className="h-5 w-5" />} badgeText="Reviewed" colorScheme="indigo" />
-          </div>
-          <div role="button" tabIndex={0} className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => setStatusFilter('ALL')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setStatusFilter('ALL'); }}>
-            <StatCard title="Total Requests" value={leaves.length} icon={<FileText className="h-5 w-5" />} badgeText={`${cancelledCount} cancelled`} colorScheme="blue" />
-          </div>
-        </div>
-      ) : (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <AnimatedKpiContainer
-          title="Pending Review"
-          numericValue={pendingCount}
-          icon={<Clock className="w-6 h-6" />}
-          subtitle={isStaffReviewer ? 'Assigned for your review' : 'Pending reviewer decision'}
-          badgeText="Action Queue"
-          theme="amber"
-          loading={loading}
-          delayIndex={0}
-          progressPercent={leaves.length > 0 ? Math.round((pendingCount / leaves.length) * 100) : 0}
-          onClick={() => setStatusFilter('PENDING_APPROVAL')}
-        />
-
-        <AnimatedKpiContainer
-          title="Approved Leaves"
-          numericValue={approvedCount}
-          icon={<CheckCircle2 className="w-6 h-6" />}
-          subtitle="Cleared & archived"
-          badgeText="Approved"
-          theme="emerald"
-          loading={loading}
-          delayIndex={1}
-          progressPercent={leaves.length > 0 ? Math.round((approvedCount / leaves.length) * 100) : 0}
-          onClick={() => setStatusFilter('APPROVED')}
-        />
-
-        <AnimatedKpiContainer
-          title="Rejected & Cancelled"
-          numericValue={rejectedCount + cancelledCount}
-          icon={<XCircle className="w-6 h-6" />}
-          subtitle={`${rejectedCount} Rejected · ${cancelledCount} Cancelled`}
-          badgeText="Closed"
-          theme="rose"
-          loading={loading}
-          delayIndex={2}
-          progressPercent={leaves.length > 0 ? Math.round(((rejectedCount + cancelledCount) / leaves.length) * 100) : 0}
-          onClick={() => setStatusFilter('REJECTED')}
-        />
-
-        <AnimatedKpiContainer
-          title="Routing Rule"
-          textValue={
-            isExecutiveApprover
-              ? user?.role === 'PRINCIPAL'
-                ? 'Principal Office'
-                : 'Institution Admin'
-              : user?.role === 'WARDEN'
-              ? 'Hostel Warden'
-              : user?.role === 'TEACHER'
-              ? 'Faculty Desk'
-              : recipientContext.studentType === 'Hostel'
-              ? 'Warden & Principal'
-              : 'Teacher & Principal'
-          }
-          icon={<ShieldCheck className="w-6 h-6" />}
-          subtitle={
-            user?.role === 'TEACHER'
-              ? 'Leaves → Principal & Admin'
-              : user?.role === 'WARDEN'
-              ? 'Hostel student requests'
-              : isExecutiveApprover
-              ? 'Role-targeted approvals'
-              : recipientContext.studentType === 'Hostel'
-              ? 'Hostel → Warden & Principal'
-              : 'Day Scholar → Teacher & Principal'
-          }
-          badgeText="Active Policy"
-          theme="blue"
-          loading={loading}
-          delayIndex={3}
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {[
+          { title: 'Pending Review', value: pendingCount, filter: 'PENDING_APPROVAL' as const, icon: <Clock className="h-5 w-5" />, badge: 'Assigned for review', color: 'amber' as const },
+          { title: 'Approved Leaves', value: approvedCount, filter: 'APPROVED' as const, icon: <CheckCircle2 className="h-5 w-5" />, badge: 'Cleared & archived', color: 'green' as const },
+          { title: 'Rejected & Cancelled', value: rejectedCount + cancelledCount, filter: 'REJECTED' as const, icon: <XCircle className="h-5 w-5" />, badge: `${rejectedCount} rejected � ${cancelledCount} cancelled`, color: 'indigo' as const },
+        ].map((card) => <button key={card.title} type="button" onClick={() => setStatusFilter(card.filter)} className="rounded-2xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"><StatCard title={card.title} value={card.value} icon={card.icon} badgeText={card.badge} colorScheme={card.color} /></button>)}
+        <StatCard title="Approval Routing" value={user?.role === 'WARDEN' ? 'Hostel' : user?.role === 'TEACHER' ? 'Faculty' : isExecutiveApprover ? 'Institution' : recipientContext.studentType === 'Hostel' ? 'Warden & Principal' : 'Teacher & Principal'} icon={<ShieldCheck className="h-5 w-5" />} badgeText="Active policy" colorScheme="blue" />
       </div>
-      )}
-
       {/* Main Table */}
       <ElevatedCard hoverable={false} className="overflow-hidden p-0">
         <div className="p-4 border-b border-slate-100 flex flex-col lg:flex-row items-center justify-between gap-4">

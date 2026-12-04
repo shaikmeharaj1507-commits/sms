@@ -8,6 +8,7 @@ const HostelVisitor = require('../models/HostelVisitor');
 const HostelMess = require('../models/HostelMess');
 const HostelAnnouncement = require('../models/HostelAnnouncement');
 const HostelReport = require('../models/HostelReport');
+const InstitutionSetting = require('../models/InstitutionSetting');
 const Student = require('../models/Student');
 const User = require('../models/User');
 const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
@@ -255,7 +256,7 @@ exports.allocateResident = async (req, res, next) => {
 
     emitRealtimeEvent({
       event: 'hostel_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'WARDEN'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'],
       emails: resolvedEmail ? [resolvedEmail, matchedStudent?.parentEmail] : [],
       data: { allocationId: allocation._id },
     });
@@ -1050,56 +1051,33 @@ exports.updateMessMenu = async (req, res, next) => {
 exports.getAnnouncements = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
-
-    const { category } = req.query;
     const query = {};
-    if (category && category !== 'ALL') {
-      query.category = category;
+    if (req.query.category && req.query.category !== 'ALL') query.category = req.query.category;
+    if (!isWarden(req)) {
+      const { student, awaitingApproval } = await resolveResident(req);
+      if (!student || awaitingApproval) return res.status(200).json({ success: true, count: 0, data: [], announcements: [] });
+      const blockName = student.hostelBlock || student.blockName || '';
+      query.targetAudience = { $in: ['ALL_RESIDENTS', 'All Hostel Blocks', blockName] };
     }
-
     const announcements = await HostelAnnouncement.find(query).sort({ isPinned: -1, createdAt: -1 });
-
-    res.status(200).json({
-      success: true,
-      count: announcements.length,
-      data: announcements,
-      announcements,
-    });
-  } catch (error) {
-    next(error);
-  }
+    res.status(200).json({ success: true, count: announcements.length, data: announcements, announcements });
+  } catch (error) { next(error); }
 };
 
 exports.createAnnouncement = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
-
-    const { title, category, targetAudience, priority, content, postedBy, isPinned } = req.body;
-    if (!title || !content) {
-      return res.status(400).json({ success: false, message: 'Announcement Title and Content are required.' });
+    const { title, category, targetAudience, priority, content, isPinned } = req.body;
+    if (!title || !content) return res.status(400).json({ success: false, message: 'Announcement title and content are required.' });
+    const audience = targetAudience || 'ALL_RESIDENTS';
+    if (!['ALL_RESIDENTS', 'All Hostel Blocks'].includes(audience) && !(await HostelRoom.exists({ blockName: audience }))) {
+      return res.status(400).json({ success: false, message: 'Choose a valid hostel block.' });
     }
-
-    const announcement = await HostelAnnouncement.create({
-      title: title.trim(),
-      category: category || 'General',
-      targetAudience: targetAudience || 'All Hostel Blocks',
-      priority: priority || 'NORMAL',
-      content: content.trim(),
-      postedBy: postedBy || 'Chief Hostel Warden',
-      date: new Date().toISOString().split('T')[0],
-      isPinned: Boolean(isPinned),
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Hostel announcement broadcasted successfully!',
-      announcement,
-    });
-  } catch (error) {
-    next(error);
-  }
+    const announcement = await HostelAnnouncement.create({ title: title.trim(), category: category || 'General', targetAudience: audience === 'All Hostel Blocks' ? 'ALL_RESIDENTS' : audience, priority: priority || 'NORMAL', content: content.trim(), postedBy: req.user?.name || 'Hostel Warden', date: new Date().toISOString().split('T')[0], isPinned: Boolean(isPinned) });
+    emitRealtimeEvent({ event: 'hostel_announcement_updated', data: { announcementId: announcement._id, targetAudience: announcement.targetAudience }, roles: ['STUDENT', 'PARENT'] });
+    res.status(201).json({ success: true, message: 'Hostel announcement posted.', announcement });
+  } catch (error) { next(error); }
 };
-
 exports.deleteAnnouncement = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
@@ -1139,6 +1117,13 @@ const computeHostelReportStats = async () => {
   const curfewComplianceRate = attTotal > 0 ? Number(((attPresent / attTotal) * 100).toFixed(1)) : null;
 
   const resolvedComplaints = complaints.filter((c) => c.status === 'RESOLVED').length;
+  const blockBreakdown = [...new Set(rooms.map((room) => room.blockName || 'Unassigned'))].map((blockName) => {
+    const blockRooms = rooms.filter((room) => (room.blockName || 'Unassigned') === blockName);
+    const beds = blockRooms.reduce((sum, room) => sum + (room.capacity || 0), 0);
+    const occupied = blockRooms.reduce((sum, room) => sum + (room.occupied || 0), 0);
+    return { blockName, rooms: blockRooms.length, beds, occupied, occupancyRate: beds ? Math.round(occupied / beds * 100) : 0, wardenName: blockRooms.find((room) => room.wardenName)?.wardenName || '' };
+  });
+  const attendanceTrend = attendances.slice().reverse().map((doc) => { const records = doc.records || []; const present = records.filter((record) => record.status === 'PRESENT').length; return { date: doc.date, present, total: records.length, rate: records.length ? Math.round(present / records.length * 100) : 0 }; });
 
   return {
     residents,
@@ -1146,6 +1131,8 @@ const computeHostelReportStats = async () => {
     attendances,
     outpasses,
     complaints,
+    blockBreakdown,
+    attendanceTrend,
     metrics: {
       totalResidents: activeResidents.length,
       totalRooms: rooms.length,
@@ -1165,14 +1152,19 @@ exports.getReportsData = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const [computed, savedReports] = await Promise.all([
+    const [computed, savedReports, setting, rooms] = await Promise.all([
       computeHostelReportStats(),
       HostelReport.find().sort({ createdAt: -1 }),
+      InstitutionSetting.findOne(),
+      HostelRoom.find().sort({ blockName: 1 }),
     ]);
+    const assignedWardens = [...new Set(rooms.map((room) => room.wardenName).filter(Boolean))];
+    const reportBranding = { name: setting?.institutionName || req.institution?.name || '', code: setting?.institutionCode || '', logo: setting?.logo || '', address: [setting?.address, setting?.city, setting?.state, setting?.pincode].filter(Boolean).join(', '), hostelName: setting?.hostelName || '', wardenName: req.user?.role === 'WARDEN' ? req.user.name : assignedWardens.join(', ') || req.user?.name || '' };
 
     res.status(200).json({
       success: true,
       ...computed,
+      reportBranding,
       savedReports,
     });
   } catch (error) {
@@ -1184,8 +1176,12 @@ exports.saveReportSnapshot = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { title, reportType, blockFilter, notes, generatedBy } = req.body;
+    const { title, reportType, blockFilter, notes } = req.body;
     const computed = await computeHostelReportStats();
+    const setting = await InstitutionSetting.findOne();
+    const reportRooms = computed.rooms || [];
+    const assignedWardens = [...new Set(reportRooms.map((room) => room.wardenName).filter(Boolean))];
+    const institutionSnapshot = { name: setting?.institutionName || req.institution?.name || '', code: setting?.institutionCode || '', logo: setting?.logo || '', address: [setting?.address, setting?.city, setting?.state, setting?.pincode].filter(Boolean).join(', '), hostelName: setting?.hostelName || '', wardenName: req.user?.role === 'WARDEN' ? req.user.name : assignedWardens.join(', ') || req.user?.name || '' };
 
     let seq = (await HostelReport.countDocuments()) + 1;
     let reportId = `HRP-${new Date().getFullYear()}-${String(seq).padStart(3, '0')}`;
@@ -1199,7 +1195,7 @@ exports.saveReportSnapshot = async (req, res, next) => {
       title: (title || `${reportType || 'FULL_AUDIT'} Hostel Report (${new Date().toISOString().split('T')[0]})`).trim(),
       reportType: reportType || 'FULL_AUDIT',
       blockFilter: blockFilter || 'ALL',
-      generatedBy: generatedBy || req.user?.name || 'Hostel Warden',
+      generatedBy: req.user?.name || 'Hostel Warden',
       generatedDate: new Date().toISOString().split('T')[0],
       summary: {
         totalResidents: computed.metrics.totalResidents,
@@ -1213,6 +1209,8 @@ exports.saveReportSnapshot = async (req, res, next) => {
         totalOutpasses: computed.metrics.totalOutpasses,
       },
       notes: notes ? notes.trim() : '',
+      institutionSnapshot,
+      analyticsSnapshot: { blockBreakdown: computed.blockBreakdown || [], attendanceTrend: computed.attendanceTrend || [] },
     });
 
     res.status(201).json({
@@ -1238,3 +1236,4 @@ exports.deleteReportSnapshot = async (req, res, next) => {
     next(error);
   }
 };
+

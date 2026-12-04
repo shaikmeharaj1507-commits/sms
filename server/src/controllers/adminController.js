@@ -120,6 +120,9 @@ exports.getDashboardStats = async (req, res) => {
       pendingAdmissionsCount,
       overdueBooksCount,
       highPriorityComplaintsCount,
+      pendingParentsCount,
+      pendingAccountApprovalsCount,
+      pendingLeavesCount,
       settingsDoc,
     ] = await Promise.all([
       AdminComplaint.find().sort({ createdAt: -1 }).limit(5),
@@ -127,10 +130,49 @@ exports.getDashboardStats = async (req, res) => {
       Admission.countDocuments({ status: { $in: ['SUBMITTED', 'UNDER_REVIEW', 'Pending'] } }),
       BookIssue.countDocuments({ status: 'OVERDUE' }),
       AdminComplaint.countDocuments({ status: { $in: ['OPEN', 'IN_PROGRESS'] }, priority: { $in: ['HIGH', 'CRITICAL', 'Urgent'] } }),
+      User.countDocuments({
+        role: 'PARENT',
+        $or: [
+          { parentApprovalStatus: 'PENDING' },
+          { parentApproved: { $ne: true }, parentApprovalStatus: { $nin: ['APPROVED', 'REJECTED'] } },
+        ],
+      }),
+      User.countDocuments({
+        accountApprovalStatus: 'PENDING',
+        role: { $in: ['STUDENT', 'TEACHER', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
+      }),
+      LeaveRequest.countDocuments({ status: 'PENDING_APPROVAL' }),
       InstitutionSetting.findOne().lean(),
     ]);
 
     const systemAlerts = [];
+    if (pendingParentsCount > 0) {
+      systemAlerts.push({
+        id: 'parent-approvals-pending',
+        severity: 'warning',
+        title: `${pendingParentsCount} Pending Parent Approval${pendingParentsCount > 1 ? 's' : ''}`,
+        description: 'Parents awaiting portal verification and student linking.',
+        route: '/approvals/parents',
+      });
+    }
+    if (pendingAccountApprovalsCount > 0) {
+      systemAlerts.push({
+        id: 'account-approvals-pending',
+        severity: 'warning',
+        title: `${pendingAccountApprovalsCount} Pending Account Approval${pendingAccountApprovalsCount > 1 ? 's' : ''}`,
+        description: 'Registered staff or student accounts awaiting institution approval.',
+        route: '/admin/users',
+      });
+    }
+    if (pendingLeavesCount > 0) {
+      systemAlerts.push({
+        id: 'leave-requests-pending',
+        severity: 'warning',
+        title: `${pendingLeavesCount} Pending Leave Request${pendingLeavesCount > 1 ? 's' : ''}`,
+        description: 'Staff or student leave applications waiting for action.',
+        route: '/leave/requests',
+      });
+    }
     if (highPriorityComplaintsCount > 0) {
       systemAlerts.push({
         id: 'complaints-urgent',
@@ -179,6 +221,9 @@ exports.getDashboardStats = async (req, res) => {
           activeComplaints: complaintCount,
           criticalAlertsCount: highPriorityComplaintsCount,
           pendingAdmissionsCount,
+          pendingParentsCount,
+          pendingAccountApprovalsCount,
+          pendingLeavesCount,
           overdueBooksCount,
           totalBooks: bookCount,
           activeResidents: residentCount,
@@ -326,8 +371,9 @@ exports.approveAndLinkParent = async (req, res) => {
 
       emitRealtimeEvent({
         event: 'parent_approval_updated',
-        roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN', 'ADMIN'],
+        roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN'],
         emails: [parentUser.email],
+        institutionId: parentUser.institutionId,
         data: {
           action: parentUser.parentApprovalStatus,
           parentId: parentUser._id,
@@ -401,8 +447,9 @@ exports.approveAndLinkParent = async (req, res) => {
 
     emitRealtimeEvent({
       event: 'parent_approval_updated',
-      roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN', 'ADMIN'],
+      roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN'],
       emails: [parentUser.email, student.email],
+      institutionId: parentUser.institutionId,
       data: {
         action: 'APPROVED',
         parentId: parentUser._id,
@@ -1321,7 +1368,8 @@ exports.getAnalytics = async (req, res) => {
 exports.globalSearch = async (req, res) => {
   try {
     const rawQ = String(req.query.q || '').trim();
-    if (!rawQ) {
+    const role = req.user?.role || 'STUDENT';
+    if (!rawQ || (role === 'SUPER_ADMIN' && !req.tenantId)) {
       return res.status(200).json({
         success: true,
         data: { students: [], teachers: [], books: [], notices: [], departments: [] },
@@ -1329,8 +1377,7 @@ exports.globalSearch = async (req, res) => {
     }
 
     const regex = { $regex: rawQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
-    const role = req.user?.role || 'STUDENT';
-    const canViewStudents = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'].includes(role);
+    const canViewStudents = ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'].includes(role);
 
     const [students, teachers, books, notices, departments] = await Promise.all([
       canViewStudents

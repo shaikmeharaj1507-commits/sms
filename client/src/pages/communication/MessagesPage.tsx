@@ -15,7 +15,7 @@ import {
   GraduationCap
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import API from '../../services/api';
+import API, { getAccessToken } from '../../services/api';
 
 interface MessageItem {
   _id: string;
@@ -191,11 +191,26 @@ export const MessagesPage: React.FC = () => {
   // Real-time SSE live stream + 3s silent sync fallback
   useEffect(() => {
     if (!isStaff && !isParent) return;
-    const token = localStorage.getItem('token');
     const baseUrl = String(API.defaults.baseURL || '/api/v1').replace(/\/$/, '');
     let es: EventSource | null = null;
+    let activeToken: string | null = null;
 
-    if (token) {
+    const connectStream = () => {
+      const token = getAccessToken();
+      if (!token) {
+        if (es) {
+          es.close();
+          es = null;
+          activeToken = null;
+        }
+        return;
+      }
+      if (es && activeToken === token) return;
+      if (es) {
+        es.close();
+        es = null;
+      }
+      activeToken = token;
       try {
         es = new EventSource(`${baseUrl}/communication/stream?token=${encodeURIComponent(token)}`);
         es.addEventListener('message', (event: MessageEvent) => {
@@ -230,7 +245,10 @@ export const MessagesPage: React.FC = () => {
           } catch {}
         });
       } catch {}
-    }
+    };
+
+    connectStream();
+    window.addEventListener('eduos_auth_token_ready', connectStream);
 
     const pollTimer = setInterval(() => {
       if (activeStudentRef.current) {
@@ -239,6 +257,7 @@ export const MessagesPage: React.FC = () => {
     }, 3000);
 
     return () => {
+      window.removeEventListener('eduos_auth_token_ready', connectStream);
       if (es) es.close();
       clearInterval(pollTimer);
     };

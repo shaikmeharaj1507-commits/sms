@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
@@ -14,11 +14,36 @@ import {
   Search,
   Filter,
   RotateCcw,
+  Paperclip,
+  FileText,
+  Download,
+  Save,
+  Pencil,
+  MessageSquareReply,
+  X,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { markAlertIdsSeen } from '../../utils/notificationState';
+
+interface PlatformAttachment {
+  name: string;
+  mimeType: string;
+  size: number;
+  dataUrl: string;
+}
+
+interface PlatformReply {
+  _id?: string;
+  senderName: string;
+  senderEmail?: string;
+  senderRole: string;
+  institutionName?: string;
+  message: string;
+  attachments?: PlatformAttachment[];
+  createdAt: string;
+}
 
 interface PlatformNoticeItem {
   _id: string;
@@ -27,6 +52,7 @@ interface PlatformNoticeItem {
   category: 'PAYMENT_DUE' | 'ACCESS_WARNING' | 'SUBSCRIPTION' | 'SUPPORT' | 'GENERAL' | 'ANNOUNCEMENT';
   priority: 'Normal' | 'Important' | 'Urgent';
   direction: 'SUPER_ADMIN_TO_SCHOOL' | 'SCHOOL_TO_SUPER_ADMIN';
+  isDraft?: boolean;
   senderName: string;
   senderEmail: string;
   senderRole: string;
@@ -34,13 +60,64 @@ interface PlatformNoticeItem {
   targetInstitutionName?: string;
   targetInstitutionCode?: string;
   targetAllInstitutions?: boolean;
-  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  status: 'DRAFT' | 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  attachments?: PlatformAttachment[];
+  replies?: PlatformReply[];
   createdAt: string;
+  updatedAt?: string;
+}
+
+const MAX_FILES = 5;
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+function formatFileSize(bytes: number) {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function readSelectedFiles(
+  fileList: FileList | null,
+  existing: PlatformAttachment[]
+): Promise<{ next: PlatformAttachment[]; error?: string }> {
+  if (!fileList || fileList.length === 0) return { next: existing };
+  const files = Array.from(fileList);
+  if (existing.length + files.length > MAX_FILES) {
+    return {
+      next: existing,
+      error: `You can attach up to ${MAX_FILES} files per message.`,
+    };
+  }
+
+  const loaded: PlatformAttachment[] = [];
+  for (const file of files) {
+    if (file.size > MAX_FILE_BYTES) {
+      return {
+        next: existing,
+        error: `"${file.name}" exceeds the 2 MB file size limit.`,
+      };
+    }
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error(`Could not read "${file.name}".`));
+      reader.readAsDataURL(file);
+    });
+    loaded.push({
+      name: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      size: file.size,
+      dataUrl,
+    });
+  }
+
+  return { next: [...existing, ...loaded] };
 }
 
 export const PlatformNoticeBoardPage: React.FC = () => {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const composerFileRef = useRef<HTMLInputElement>(null);
 
   const [notices, setNotices] = useState<PlatformNoticeItem[]>([]);
   const [institutions, setInstitutions] = useState<Array<{ _id: string; name: string; code: string }>>([]);
@@ -50,9 +127,17 @@ export const PlatformNoticeBoardPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
-  const [summary, setSummary] = useState({ total: 0, open: 0, toSchools: 0, fromSchools: 0, paymentDue: 0 });
+  const [summary, setSummary] = useState({
+    total: 0,
+    open: 0,
+    toSchools: 0,
+    fromSchools: 0,
+    paymentDue: 0,
+    drafts: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   const [form, setForm] = useState({
@@ -62,6 +147,13 @@ export const PlatformNoticeBoardPage: React.FC = () => {
     title: '',
     message: '',
   });
+  const [formAttachments, setFormAttachments] = useState<PlatformAttachment[]>([]);
+
+  // Per-notice reply composer state
+  const [openReplyNoticeId, setOpenReplyNoticeId] = useState<string | null>(null);
+  const [replyTextMap, setReplyTextMap] = useState<Record<string, string>>({});
+  const [replyFilesMap, setReplyFilesMap] = useState<Record<string, PlatformAttachment[]>>({});
+  const [sendingReplyId, setSendingReplyId] = useState<string | null>(null);
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ type, msg });
@@ -86,9 +178,12 @@ export const PlatformNoticeBoardPage: React.FC = () => {
       });
       const loadedNotices: PlatformNoticeItem[] = res.data?.notices || [];
       setNotices(loadedNotices);
-      if (loadedNotices.length > 0) {
+      const publishedIds = loadedNotices
+        .filter((n) => !n.isDraft && n.status !== 'DRAFT')
+        .map((n) => n._id);
+      if (publishedIds.length > 0) {
         const userKey = user?._id || user?.email || user?.role || 'default';
-        markAlertIdsSeen('platform', loadedNotices.map((n) => n._id), userKey, true);
+        markAlertIdsSeen('platform', publishedIds, userKey, true);
       }
       if (res.data?.summary) {
         setSummary(res.data.summary);
@@ -131,8 +226,44 @@ export const PlatformNoticeBoardPage: React.FC = () => {
     fetchNotices();
   });
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const resetComposer = () => {
+    setEditingDraftId(null);
+    setForm({
+      targetInstitutionId: 'ALL',
+      category: isSuperAdmin ? 'PAYMENT_DUE' : 'SUPPORT',
+      priority: 'Important',
+      title: '',
+      message: '',
+    });
+    setFormAttachments([]);
+    if (composerFileRef.current) {
+      composerFileRef.current.value = '';
+    }
+  };
+
+  const handleComposerFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    try {
+      const { next, error } = await readSelectedFiles(e.target.files, formAttachments);
+      if (error) showToast(error, 'error');
+      setFormAttachments(next);
+    } catch (err: any) {
+      showToast(err?.message || 'Could not attach selected file.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const submitNotice = async (saveAsDraft: boolean) => {
+    if (saveAsDraft) {
+      if (!form.title.trim() && !form.message.trim() && formAttachments.length === 0) {
+        showToast('Enter a title, message, or attachment before saving a draft.', 'error');
+        return;
+      }
+    } else if (!form.title.trim() || (!form.message.trim() && formAttachments.length === 0)) {
+      showToast('Subject title and either message text or an attachment are required.', 'error');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = isSuperAdmin
@@ -143,23 +274,65 @@ export const PlatformNoticeBoardPage: React.FC = () => {
             priority: form.priority,
             targetAllInstitutions: form.targetInstitutionId === 'ALL',
             targetInstitutionId: form.targetInstitutionId === 'ALL' ? null : form.targetInstitutionId,
+            attachments: formAttachments,
+            isDraft: saveAsDraft,
+            publish: !saveAsDraft,
           }
         : {
             title: form.title,
             message: form.message,
             category: form.category,
             priority: form.priority,
+            attachments: formAttachments,
+            isDraft: saveAsDraft,
+            publish: !saveAsDraft,
           };
 
-      const res = await API.post('/platform-notices', payload);
-      showToast(res.data?.message || 'Notice dispatched successfully.');
-      setForm((prev) => ({ ...prev, title: '', message: '' }));
+      const res = editingDraftId
+        ? await API.put(`/platform-notices/${editingDraftId}`, payload)
+        : await API.post('/platform-notices', payload);
+
+      showToast(
+        res.data?.message ||
+          (saveAsDraft ? 'Draft saved privately.' : 'Notice dispatched successfully.')
+      );
+      resetComposer();
       window.dispatchEvent(new Event('eduos_platform_notices_updated'));
       await fetchNotices();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to send notice.', 'error');
+      showToast(err.response?.data?.message || 'Failed to save notice.', 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitNotice(false);
+  };
+
+  const handleEditDraft = (notice: PlatformNoticeItem) => {
+    setEditingDraftId(notice._id);
+    setForm({
+      targetInstitutionId: notice.targetAllInstitutions ? 'ALL' : notice.targetInstitutionId || 'ALL',
+      category: notice.category,
+      priority: notice.priority,
+      title: notice.title === 'Untitled Draft Notice' ? '' : notice.title,
+      message: notice.message || '',
+    });
+    setFormAttachments(notice.attachments || []);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePublishDraft = async (id: string) => {
+    try {
+      const res = await API.put(`/platform-notices/${id}`, { publish: true, isDraft: false });
+      showToast(res.data?.message || 'Draft sent successfully.');
+      if (editingDraftId === id) resetComposer();
+      window.dispatchEvent(new Event('eduos_platform_notices_updated'));
+      await fetchNotices();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Could not dispatch draft.', 'error');
     }
   };
 
@@ -175,10 +348,50 @@ export const PlatformNoticeBoardPage: React.FC = () => {
     try {
       await API.delete(`/platform-notices/${id}`);
       showToast('Platform notice removed.');
+      if (editingDraftId === id) resetComposer();
       window.dispatchEvent(new Event('eduos_platform_notices_updated'));
       await fetchNotices();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Could not remove notice.', 'error');
+    }
+  };
+
+  const handleReplyFilesChange = async (noticeId: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const existing = replyFilesMap[noticeId] || [];
+    try {
+      const { next, error } = await readSelectedFiles(e.target.files, existing);
+      if (error) showToast(error, 'error');
+      setReplyFilesMap((prev) => ({ ...prev, [noticeId]: next }));
+    } catch (err: any) {
+      showToast(err?.message || 'Could not attach selected file.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleSendReply = async (noticeId: string) => {
+    const msg = (replyTextMap[noticeId] || '').trim();
+    const files = replyFilesMap[noticeId] || [];
+    if (!msg && files.length === 0) {
+      showToast('Write a reply or attach a file before sending.', 'error');
+      return;
+    }
+
+    setSendingReplyId(noticeId);
+    try {
+      await API.post(`/platform-notices/${noticeId}/replies`, {
+        message: msg,
+        attachments: files,
+      });
+      setReplyTextMap((prev) => ({ ...prev, [noticeId]: '' }));
+      setReplyFilesMap((prev) => ({ ...prev, [noticeId]: [] }));
+      showToast('Reply sent.');
+      window.dispatchEvent(new Event('eduos_platform_notices_updated'));
+      await fetchNotices();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to send reply.', 'error');
+    } finally {
+      setSendingReplyId(null);
     }
   };
 
@@ -205,8 +418,8 @@ export const PlatformNoticeBoardPage: React.FC = () => {
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
             {isSuperAdmin
-              ? 'Two-way channel for subscription payment reminders, access alerts & incoming school requests — strictly separate from school-internal campus notices'
-              : 'Dedicated two-way channel between your school and Platform Super Admin (completely separate from your internal Student/Parent/Staff circulars)'}
+              ? 'Two-way channel with threaded replies, private drafts & file attachments — strictly isolated from school-internal campus notices'
+              : 'Dedicated two-way channel between your school and Platform Super Admin with replies, drafts & file attachments'}
           </p>
         </div>
 
@@ -223,6 +436,17 @@ export const PlatformNoticeBoardPage: React.FC = () => {
           <span className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800">
             From Schools: <strong>{summary.fromSchools}</strong>
           </span>
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === 'DRAFT' ? 'ALL' : 'DRAFT')}
+            className={`px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+              statusFilter === 'DRAFT'
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            Drafts: <strong>{summary.drafts}</strong>
+          </button>
         </div>
       </div>
 
@@ -230,8 +454,20 @@ export const PlatformNoticeBoardPage: React.FC = () => {
         {/* Composer Card */}
         <div className="lg:col-span-5">
           <ElevatedCard
-            title={isSuperAdmin ? 'Send Platform Notice to School(s)' : 'Send Request / Billing Proof to Super Admin'}
-            subtitle={isSuperAdmin ? 'Notify unpaid or expiring schools or broadcast updates' : 'Message the platform owner directly'}
+            title={
+              editingDraftId
+                ? 'Edit Saved Draft'
+                : isSuperAdmin
+                  ? 'Send Platform Notice to School(s)'
+                  : 'Send Request / Billing Proof to Super Admin'
+            }
+            subtitle={
+              editingDraftId
+                ? 'Update your private draft, attach files, save again or dispatch now'
+                : isSuperAdmin
+                  ? 'Notify unpaid or expiring schools, save drafts, or attach documents'
+                  : 'Message the platform owner directly with supporting files or drafts'
+            }
           >
             <form onSubmit={handleSend} className="space-y-3.5 text-xs mt-2">
               {isSuperAdmin && (
@@ -266,12 +502,14 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                         <option value="ACCESS_WARNING">Access Suspension Warning</option>
                         <option value="SUBSCRIPTION">Subscription Renewal</option>
                         <option value="ANNOUNCEMENT">Platform Announcement</option>
+                        <option value="GENERAL">General Notice</option>
                       </>
                     ) : (
                       <>
                         <option value="SUBSCRIPTION">Subscription / Payment Proof</option>
                         <option value="SUPPORT">Technical Support Request</option>
                         <option value="ANNOUNCEMENT">General Inquiry</option>
+                        <option value="GENERAL">General</option>
                       </>
                     )}
                   </select>
@@ -295,7 +533,6 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                 <label className="block font-bold text-slate-700 mb-1">Subject / Title *</label>
                 <input
                   type="text"
-                  required
                   placeholder={isSuperAdmin ? 'e.g. Monthly Subscription Renewal Pending' : 'e.g. Yearly Plan UTR Payment Confirmation'}
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -304,10 +541,9 @@ export const PlatformNoticeBoardPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Message Details *</label>
+                <label className="block font-bold text-slate-700 mb-1">Message Details</label>
                 <textarea
                   rows={4}
-                  required
                   placeholder="Write your notification details..."
                   value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
@@ -315,9 +551,99 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                 />
               </div>
 
-              <PillButton type="submit" variant="green" size="md" className="w-full" disabled={submitting} icon={<Send className="w-4 h-4" />}>
-                {submitting ? 'Sending...' : isSuperAdmin ? 'Dispatch Notice to School' : 'Send to Super Admin'}
-              </PillButton>
+              {/* File Attachments */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-slate-700 flex items-center gap-1.5">
+                    <Paperclip className="w-3.5 h-3.5 text-slate-500" />
+                    Attachments ({formAttachments.length}/{MAX_FILES})
+                  </label>
+                  <span className="text-[10px] font-semibold text-slate-400">PDF, Images, Docs up to 2 MB each</span>
+                </div>
+
+                <input
+                  ref={composerFileRef}
+                  type="file"
+                  multiple
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.csv,.txt,.xls,.xlsx"
+                  onChange={handleComposerFilesChange}
+                  className="hidden"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => composerFileRef.current?.click()}
+                  disabled={formAttachments.length >= MAX_FILES}
+                  className="w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Paperclip className="w-3.5 h-3.5" />
+                  <span>Attach File(s)</span>
+                </button>
+
+                {formAttachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {formAttachments.map((att, idx) => (
+                      <div
+                        key={`${att.name}-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 max-w-full"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="truncate max-w-[150px]">{att.name}</span>
+                        <span className="text-[10px] text-slate-400 shrink-0">({formatFileSize(att.size)})</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormAttachments((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                          title="Remove file"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <PillButton
+                  type="submit"
+                  variant="green"
+                  size="md"
+                  className="flex-1"
+                  disabled={submitting}
+                  icon={<Send className="w-4 h-4" />}
+                >
+                  {submitting
+                    ? 'Sending...'
+                    : editingDraftId
+                      ? 'Send Draft Now'
+                      : isSuperAdmin
+                        ? 'Dispatch Notice'
+                        : 'Send to Super Admin'}
+                </PillButton>
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void submitNotice(true)}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{editingDraftId ? 'Update Draft' : 'Save Draft'}</span>
+                </button>
+
+                {editingDraftId && (
+                  <button
+                    type="button"
+                    onClick={resetComposer}
+                    className="px-3 py-2.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
             </form>
           </ElevatedCard>
         </div>
@@ -326,27 +652,57 @@ export const PlatformNoticeBoardPage: React.FC = () => {
         <div className="lg:col-span-7 space-y-4">
           <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <div className="inline-flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
                 <button
                   type="button"
-                  onClick={() => setDirectionFilter('ALL')}
-                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'ALL' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
+                  onClick={() => {
+                    setDirectionFilter('ALL');
+                    if (statusFilter === 'DRAFT') setStatusFilter('ALL');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${
+                    directionFilter === 'ALL' && statusFilter !== 'DRAFT'
+                      ? 'bg-white shadow-2xs text-slate-900'
+                      : 'text-slate-600'
+                  }`}
                 >
                   All ({summary.total})
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDirectionFilter('SUPER_ADMIN_TO_SCHOOL')}
-                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'SUPER_ADMIN_TO_SCHOOL' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
+                  onClick={() => {
+                    setDirectionFilter('SUPER_ADMIN_TO_SCHOOL');
+                    if (statusFilter === 'DRAFT') setStatusFilter('ALL');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${
+                    directionFilter === 'SUPER_ADMIN_TO_SCHOOL' && statusFilter !== 'DRAFT'
+                      ? 'bg-white shadow-2xs text-slate-900'
+                      : 'text-slate-600'
+                  }`}
                 >
                   {isSuperAdmin ? `Sent to Schools (${summary.toSchools})` : `From Super Admin (${summary.toSchools})`}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDirectionFilter('SCHOOL_TO_SUPER_ADMIN')}
-                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'SCHOOL_TO_SUPER_ADMIN' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
+                  onClick={() => {
+                    setDirectionFilter('SCHOOL_TO_SUPER_ADMIN');
+                    if (statusFilter === 'DRAFT') setStatusFilter('ALL');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${
+                    directionFilter === 'SCHOOL_TO_SUPER_ADMIN' && statusFilter !== 'DRAFT'
+                      ? 'bg-white shadow-2xs text-slate-900'
+                      : 'text-slate-600'
+                  }`}
                 >
                   {isSuperAdmin ? `From Schools (${summary.fromSchools})` : `Sent by School (${summary.fromSchools})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter(statusFilter === 'DRAFT' ? 'ALL' : 'DRAFT')}
+                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${
+                    statusFilter === 'DRAFT' ? 'bg-white shadow-2xs text-amber-800' : 'text-slate-600'
+                  }`}
+                >
+                  Drafts ({summary.drafts})
                 </button>
               </div>
 
@@ -368,7 +724,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search notice, school, code..."
+                  placeholder="Search notice, reply, school..."
                   className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white font-semibold text-slate-800 outline-none focus:border-emerald-500"
                 />
               </div>
@@ -412,6 +768,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                 aria-label="Filter by status"
               >
                 <option value="ALL">All Statuses</option>
+                <option value="DRAFT">Drafts Only</option>
                 <option value="OPEN">Open</option>
                 <option value="ACKNOWLEDGED">Acknowledged</option>
                 <option value="RESOLVED">Resolved</option>
@@ -449,18 +806,32 @@ export const PlatformNoticeBoardPage: React.FC = () => {
           ) : (
             notices.map((n) => {
               const fromSA = n.direction === 'SUPER_ADMIN_TO_SCHOOL';
+              const isDraftNotice = Boolean(n.isDraft) || n.status === 'DRAFT';
+              const canAuthorEdit = (isSuperAdmin && fromSA) || (!isSuperAdmin && !fromSA);
+              const replies = n.replies || [];
+              const attachments = n.attachments || [];
+              const replyFiles = replyFilesMap[n._id] || [];
+              const isReplyOpen = openReplyNoticeId === n._id || replies.length > 0;
+
               return (
-                <ElevatedCard key={n._id} className="space-y-3">
+                <ElevatedCard key={n._id} className={`space-y-3 ${isDraftNotice ? 'border-amber-300/90 bg-amber-50/20' : ''}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {isDraftNotice && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                            <Save className="w-3 h-3" /> DRAFT (Private)
+                          </span>
+                        )}
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
                             fromSA ? 'bg-slate-900 text-white' : 'bg-blue-100 text-blue-800'
                           }`}
                         >
                           {fromSA ? <ShieldCheck className="w-3 h-3 text-emerald-400" /> : <Building2 className="w-3 h-3" />}
-                          {fromSA ? 'Super Admin → School' : `${n.targetInstitutionName || 'School'} → Super Admin`}
+                          {fromSA
+                            ? `Super Admin → ${n.targetAllInstitutions ? 'All Schools' : n.targetInstitutionName || 'School'}`
+                            : `${n.targetInstitutionName || 'School'} → Super Admin`}
                         </span>
                         <Badge variant={n.priority === 'Urgent' || n.category === 'PAYMENT_DUE' ? 'amber' : 'green'}>
                           {n.category} • {n.priority}
@@ -475,26 +846,81 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                     </div>
 
                     <span className="text-[10px] font-bold text-slate-400">
-                      {new Date(n.createdAt).toLocaleString('en-IN')}
+                      {new Date(n.updatedAt || n.createdAt).toLocaleString('en-IN')}
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{n.message}</p>
+                  {n.message && (
+                    <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{n.message}</p>
+                  )}
+
+                  {/* Notice Attachments */}
+                  {attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {attachments.map((att, idx) => (
+                        <a
+                          key={`${att.name}-${idx}`}
+                          href={att.dataUrl}
+                          download={att.name}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-bold text-slate-700 transition-colors"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span className="truncate max-w-[180px]">{att.name}</span>
+                          <span className="text-[10px] text-slate-400">({formatFileSize(att.size)})</span>
+                          <Download className="w-3 h-3 text-slate-500 shrink-0" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
                     <span className="text-slate-500 font-semibold">
                       By {n.senderName} ({n.senderEmail}) • Status: <strong className="text-slate-800">{n.status}</strong>
                     </span>
-                    <div className="flex items-center gap-2">
-                      {n.status !== 'RESOLVED' && (
-                        <button
-                          type="button"
-                          onClick={() => handleStatusChange(n._id, n.status === 'OPEN' ? 'ACKNOWLEDGED' : 'RESOLVED')}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold cursor-pointer"
-                        >
-                          {n.status === 'OPEN' ? 'Acknowledge' : 'Mark Resolved'}
-                        </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isDraftNotice && canAuthorEdit ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleEditDraft(n)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" /> Edit Draft
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handlePublishDraft(n._id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                          >
+                            <Send className="w-3 h-3" /> Send Now
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenReplyNoticeId(openReplyNoticeId === n._id ? null : n._id)
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold cursor-pointer"
+                          >
+                            <MessageSquareReply className="w-3.5 h-3.5" />
+                            <span>Reply ({replies.length})</span>
+                          </button>
+                          {n.status !== 'RESOLVED' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleStatusChange(n._id, n.status === 'OPEN' ? 'ACKNOWLEDGED' : 'RESOLVED')
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold cursor-pointer"
+                            >
+                              {n.status === 'OPEN' ? 'Acknowledge' : 'Mark Resolved'}
+                            </button>
+                          )}
+                        </>
                       )}
+
                       {(isSuperAdmin || !fromSA) && (
                         <button
                           type="button"
@@ -507,6 +933,135 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                       )}
                     </div>
                   </div>
+
+                  {/* Replies Thread + Inline Reply Box */}
+                  {!isDraftNotice && isReplyOpen && (
+                    <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                      {replies.length > 0 && (
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                          {replies.map((reply, rIdx) => {
+                            const replyFromSA = reply.senderRole === 'SUPER_ADMIN';
+                            return (
+                              <div
+                                key={reply._id || `reply-${rIdx}`}
+                                className={`p-2.5 rounded-xl border text-xs ${
+                                  replyFromSA
+                                    ? 'bg-slate-50 border-slate-200'
+                                    : 'bg-blue-50/50 border-blue-200/80'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span
+                                      className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                                        replyFromSA ? 'bg-slate-900 text-white' : 'bg-blue-100 text-blue-800'
+                                      }`}
+                                    >
+                                      {replyFromSA
+                                        ? 'Super Admin'
+                                        : reply.institutionName || 'School Admin'}
+                                    </span>
+                                    <span className="font-bold text-slate-800">{reply.senderName}</span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-400 font-semibold">
+                                    {new Date(reply.createdAt).toLocaleString('en-IN')}
+                                  </span>
+                                </div>
+                                {reply.message && (
+                                  <p className="text-slate-700 whitespace-pre-wrap leading-relaxed">
+                                    {reply.message}
+                                  </p>
+                                )}
+                                {reply.attachments && reply.attachments.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 mt-2">
+                                    {reply.attachments.map((att, aIdx) => (
+                                      <a
+                                        key={`${att.name}-${aIdx}`}
+                                        href={att.dataUrl}
+                                        download={att.name}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-700 hover:border-emerald-400"
+                                      >
+                                        <FileText className="w-3 h-3 text-emerald-600" />
+                                        <span className="truncate max-w-[140px]">{att.name}</span>
+                                        <Download className="w-2.5 h-2.5 text-slate-400" />
+                                      </a>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Quick Reply Input */}
+                      <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-2">
+                        <textarea
+                          rows={2}
+                          placeholder={
+                            isSuperAdmin
+                              ? 'Write a reply to this institution...'
+                              : 'Write a reply to Platform Super Admin...'
+                          }
+                          value={replyTextMap[n._id] || ''}
+                          onChange={(e) =>
+                            setReplyTextMap((prev) => ({ ...prev, [n._id]: e.target.value }))
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:border-emerald-500"
+                        />
+
+                        {replyFiles.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {replyFiles.map((att, idx) => (
+                              <span
+                                key={`${att.name}-${idx}`}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-bold text-slate-700"
+                              >
+                                <FileText className="w-3 h-3 text-emerald-600" />
+                                <span className="truncate max-w-[130px]">{att.name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setReplyFilesMap((prev) => ({
+                                      ...prev,
+                                      [n._id]: (prev[n._id] || []).filter((_, i) => i !== idx),
+                                    }))
+                                  }
+                                  className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                            <Paperclip className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Attach ({replyFiles.length}/{MAX_FILES})</span>
+                            <input
+                              type="file"
+                              multiple
+                              accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.csv,.txt,.xls,.xlsx"
+                              onChange={(e) => void handleReplyFilesChange(n._id, e)}
+                              className="hidden"
+                            />
+                          </label>
+
+                          <button
+                            type="button"
+                            disabled={sendingReplyId === n._id}
+                            onClick={() => void handleSendReply(n._id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>{sendingReplyId === n._id ? 'Sending...' : 'Send Reply'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </ElevatedCard>
               );
             })

@@ -49,7 +49,12 @@ router.get('/stream', async (req, res) => {
 
     const onEvent = (payload) => {
       if (!payload) return;
-      if (userRole !== 'SUPER_ADMIN') {
+      if (userRole === 'SUPER_ADMIN') {
+        // Super Admin only receives platform-level events explicitly targeted to SUPER_ADMIN (never school wildcard '*')
+        if (!payload.roles.includes('SUPER_ADMIN')) {
+          return;
+        }
+      } else {
         const allowBroadcast = payload.data?.targetAllInstitutions === true;
         if (
           !allowBroadcast &&
@@ -60,8 +65,7 @@ router.get('/stream', async (req, res) => {
       }
       const roleMatch =
         payload.roles.includes('*') ||
-        payload.roles.includes(userRole) ||
-        userRole === 'SUPER_ADMIN';
+        payload.roles.includes(userRole);
       const emailMatch =
         payload.emails.includes(userEmail) ||
         (childEmail && payload.emails.includes(childEmail));

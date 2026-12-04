@@ -157,7 +157,7 @@ exports.assignFeePlan = async (req, res) => {
     await invoice.save();
     emitRealtimeEvent({
       event: 'finance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'],
       emails: matchedStudent?.email ? [matchedStudent.email, matchedStudent.parentEmail] : [],
       data: { invoiceNumber },
     });
@@ -210,7 +210,7 @@ exports.createFeeStructure = async (req, res) => {
     });
     emitRealtimeEvent({
       event: 'finance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT', 'STUDENT', 'PARENT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT', 'STUDENT', 'PARENT'],
       data: { structureId: structure._id, gradeClass: structure.gradeClass },
     });
     res.status(201).json({ success: true, message: 'Fee structure uploaded successfully!', data: structure });
@@ -341,7 +341,7 @@ exports.collectPayment = async (req, res) => {
 
     emitRealtimeEvent({
       event: 'finance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'],
       emails: matchedStudent?.email ? [matchedStudent.email, matchedStudent.parentEmail] : [],
       data: { receiptNumber },
     });
@@ -623,7 +623,7 @@ exports.grantScholarship = async (req, res) => {
 
     emitRealtimeEvent({
       event: 'finance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'],
       data: { scholarshipId: scholarship._id },
     });
 
@@ -689,7 +689,7 @@ exports.createExpense = async (req, res) => {
     await expense.save();
     emitRealtimeEvent({
       event: 'finance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'],
       data: { voucherNumber },
     });
     res.status(201).json({ success: true, message: `Expense recorded with voucher #${voucherNumber}!`, data: expense });
@@ -703,7 +703,7 @@ exports.approveExpense = async (req, res) => {
     const expense = await Expense.findByIdAndUpdate(req.params.id, { status: 'APPROVED' }, { new: true });
     emitRealtimeEvent({
       event: 'finance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'],
       data: { expenseId: req.params.id },
     });
     res.status(200).json({ success: true, message: 'Voucher approved.', data: expense });

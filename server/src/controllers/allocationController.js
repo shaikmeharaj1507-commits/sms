@@ -274,7 +274,7 @@ exports.createAllocation = async (req, res, next) => {
     });
     emitRealtimeEvent({
       event: 'allocation_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
       emails: [teacherEmail],
       data: { allocationId: allocation._id, className: allocation.className, section: allocation.section },
     });

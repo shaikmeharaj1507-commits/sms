@@ -130,6 +130,7 @@ export const RoleUserManagementPage: React.FC = () => {
         remark: prompt || '',
       });
       triggerToast(res.data?.message || `Account ${action.toLowerCase()}d.`);
+      window.dispatchEvent(new Event('eduos_account_approvals_changed'));
       fetchUsers();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to review account request.');

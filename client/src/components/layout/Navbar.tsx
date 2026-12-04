@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { User } from '../../types';
 import API from '../../services/api';
 import { getSeenAlertIds, markAlertIdsSeen } from '../../utils/notificationState';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 interface NavbarProps {
   user: User | null;
@@ -26,6 +27,7 @@ interface NavAlertItem {
   badge?: string;
   status?: string;
   isRead?: boolean;
+  route?: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
@@ -47,9 +49,15 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const roleUpper = String(user?.role || '').toUpperCase();
+  const isSuperAdmin = roleUpper === 'SUPER_ADMIN';
+  const isApprovalManager = roleUpper === 'INSTITUTION_ADMIN' || roleUpper === 'PRINCIPAL';
   const userKey = user?._id || user?.email || user?.role || 'default';
-  const noticesTargetRoute = isSuperAdmin ? '/super-admin/notices' : '/communication/notices';
+  const noticesTargetRoute = isSuperAdmin
+    ? '/super-admin/notices'
+    : roleUpper === 'INSTITUTION_ADMIN'
+      ? '/admin/communication'
+      : '/communication/notices';
 
   const fetchAlertsAndCount = useCallback(async () => {
     if (!user) return;
@@ -109,30 +117,119 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
 
     const requestHeaders = requestedTenant ? { 'X-Institution-Id': requestedTenant } : undefined;
     try {
-      const [countRes, listRes] = await Promise.allSettled([
+      const [countRes, listRes, parentRes, usersRes, leavesRes, platformRes] = await Promise.allSettled([
         API.get('/notices/unread-count', { headers: requestHeaders }),
         API.get('/notices', { headers: requestHeaders }),
+        isApprovalManager ? API.get('/admin/parent-approvals', { headers: requestHeaders }) : Promise.resolve(null),
+        isApprovalManager ? API.get('/admin/users', { headers: requestHeaders }) : Promise.resolve(null),
+        isApprovalManager ? API.get('/leaves', { headers: requestHeaders }) : Promise.resolve(null),
+        isApprovalManager ? API.get('/platform-notices', { headers: requestHeaders }) : Promise.resolve(null),
       ]);
       if (!isCurrentRequest()) return;
+
+      const approvalAlerts: NavAlertItem[] = [];
+      let pendingApprovalCount = 0;
+
+      if (isApprovalManager && parentRes.status === 'fulfilled' && parentRes.value) {
+        const pendingParents: any[] = parentRes.value.data?.pending || [];
+        pendingApprovalCount += pendingParents.length;
+        pendingParents.slice(0, 4).forEach((p) => {
+          approvalAlerts.push({
+            _id: `parent-approval-${p._id}`,
+            title: `Parent Approval: ${p.name}`,
+            subtitle: p.requestedStudentName
+              ? `Child: ${p.requestedStudentName}${p.requestedGrade ? ` (${p.requestedGrade})` : ''} • ${p.email}`
+              : `${p.email} • Verify & link student`,
+            badge: 'PARENT APPROVAL',
+            status: 'PENDING',
+            route: '/approvals/parents',
+          });
+        });
+      }
+
+      if (isApprovalManager && usersRes.status === 'fulfilled' && usersRes.value) {
+        const allUsers: any[] = usersRes.value.data?.data || [];
+        const pendingUsers = allUsers.filter(
+          (u) =>
+            u.accountApprovalStatus === 'PENDING' &&
+            !['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PARENT'].includes(String(u.role || '').toUpperCase())
+        );
+        pendingApprovalCount += pendingUsers.length;
+        pendingUsers.slice(0, 4).forEach((u) => {
+          approvalAlerts.push({
+            _id: `account-approval-${u._id}`,
+            title: `${u.role} Account Approval: ${u.name}`,
+            subtitle: `${u.email} • Awaiting institution approval`,
+            badge: 'ACCOUNT APPROVAL',
+            status: 'PENDING',
+            route: '/admin/users',
+          });
+        });
+      }
+
+      if (isApprovalManager && leavesRes.status === 'fulfilled' && leavesRes.value) {
+        const leavesList: any[] = leavesRes.value.data?.leaves || leavesRes.value.data?.data || [];
+        const pendingLeaves = leavesList.filter((l) => l.status === 'PENDING_APPROVAL');
+        pendingApprovalCount += pendingLeaves.length;
+        pendingLeaves.slice(0, 3).forEach((l) => {
+          approvalAlerts.push({
+            _id: `leave-approval-${l._id}`,
+            title: `Leave Request: ${l.applicantName || 'Member'}`,
+            subtitle: `${l.applicantRole || ''} • ${l.leaveType || 'Leave'} (${l.fromDate || ''})`,
+            badge: 'LEAVE REQUEST',
+            status: 'PENDING',
+            route: '/leave/requests',
+          });
+        });
+      }
+
+      const platformAlerts: NavAlertItem[] = [];
+      let unseenPlatformOpenCount = 0;
+      if (isApprovalManager && platformRes.status === 'fulfilled' && platformRes.value) {
+        const pList: any[] = platformRes.value.data?.notices || [];
+        const incomingFromSA = pList.filter(
+          (n) => n.direction === 'SUPER_ADMIN_TO_SCHOOL' && !n.isDraft && n.status !== 'DRAFT'
+        );
+        const seenPlatform = getSeenAlertIds('platform', userKey);
+        incomingFromSA.slice(0, 3).forEach((n) => {
+          if (n.status === 'OPEN' && !seenPlatform.has(String(n._id))) {
+            unseenPlatformOpenCount += 1;
+          }
+          platformAlerts.push({
+            _id: `platform-sa-${n._id}`,
+            title: `Super Admin: ${n.title}`,
+            subtitle: `${n.category} • ${n.senderName || 'Platform Super Admin'}`,
+            badge: 'PLATFORM ALERT',
+            status: n.status || 'OPEN',
+            route: '/communication/platform-notices',
+          });
+        });
+      }
+
+      const campusNoticeAlerts: NavAlertItem[] = [];
       if (listRes.status === 'fulfilled') {
         const items: any[] = listRes.value.data?.notices || [];
-        setAlerts(
-          items.map((n) => ({
+        items.forEach((n) => {
+          campusNoticeAlerts.push({
             _id: String(n._id),
             title: n.title || 'Campus Circular',
             subtitle: `${n.audience || 'All Campus'} • ${n.author || 'Administration'}`,
             badge: n.priority || 'Normal',
             isRead: Boolean(n.isRead),
-          }))
-        );
+            route: noticesTargetRoute,
+          });
+        });
       }
-      if (countRes.status === 'fulfilled') {
-        setNoticeCount(Number(countRes.value.data?.unreadCount) || 0);
-      }
+
+      setAlerts([...approvalAlerts, ...platformAlerts, ...campusNoticeAlerts]);
+
+      const unreadCampus =
+        countRes.status === 'fulfilled' ? Number(countRes.value.data?.unreadCount) || 0 : 0;
+      setNoticeCount(unreadCampus + pendingApprovalCount + unseenPlatformOpenCount);
     } catch {
       if (isCurrentRequest()) setNoticeCount(0);
     }
-  }, [user, isSuperAdmin, userKey, location.pathname, showAlertsDropdown, selectedNoticeTenant]);
+  }, [user, isSuperAdmin, isApprovalManager, userKey, location.pathname, showAlertsDropdown, selectedNoticeTenant, noticesTargetRoute]);
 
   useEffect(() => {
     const getSelectedTenant = () => localStorage.getItem('super_admin_institution_id') || '';
@@ -149,6 +246,8 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
     window.addEventListener('eduos_notices_updated', fetchAlertsAndCount);
     window.addEventListener('eduos_notice_reads_updated', fetchAlertsAndCount);
     window.addEventListener('eduos_platform_notices_updated', fetchAlertsAndCount);
+    window.addEventListener('eduos_parent_approvals_changed', fetchAlertsAndCount);
+    window.addEventListener('eduos_account_approvals_changed', fetchAlertsAndCount);
     window.addEventListener('eduos_tenant_changed', refreshTenantAndCount);
     window.addEventListener('storage', syncTenant);
     return () => {
@@ -156,10 +255,25 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
       window.removeEventListener('eduos_notices_updated', fetchAlertsAndCount);
       window.removeEventListener('eduos_notice_reads_updated', fetchAlertsAndCount);
       window.removeEventListener('eduos_platform_notices_updated', fetchAlertsAndCount);
+      window.removeEventListener('eduos_parent_approvals_changed', fetchAlertsAndCount);
+      window.removeEventListener('eduos_account_approvals_changed', fetchAlertsAndCount);
       window.removeEventListener('eduos_tenant_changed', refreshTenantAndCount);
       window.removeEventListener('storage', syncTenant);
     };
   }, [fetchAlertsAndCount]);
+
+  useRealtimeSync(
+    [
+      'parent_approval_updated',
+      'account_approval_updated',
+      'leave_updated',
+      'notice_updated',
+      'platform_notice_updated',
+    ],
+    () => {
+      void fetchAlertsAndCount();
+    }
+  );
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -188,7 +302,16 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
       : String(user?.institutionId || '');
     const readScope = `campus:${userKey}:${user?.institutionId || readTenant}`;
     try {
-      if (alerts.some((alert) => !alert.isRead)) {
+      const unreadCampusNoticeAlerts = alerts.filter(
+        (alert) => !alert._id.startsWith('parent-approval-') && !alert._id.startsWith('account-approval-') && !alert._id.startsWith('leave-approval-') && !alert._id.startsWith('platform-sa-') && !alert.isRead
+      );
+      const platformAlertIds = alerts
+        .filter((alert) => alert._id.startsWith('platform-sa-'))
+        .map((alert) => alert._id.replace('platform-sa-', ''));
+      if (platformAlertIds.length > 0) {
+        markAlertIdsSeen('platform', platformAlertIds, userKey, false);
+      }
+      if (unreadCampusNoticeAlerts.length > 0) {
         await API.patch('/notices/read-all', {}, {
           headers: readTenant ? { 'X-Institution-Id': readTenant } : undefined,
         });
@@ -196,10 +319,22 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
           ? localStorage.getItem('super_admin_institution_id') || ''
           : String(user?.institutionId || '');
         if (alertsScope.current !== readScope || readTenant !== currentTenant) return;
-        setAlerts((current) => current.map((alert) => ({ ...alert, isRead: true })));
-        setNoticeCount(0);
+        setAlerts((current) =>
+          current.map((alert) =>
+            unreadCampusNoticeAlerts.some((u) => u._id === alert._id)
+              ? { ...alert, isRead: true }
+              : alert
+          )
+        );
         window.dispatchEvent(new Event('eduos_notice_reads_updated'));
       }
+      const remainingApprovals = alerts.filter(
+        (alert) =>
+          alert._id.startsWith('parent-approval-') ||
+          alert._id.startsWith('account-approval-') ||
+          alert._id.startsWith('leave-approval-')
+      ).length;
+      setNoticeCount(remainingApprovals);
     } catch {
       void fetchAlertsAndCount();
     }
@@ -215,6 +350,10 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
   };
 
   useEffect(() => {
+    if (isSuperAdmin) {
+      setSearchResults(null);
+      return;
+    }
     const q = searchQuery.trim();
     if (q.length < 2) {
       setSearchResults(null);
@@ -235,7 +374,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, isSuperAdmin]);
 
   const hasAnyResults = Boolean(
     searchResults &&
@@ -254,8 +393,14 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-3 shadow-xs">
-      {/* Live Global Search Bar */}
+      {/* Live Global Search Bar (Institution Scope Only) */}
       <div className="flex items-center gap-3 flex-1 max-w-md" ref={searchBoxRef}>
+        {isSuperAdmin ? (
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200/80 text-xs font-bold text-slate-700">
+            <ShieldAlert className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Platform Super Admin Console • Multi-School Oversight</span>
+          </div>
+        ) : (
         <div className="relative w-full">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
@@ -349,6 +494,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Right Navbar Controls */}
@@ -408,14 +554,14 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
 
               <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
                 {alerts.length > 0 ? (
-                  alerts.slice(0, 6).map((item) => (
+                  alerts.slice(0, 8).map((item) => (
                     <button
                       key={item._id}
                       type="button"
                       onClick={() => {
                         void markVisibleAlertsRead();
                         setShowAlertsDropdown(false);
-                        navigate(noticesTargetRoute);
+                        navigate(item.route || noticesTargetRoute);
                       }}
                       className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex flex-col gap-1 cursor-pointer"
                     >

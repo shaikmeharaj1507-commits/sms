@@ -101,7 +101,7 @@ exports.markClassAttendance = async (req, res, next) => {
 
     emitRealtimeEvent({
       event: 'attendance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
       data: { date, gradeClass, section },
     });
 

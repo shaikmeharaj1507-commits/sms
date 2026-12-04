@@ -57,15 +57,38 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     return '';
   });
   const [pendingParentApprovals, setPendingParentApprovals] = useState<number>(0);
+  const [pendingAccountApprovals, setPendingAccountApprovals] = useState<number>(0);
+  const [pendingLeavesCount, setPendingLeavesCount] = useState<number>(0);
 
   const isApprovalManager = role === 'PRINCIPAL' || role === 'INSTITUTION_ADMIN';
 
-  const fetchPendingParentApprovals = async () => {
+  const fetchPendingApprovals = async () => {
     if (!isApprovalManager) return;
     try {
-      const res = await API.get('/admin/parent-approvals');
-      const pending = Number(res.data?.summary?.pending ?? 0);
-      setPendingParentApprovals(pending);
+      const [parentRes, usersRes, leavesRes] = await Promise.allSettled([
+        API.get('/admin/parent-approvals'),
+        API.get('/admin/users'),
+        API.get('/leaves'),
+      ]);
+      if (parentRes.status === 'fulfilled') {
+        const pending = Number(
+          parentRes.value.data?.summary?.pending ?? parentRes.value.data?.pending?.length ?? 0
+        );
+        setPendingParentApprovals(pending);
+      }
+      if (usersRes.status === 'fulfilled') {
+        const list: any[] = usersRes.value.data?.data || [];
+        const pendingAccounts = list.filter(
+          (u) =>
+            u.accountApprovalStatus === 'PENDING' &&
+            !['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PARENT'].includes(String(u.role || '').toUpperCase())
+        ).length;
+        setPendingAccountApprovals(pendingAccounts);
+      }
+      if (leavesRes.status === 'fulfilled') {
+        const leaves: any[] = leavesRes.value.data?.leaves || leavesRes.value.data?.data || [];
+        setPendingLeavesCount(leaves.filter((l) => l.status === 'PENDING_APPROVAL').length);
+      }
     } catch {
       // ignore transient poll errors
     }
@@ -73,21 +96,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
 
   useEffect(() => {
     if (!isApprovalManager) return;
-    fetchPendingParentApprovals();
-    const onChanged = () => fetchPendingParentApprovals();
+    fetchPendingApprovals();
+    const onChanged = () => fetchPendingApprovals();
     window.addEventListener('eduos_parent_approvals_changed', onChanged);
+    window.addEventListener('eduos_account_approvals_changed', onChanged);
     window.addEventListener('focus', onChanged);
-    const poll = setInterval(fetchPendingParentApprovals, 20000);
+    const poll = setInterval(fetchPendingApprovals, 20000);
     return () => {
       window.removeEventListener('eduos_parent_approvals_changed', onChanged);
+      window.removeEventListener('eduos_account_approvals_changed', onChanged);
       window.removeEventListener('focus', onChanged);
       clearInterval(poll);
     };
   }, [isApprovalManager, role]);
 
-  useRealtimeSync(['parent_approval_updated'], () => {
+  useRealtimeSync(['parent_approval_updated', 'account_approval_updated', 'leave_updated'], () => {
     if (isApprovalManager) {
-      fetchPendingParentApprovals();
+      fetchPendingApprovals();
     }
   });
 
@@ -383,6 +408,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
                 {!isLocked && item.path === '/approvals/parents' && pendingParentApprovals > 0 && (
                   <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-amber-500 text-white shadow-xs animate-pulse">
                     {pendingParentApprovals}
+                  </span>
+                )}
+                {!isLocked && item.path === '/admin/users' && pendingAccountApprovals > 0 && (
+                  <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-rose-500 text-white shadow-xs animate-pulse">
+                    {pendingAccountApprovals}
+                  </span>
+                )}
+                {!isLocked && item.path === '/leave/requests' && isApprovalManager && pendingLeavesCount > 0 && (
+                  <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-blue-600 text-white shadow-xs animate-pulse">
+                    {pendingLeavesCount}
                   </span>
                 )}
               </NavLink>

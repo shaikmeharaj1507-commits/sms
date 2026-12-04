@@ -72,7 +72,7 @@ export const AdminDashboard: React.FC = () => {
   }, [fetchDashboardData]);
 
   useRealtimeSync(
-    ['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated', 'finance_updated', 'hostel_updated', 'entitlements_updated'],
+    ['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated', 'finance_updated', 'hostel_updated', 'entitlements_updated', 'parent_approval_updated', 'account_approval_updated'],
     () => {
       fetchDashboardData();
     }
@@ -206,7 +206,7 @@ export const AdminDashboard: React.FC = () => {
                 All campus admissions, library loans, and fee items are up to date.
               </div>
             ) : (
-              systemAlerts.slice(0, 3).map((alertItem) => (
+              systemAlerts.slice(0, 6).map((alertItem) => (
                 <button
                   key={alertItem.id}
                   type="button"

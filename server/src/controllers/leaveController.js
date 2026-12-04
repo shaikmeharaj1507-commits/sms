@@ -475,7 +475,7 @@ exports.applyForLeave = async (req, res, next) => {
 
     emitRealtimeEvent({
       event: 'leave_updated',
-      roles: [...targetRoles.filter((target) => !['TEACHER', 'WARDEN'].includes(target)), 'SUPER_ADMIN'],
+      roles: targetRoles.filter((target) => !['TEACHER', 'WARDEN'].includes(target)),
       emails: [applicantEmail, ...assignedTeacherEmails, assignedWardenEmail].filter(Boolean),
       data: {
         leaveId: leave.leaveId,
@@ -581,7 +581,7 @@ exports.updateLeaveStatus = async (req, res, next) => {
 
     emitRealtimeEvent({
       event: 'leave_updated',
-      roles: [...(existingLeave.targetRoles || []), 'SUPER_ADMIN'],
+      roles: [...(existingLeave.targetRoles || [])],
       emails: [existingLeave.applicantEmail, ...(existingLeave.assignedTeacherEmails || [])],
       data: {
         leaveId: existingLeave.leaveId,
@@ -626,7 +626,7 @@ exports.deleteLeave = async (req, res, next) => {
     await LeaveRequest.findByIdAndDelete(leave._id);
     emitRealtimeEvent({
       event: 'leave_updated',
-      roles: [...(leave.targetRoles || []), 'SUPER_ADMIN'],
+      roles: [...(leave.targetRoles || [])],
       emails: [leave.applicantEmail, ...(leave.assignedTeacherEmails || [])],
       data: { leaveId: leave.leaveId, deleted: true },
     });
