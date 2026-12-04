@@ -40,6 +40,8 @@ interface LeaveRequestItem {
   targetLabel?: string;
   assignedTeacherEmail?: string;
   assignedTeacherName?: string;
+  assignedWardenEmail?: string;
+  assignedWardenName?: string;
   studentType?: string;
   gradeClass?: string;
   section?: string;
@@ -90,8 +92,8 @@ export const LeaveRequestsPage: React.FC = () => {
   const [recipientOptions, setRecipientOptions] = useState<RecipientOption[]>([]);
   const [recipientKey, setRecipientKey] = useState('');
   const [classTeachers, setClassTeachers] = useState<Array<{ teacherEmail: string; teacherName: string; subject: string }>>([]);
-  const [selectedTeacherEmail, setSelectedTeacherEmail] = useState('');
-  const [recipientContext, setRecipientContext] = useState<{ studentType?: string; gradeClass?: string; section?: string }>({});
+  const [selectedWardenEmail, setSelectedWardenEmail] = useState('');
+  const [recipientContext, setRecipientContext] = useState<{ studentType?: string; gradeClass?: string; section?: string; assignedWarden?: { wardenEmail: string; wardenName: string } | null }>({});
 
   const isExecutiveApprover = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user.role));
   const isStaffReviewer = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN'].includes(user.role));
@@ -138,7 +140,9 @@ export const LeaveRequestsPage: React.FC = () => {
         studentType: res.data?.studentType,
         gradeClass: res.data?.gradeClass,
         section: res.data?.section,
+        assignedWarden: res.data?.assignedWarden || null,
       });
+      setSelectedWardenEmail(res.data?.assignedWarden?.wardenEmail || '');
     } catch (err) {
       console.error('Error fetching leave recipients:', err);
     }
@@ -169,7 +173,7 @@ export const LeaveRequestsPage: React.FC = () => {
         reason,
         substitute,
         recipientKey,
-        selectedTeacherEmail,
+        selectedWardenEmail,
         applicantName: user?.name,
         applicantEmail: user?.email,
       });
@@ -968,36 +972,24 @@ export const LeaveRequestsPage: React.FC = () => {
                     <p className="text-[10px] text-slate-500 mt-1">
                       {user?.role === 'STUDENT'
                         ? recipientContext.studentType === 'Hostel'
-                          ? 'Hostel students can submit only to their Hostel Warden and Principal.'
-                          : 'Day Scholars can submit only to their respective Class Teacher and Principal.'
+                          ? recipientContext.assignedWarden
+                            ? `Warden requests go only to ${recipientContext.assignedWarden.wardenName}; teacher requests go only to your assigned class teacher.`
+                            : 'No warden is assigned to your hostel room yet. You can select your class teacher or Principal.'
+                          : recipientContext.studentType === 'Day Scholar'
+                          ? 'Teacher requests go only to your institutionally assigned class teacher.'
+                          : 'Your residency type is not assigned yet. You can send your request to the Principal.'
                         : user?.role === 'TEACHER'
                         ? 'Faculty leave requests are routed strictly to Principal and Institution Admin only.'
                         : 'Routed strictly to assigned approving authorities.'}
                     </p>
                   </div>
+                  {recipientKey.includes('TEACHER') && classTeachers[0] && (
+                    <p className="text-[11px] font-bold text-blue-800">Assigned class teacher: {classTeachers[0].teacherName}</p>
+                  )}
+                  {recipientKey.includes('WARDEN') && recipientContext.assignedWarden && (
+                    <p className="text-[11px] font-bold text-indigo-800">Assigned hostel warden: {recipientContext.assignedWarden.wardenName}</p>
+                  )}
 
-                  {user?.role === 'STUDENT' &&
-                    recipientContext.studentType !== 'Hostel' &&
-                    classTeachers.length > 1 &&
-                    recipientKey !== 'PRINCIPAL' && (
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Select Assigned Class Teacher
-                        </label>
-                        <select
-                          value={selectedTeacherEmail}
-                          onChange={(e) => setSelectedTeacherEmail(e.target.value)}
-                          className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-emerald-500 bg-white"
-                        >
-                          <option value="">All Class Teachers ({classTeachers.map((t) => t.teacherName).join(', ')})</option>
-                          {classTeachers.map((t) => (
-                            <option key={t.teacherEmail} value={t.teacherEmail}>
-                              {t.teacherName} ({t.subject})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
                 </div>
               )}
 

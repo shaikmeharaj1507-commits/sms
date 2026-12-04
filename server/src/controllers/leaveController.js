@@ -1,6 +1,9 @@
 const mongoose = require('mongoose');
 const LeaveRequest = require('../models/LeaveRequest');
-const TeacherAllocation = require('../models/TeacherAllocation');
+const AcademicClass = require('../models/AcademicClass');
+const HostelAllocation = require('../models/HostelAllocation');
+const HostelRoom = require('../models/HostelRoom');
+const User = require('../models/User');
 const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
@@ -32,29 +35,63 @@ const findClassTeachersForStudent = async (student) => {
   if (!student || !student.gradeClass) return [];
   const stuGrade = normalizeGrade(student.gradeClass);
   const stuSection = normalizeSection(student.section);
+  const classRows = await AcademicClass.find().lean();
+  const assignedClass = classRows.find((row) =>
+    normalizeGrade(row.grade) === stuGrade && normalizeSection(row.section) === stuSection
+  );
+  const teacherAssignment = String(assignedClass?.classTeacher || '').trim();
+  if (!teacherAssignment || /^unassigned$/i.test(teacherAssignment)) return [];
 
-  const allocations = await TeacherAllocation.find().lean();
-  const gradeMatches = allocations.filter((a) => normalizeGrade(a.className) === stuGrade);
-  const exactMatches = stuSection
-    ? gradeMatches.filter((a) => !a.section || normalizeSection(a.section) === stuSection)
-    : gradeMatches;
-
-  const chosen = exactMatches.length > 0 ? exactMatches : gradeMatches;
-  const seen = new Map();
-  for (const a of chosen) {
-    const email = String(a.teacherEmail || '').toLowerCase().trim();
-    if (!email) continue;
-    if (!seen.has(email)) {
-      seen.set(email, {
-        teacherEmail: email,
-        teacherName: a.teacherName || 'Class Teacher',
-        subject: a.subject || 'General',
-        className: a.className,
-        section: a.section,
-      });
-    }
+  const exactName = new RegExp(`^${teacherAssignment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+  let matches;
+  if (teacherAssignment.includes('@')) {
+    matches = await User.find({ role: 'TEACHER', isActive: true, email: exactName }).select('name email').limit(2).lean();
+  } else {
+    matches = await User.find({ role: 'TEACHER', isActive: true, name: exactName }).select('name email').limit(2).lean();
   }
-  return Array.from(seen.values());
+  if (matches.length !== 1 || !matches[0].email) return [];
+  return [{
+    teacherEmail: String(matches[0].email).toLowerCase().trim(),
+    teacherName: matches[0].name,
+    subject: 'Class Teacher',
+    className: assignedClass.grade,
+    section: assignedClass.section,
+  }];
+};
+
+const findAssignedWardenForStudent = async (student) => {
+  if (!student || student.studentType !== 'Hostel') return null;
+  const allocation = await HostelAllocation.findOne({
+    $or: [
+      ...(student._id ? [{ studentId: student._id }] : []),
+      ...(student.rollNo ? [{ studentRoll: student.rollNo }] : []),
+      ...(student.email ? [{ studentEmail: String(student.email).toLowerCase().trim() }] : []),
+    ],
+    status: 'ACTIVE_RESIDENT',
+  }).lean();
+  const blockName = allocation?.blockName || student.hostelBlock;
+  const roomNo = allocation?.roomNo || student.hostelRoom;
+  if (!blockName) return null;
+
+  const room = await HostelRoom.findOne({
+    blockName: { $regex: `^${String(blockName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+    ...(roomNo ? { roomNo: { $regex: `^${String(roomNo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } } : {}),
+  }).lean();
+  if (!room) return null;
+
+  const email = String(room.wardenEmail || '').toLowerCase().trim();
+  if (email) {
+    const warden = await User.findOne({ role: 'WARDEN', isActive: true, email }).select('name email').lean();
+    return warden?.email ? { wardenEmail: warden.email.toLowerCase(), wardenName: warden.name } : null;
+  }
+
+  const name = String(room.wardenName || '').trim();
+  if (!name) return null;
+  const exactName = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+  const wardens = await User.find({ role: 'WARDEN', isActive: true, name: exactName }).select('name email').limit(2).lean();
+  return wardens.length === 1 && wardens[0].email
+    ? { wardenEmail: wardens[0].email.toLowerCase().trim(), wardenName: wardens[0].name }
+    : null;
 };
 
 const canUserReviewLeave = async (user, leave) => {
@@ -76,7 +113,9 @@ const canUserReviewLeave = async (user, leave) => {
   }
 
   if (userRole === 'WARDEN') {
-    return leave.role === 'STUDENT' && (!targets || targets.includes('WARDEN')) && leave.studentType === 'Hostel';
+    return leave.role === 'STUDENT' && targets?.includes('WARDEN') &&
+      leave.studentType === 'Hostel' &&
+      String(leave.assignedWardenEmail || '').toLowerCase().trim() === userEmail;
   }
 
   if (userRole === 'TEACHER') {
@@ -90,18 +129,10 @@ const canUserReviewLeave = async (user, leave) => {
     if (assignedList.includes(userEmail)) {
       return true;
     }
-    // Fallback if no explicit email was stored on the request: match teacher allocations for that student's class
+    // Legacy requests without a stored teacher email still resolve to the designated class teacher.
     if (!leave.assignedTeacherEmail && assignedList.length === 0 && leave.gradeClass) {
-      const myAllocations = await TeacherAllocation.find({
-        teacherEmail: { $regex: `^${userEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
-      }).lean();
-      const lGrade = normalizeGrade(leave.gradeClass);
-      const lSec = normalizeSection(leave.section);
-      return myAllocations.some(
-        (a) =>
-          normalizeGrade(a.className) === lGrade &&
-          (!lSec || !a.section || normalizeSection(a.section) === lSec)
-      );
+      const designated = await findClassTeachersForStudent(leave);
+      return designated.some((teacher) => teacher.teacherEmail === userEmail);
     }
     return false;
   }
@@ -118,64 +149,37 @@ exports.getLeaveRecipients = async (req, res, next) => {
 
     if (userRole === 'STUDENT') {
       const { student } = await resolveStudentForUser(req.user);
-      const studentType = student?.studentType === 'Hostel' ? 'Hostel' : 'Day Scholar';
+      const classTeachers = await findClassTeachersForStudent(student);
+      const classTeacher = classTeachers[0] || null;
+      const warden = await findAssignedWardenForStudent(student);
+      const studentType = student?.studentType === 'Hostel' ? 'Hostel' : student?.studentType === 'Day Scholar' ? 'Day Scholar' : '';
+      const options = [];
 
       if (studentType === 'Hostel') {
-        return res.status(200).json({
-          success: true,
-          applicantRole: 'STUDENT',
-          studentType: 'Hostel',
-          gradeClass: student?.gradeClass || '',
-          section: student?.section || '',
-          classTeachers: [],
-          options: [
-            {
-              key: 'WARDEN_AND_PRINCIPAL',
-              label: 'Hostel Warden & Principal',
-              targetRoles: ['WARDEN', 'PRINCIPAL'],
-            },
-            {
-              key: 'WARDEN',
-              label: 'Hostel Warden Only',
-              targetRoles: ['WARDEN'],
-            },
-            {
-              key: 'PRINCIPAL',
-              label: 'Principal Only',
-              targetRoles: ['PRINCIPAL'],
-            },
-          ],
-        });
+        if (warden && classTeacher) {
+          options.push({ key: 'WARDEN_AND_TEACHER', label: `${warden.wardenName} & ${classTeacher.teacherName}`, targetRoles: ['WARDEN', 'TEACHER'] });
+        }
+        if (classTeacher) options.push({ key: 'TEACHER_AND_PRINCIPAL', label: `${classTeacher.teacherName} & Principal`, targetRoles: ['TEACHER', 'PRINCIPAL'] });
+        if (warden) {
+          options.push({ key: 'WARDEN_AND_PRINCIPAL', label: `${warden.wardenName} & Principal`, targetRoles: ['WARDEN', 'PRINCIPAL'] });
+          options.push({ key: 'WARDEN', label: `${warden.wardenName} Only`, targetRoles: ['WARDEN'] });
+        }
+        if (classTeacher) options.push({ key: 'TEACHER', label: `${classTeacher.teacherName} Only`, targetRoles: ['TEACHER'] });
+      } else if (studentType === 'Day Scholar' && classTeacher) {
+        options.push({ key: 'TEACHER_AND_PRINCIPAL', label: `${classTeacher.teacherName} & Principal`, targetRoles: ['TEACHER', 'PRINCIPAL'] });
+        options.push({ key: 'TEACHER', label: `${classTeacher.teacherName} Only`, targetRoles: ['TEACHER'] });
       }
-
-      const classTeachers = await findClassTeachersForStudent(student);
-      const teacherNames = classTeachers.map((t) => t.teacherName).join(', ');
-      const teacherSuffix = teacherNames ? ` (${teacherNames})` : '';
+      options.push({ key: 'PRINCIPAL', label: 'Principal Only', targetRoles: ['PRINCIPAL'] });
 
       return res.status(200).json({
         success: true,
         applicantRole: 'STUDENT',
-        studentType: 'Day Scholar',
+        studentType,
         gradeClass: student?.gradeClass || '',
         section: student?.section || '',
         classTeachers,
-        options: [
-          {
-            key: 'TEACHER_AND_PRINCIPAL',
-            label: `Respective Class Teacher${teacherSuffix} & Principal`,
-            targetRoles: ['TEACHER', 'PRINCIPAL'],
-          },
-          {
-            key: 'TEACHER',
-            label: `Respective Class Teacher${teacherSuffix}`,
-            targetRoles: ['TEACHER'],
-          },
-          {
-            key: 'PRINCIPAL',
-            label: 'Principal Only',
-            targetRoles: ['PRINCIPAL'],
-          },
-        ],
+        assignedWarden: warden,
+        options,
       });
     }
 
@@ -283,7 +287,7 @@ exports.getLeaves = async (req, res, next) => {
       const filter = {
         $or: [
           { applicantEmail: userEmail },
-          { role: 'STUDENT', studentType: 'Hostel', targetRoles: 'WARDEN' },
+          { role: 'STUDENT', studentType: 'Hostel', targetRoles: 'WARDEN', assignedWardenEmail: userEmail },
         ],
       };
       const leaves = await LeaveRequest.find(filter).sort({ createdAt: -1 });
@@ -291,10 +295,6 @@ exports.getLeaves = async (req, res, next) => {
     }
 
     if (userRole === 'TEACHER') {
-      const myAllocations = await TeacherAllocation.find({
-        teacherEmail: { $regex: `^${userEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
-      }).lean();
-
       const candidateLeaves = await LeaveRequest.find({
         $or: [
           { applicantEmail: userEmail },
@@ -302,7 +302,7 @@ exports.getLeaves = async (req, res, next) => {
         ],
       }).sort({ createdAt: -1 });
 
-      const scopedLeaves = candidateLeaves.filter((l) => {
+      const isAssignedTeacher = await Promise.all(candidateLeaves.map(async (l) => {
         if (String(l.applicantEmail || '').toLowerCase().trim() === userEmail) return true;
         if (l.role !== 'STUDENT') return false;
         const assignedList = Array.isArray(l.assignedTeacherEmails)
@@ -314,18 +314,14 @@ exports.getLeaves = async (req, res, next) => {
         if (assignedList.includes(userEmail)) {
           return true;
         }
-        // Only fallback by class allocation if request was not pinned to other explicit teacher(s)
+        // Only legacy requests without a pinned teacher can use the official class teacher assignment.
         if (!l.assignedTeacherEmail && assignedList.length === 0 && l.gradeClass) {
-          const lGrade = normalizeGrade(l.gradeClass);
-          const lSec = normalizeSection(l.section);
-          return myAllocations.some(
-            (a) =>
-              normalizeGrade(a.className) === lGrade &&
-              (!lSec || !a.section || normalizeSection(a.section) === lSec)
-          );
+          const designated = await findClassTeachersForStudent(l);
+          return designated.some((teacher) => teacher.teacherEmail === userEmail);
         }
         return false;
-      });
+      }));
+      const scopedLeaves = candidateLeaves.filter((_, index) => isAssignedTeacher[index]);
 
       return res.status(200).json({ success: true, count: scopedLeaves.length, leaves: scopedLeaves });
     }
@@ -383,59 +379,46 @@ exports.applyForLeave = async (req, res, next) => {
     let assignedTeacherEmail = '';
     let assignedTeacherEmails = [];
     let assignedTeacherName = '';
+    let assignedWardenEmail = '';
+    let assignedWardenName = '';
     let studentType = '';
     let gradeClass = '';
     let section = '';
 
     if (role === 'STUDENT') {
       const { student } = await resolveStudentForUser(req.user);
-      studentType = student?.studentType === 'Hostel' ? 'Hostel' : 'Day Scholar';
+      studentType = student?.studentType === 'Hostel' ? 'Hostel' : student?.studentType === 'Day Scholar' ? 'Day Scholar' : '';
       gradeClass = student?.gradeClass || '';
       section = student?.section || '';
-
-      if (studentType === 'Hostel') {
-        if (recipientKey === 'WARDEN') {
-          targetRoles = ['WARDEN'];
-          targetLabel = 'Hostel Warden Only';
-        } else if (recipientKey === 'PRINCIPAL') {
-          targetRoles = ['PRINCIPAL'];
-          targetLabel = 'Principal Only';
-        } else {
-          targetRoles = ['WARDEN', 'PRINCIPAL'];
-          targetLabel = 'Hostel Warden & Principal';
-        }
-      } else {
-        const classTeachers = await findClassTeachersForStudent(student);
-        const normalizedPick = selectedTeacherEmail ? String(selectedTeacherEmail).toLowerCase().trim() : '';
-        const matchedPicked = normalizedPick
-          ? classTeachers.find((t) => t.teacherEmail === normalizedPick)
-          : null;
-
-        if (matchedPicked) {
-          assignedTeacherEmail = matchedPicked.teacherEmail;
-          assignedTeacherEmails = [matchedPicked.teacherEmail];
-          assignedTeacherName = matchedPicked.teacherName;
-        } else {
-          assignedTeacherEmails = classTeachers.map((t) => t.teacherEmail);
-          assignedTeacherEmail = assignedTeacherEmails[0] || '';
-          assignedTeacherName = classTeachers.map((t) => t.teacherName).join(', ');
-        }
-
-        const teacherLabelPart = assignedTeacherName ? `Class Teacher (${assignedTeacherName})` : 'Class Teacher';
-
-        if (recipientKey === 'TEACHER') {
-          targetRoles = ['TEACHER'];
-          targetLabel = teacherLabelPart;
-        } else if (recipientKey === 'PRINCIPAL') {
-          targetRoles = ['PRINCIPAL'];
-          targetLabel = 'Principal Only';
-          assignedTeacherEmail = '';
-          assignedTeacherEmails = [];
-        } else {
-          targetRoles = ['TEACHER', 'PRINCIPAL'];
-          targetLabel = `${teacherLabelPart} & Principal`;
+      const classTeacher = (await findClassTeachersForStudent(student))[0] || null;
+      const warden = await findAssignedWardenForStudent(student);
+      const recipientMap = {
+        WARDEN_AND_TEACHER: ['WARDEN', 'TEACHER'],
+        WARDEN_AND_PRINCIPAL: ['WARDEN', 'PRINCIPAL'],
+        TEACHER_AND_PRINCIPAL: ['TEACHER', 'PRINCIPAL'],
+        WARDEN: ['WARDEN'],
+        TEACHER: ['TEACHER'],
+        PRINCIPAL: ['PRINCIPAL'],
+      };
+      const requestedRoles = Object.hasOwn(recipientMap, recipientKey) ? recipientMap[recipientKey] : null;
+      if (!requestedRoles || (requestedRoles.includes('WARDEN') && !warden) || (requestedRoles.includes('TEACHER') && !classTeacher)) {
+        return res.status(400).json({ success: false, message: 'The selected leave recipient is not assigned to your student record.' });
+      }
+      targetRoles = requestedRoles;
+      if (targetRoles.includes('TEACHER')) {
+        assignedTeacherEmail = classTeacher.teacherEmail;
+        assignedTeacherEmails = [classTeacher.teacherEmail];
+        assignedTeacherName = classTeacher.teacherName;
+      }
+      if (targetRoles.includes('WARDEN')) {
+        assignedWardenEmail = warden.wardenEmail;
+        assignedWardenName = warden.wardenName;
+        if (req.body.selectedWardenEmail && String(req.body.selectedWardenEmail).toLowerCase().trim() !== assignedWardenEmail) {
+          return res.status(400).json({ success: false, message: 'The selected warden is not assigned to your hostel room.' });
         }
       }
+      const names = targetRoles.map((target) => target === 'WARDEN' ? assignedWardenName : target === 'TEACHER' ? assignedTeacherName : 'Principal');
+      targetLabel = names.join(' & ');
     } else if (role === 'TEACHER') {
       if (recipientKey === 'PRINCIPAL') {
         targetRoles = ['PRINCIPAL'];
@@ -482,6 +465,8 @@ exports.applyForLeave = async (req, res, next) => {
       assignedTeacherEmail,
       assignedTeacherEmails,
       assignedTeacherName,
+      assignedWardenEmail,
+      assignedWardenName,
       studentType,
       gradeClass,
       section,
@@ -490,8 +475,8 @@ exports.applyForLeave = async (req, res, next) => {
 
     emitRealtimeEvent({
       event: 'leave_updated',
-      roles: [...targetRoles, 'SUPER_ADMIN'],
-      emails: [applicantEmail, ...assignedTeacherEmails],
+      roles: [...targetRoles.filter((target) => !['TEACHER', 'WARDEN'].includes(target)), 'SUPER_ADMIN'],
+      emails: [applicantEmail, ...assignedTeacherEmails, assignedWardenEmail].filter(Boolean),
       data: {
         leaveId: leave.leaveId,
         targetRoles,

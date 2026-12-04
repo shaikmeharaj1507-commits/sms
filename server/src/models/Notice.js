@@ -39,6 +39,11 @@ const noticeSchema = new mongoose.Schema({
     enum: ['Active', 'Archived'],
     default: 'Active',
   },
+  readBy: [{
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    email: { type: String, lowercase: true, trim: true, default: '' },
+    readAt: { type: Date, default: Date.now },
+  }],
     institutionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Institution',

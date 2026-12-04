@@ -9,6 +9,7 @@ const HostelMess = require('../models/HostelMess');
 const HostelAnnouncement = require('../models/HostelAnnouncement');
 const HostelReport = require('../models/HostelReport');
 const Student = require('../models/Student');
+const User = require('../models/User');
 const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
@@ -410,7 +411,7 @@ exports.createRoom = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { blockName, roomNo, floor, roomType, capacity, amenities, wardenName, wardenPhone, curfewTime } = req.body;
+    const { blockName, roomNo, floor, roomType, capacity, amenities, wardenName, wardenEmail, wardenPhone, curfewTime } = req.body;
     if (!blockName || !roomNo) {
       return res.status(400).json({ success: false, message: 'Block Name and Room Number are required.' });
     }
@@ -418,6 +419,18 @@ exports.createRoom = async (req, res, next) => {
     const existing = await HostelRoom.findOne({ blockName: blockName.trim(), roomNo: roomNo.trim() });
     if (existing) {
       return res.status(400).json({ success: false, message: `${roomNo} already exists in ${blockName}.` });
+    }
+
+    let assignedWarden = null;
+    if (wardenEmail) {
+      assignedWarden = await User.findOne({
+        email: String(wardenEmail).toLowerCase().trim(),
+        role: 'WARDEN',
+        isActive: true,
+      }).select('name email');
+      if (!assignedWarden) {
+        return res.status(400).json({ success: false, message: 'Choose an active Warden account from this institution.' });
+      }
     }
 
     const room = await HostelRoom.create({
@@ -429,7 +442,8 @@ exports.createRoom = async (req, res, next) => {
       occupied: 0,
       status: 'AVAILABLE',
       amenities: amenities || ['Wi-Fi', 'Attached Bath', 'Study Table'],
-      wardenName: wardenName || '',
+      wardenName: assignedWarden?.name || wardenName || '',
+      wardenEmail: assignedWarden?.email || '',
       wardenPhone: wardenPhone || '',
       curfewTime: curfewTime || '09:30 PM',
     });
@@ -448,7 +462,17 @@ exports.updateRoom = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const room = await HostelRoom.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const updates = { ...req.body };
+    if (updates.wardenEmail !== undefined) {
+      const email = String(updates.wardenEmail || '').toLowerCase().trim();
+      const warden = email ? await User.findOne({ email, role: 'WARDEN', isActive: true }).select('name email') : null;
+      if (email && !warden) {
+        return res.status(400).json({ success: false, message: 'Choose an active Warden account from this institution.' });
+      }
+      updates.wardenEmail = warden?.email || '';
+      updates.wardenName = warden?.name || '';
+    }
+    const room = await HostelRoom.findByIdAndUpdate(req.params.id, updates, { new: true });
     if (!room) {
       return res.status(404).json({ success: false, message: 'Room not found.' });
     }

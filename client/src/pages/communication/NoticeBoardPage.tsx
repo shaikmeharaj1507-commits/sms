@@ -29,6 +29,7 @@ interface NoticeItem {
   priority: 'Normal' | 'Important' | 'Urgent';
   date: string;
   createdAt?: string;
+  isRead?: boolean;
 }
 
 export const NoticeBoardPage: React.FC = () => {
@@ -56,7 +57,13 @@ export const NoticeBoardPage: React.FC = () => {
     setLoading(true);
     try {
       const res = await API.get('/notices');
-      setNotices(res.data.notices || []);
+      const items: NoticeItem[] = res.data.notices || [];
+      setNotices(items);
+      if ((Number(res.data?.unreadCount) || 0) > 0) {
+        await API.patch('/notices/read-all');
+        setNotices((current) => current.map((notice) => ({ ...notice, isRead: true })));
+        window.dispatchEvent(new Event('eduos_notice_reads_updated'));
+      }
     } catch (err: any) {
       console.error('Error loading notices:', err);
     } finally {

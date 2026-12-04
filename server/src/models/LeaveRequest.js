@@ -80,6 +80,17 @@ const leaveRequestSchema = new mongoose.Schema({
     default: '',
     trim: true,
   },
+  assignedWardenEmail: {
+    type: String,
+    default: '',
+    lowercase: true,
+    trim: true,
+  },
+  assignedWardenName: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   studentType: {
     type: String,
     default: '',

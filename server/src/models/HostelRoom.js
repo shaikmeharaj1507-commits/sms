@@ -45,6 +45,12 @@ const hostelRoomSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    wardenEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: '',
+    },
     wardenPhone: {
       type: String,
       default: '',

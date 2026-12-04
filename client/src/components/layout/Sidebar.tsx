@@ -244,7 +244,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Transport', path: '/transport/routes', icon: Bus, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Hostel', path: '/hostel/buildings', icon: Home, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Hostel Students', path: '/hostel/students', icon: Users, roles: ['WARDEN'] },
-    { label: 'Rooms & Blocks', path: '/hostel/rooms', icon: Home, roles: ['WARDEN'] },
+    { label: 'Rooms & Blocks', path: '/hostel/rooms', icon: Home, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'] },
     { label: 'Hostel Attendance', path: '/hostel/attendance', icon: CheckSquare, roles: ['WARDEN'] },
     { label: 'Leave & Outpass', path: '/hostel/outpass', icon: CalendarCheck, roles: ['WARDEN'] },
     { label: 'Student Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['WARDEN'] },

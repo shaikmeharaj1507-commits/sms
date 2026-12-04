@@ -13,9 +13,13 @@ import {
   AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 
 export const HostelRoomsPage: React.FC = () => {
+  const { user } = useAuth();
+  const isInstitutionManager = ['INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
   const [rooms, setRooms] = useState<any[]>([]);
+  const [wardens, setWardens] = useState<Array<{ _id: string; name: string; email: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [roomSearch, setRoomSearch] = useState('');
   const [roomBlockFilter, setRoomBlockFilter] = useState('ALL');
@@ -33,6 +37,7 @@ export const HostelRoomsPage: React.FC = () => {
     capacity: 2,
     amenities: 'Wi-Fi, Attached Bath, Study Table',
     wardenName: '',
+    wardenEmail: '',
     wardenPhone: '',
     curfewTime: '09:30 PM',
   });
@@ -56,7 +61,12 @@ export const HostelRoomsPage: React.FC = () => {
 
   useEffect(() => {
     fetchRooms();
-  }, []);
+    if (isInstitutionManager) {
+      API.get('/admin/users', { params: { role: 'WARDEN' } })
+        .then((res) => setWardens((res.data?.data || []).filter((item: any) => item.isActive !== false)))
+        .catch(() => setWardens([]));
+    }
+  }, [isInstitutionManager]);
 
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,6 +91,7 @@ export const HostelRoomsPage: React.FC = () => {
         capacity: 2,
         amenities: 'Wi-Fi, Attached Bath, Study Table',
         wardenName: '',
+        wardenEmail: '',
         wardenPhone: '',
         curfewTime: '09:30 PM',
       });
@@ -100,6 +111,17 @@ export const HostelRoomsPage: React.FC = () => {
       fetchRooms();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to update room status.', 'error');
+    }
+  };
+
+  const handleAssignWarden = async (room: any, wardenEmail: string) => {
+    const selected = wardens.find((warden) => warden.email === wardenEmail);
+    try {
+      const res = await API.put(`/hostel/rooms/${room._id}`, { wardenEmail });
+      setRooms((current) => current.map((item) => item._id === room._id ? { ...item, ...res.data.room } : item));
+      showToast(selected ? `${selected.name} assigned to ${room.blockName} ${room.roomNo}.` : `Warden unassigned from ${room.blockName} ${room.roomNo}.`);
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to update the room warden.', 'error');
     }
   };
 
@@ -279,6 +301,19 @@ export const HostelRoomsPage: React.FC = () => {
                   )}
                 </div>
 
+                {isInstitutionManager && (
+                  <div className="pt-3 border-t border-slate-100">
+                    <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">Assigned Warden</label>
+                    <select
+                      value={rm.wardenEmail || ''}
+                      onChange={(e) => handleAssignWarden(rm, e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+                    >
+                      <option value="">No warden assigned</option>
+                      {wardens.map((warden) => <option key={warden._id} value={warden.email}>{warden.name}</option>)}
+                    </select>
+                  </div>
+                )}
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                   <span className="text-[11px] text-slate-500">Curfew: {rm.curfewTime || '09:30 PM'}</span>
                   <div className="flex items-center gap-1.5">
@@ -399,6 +434,34 @@ export const HostelRoomsPage: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Assigned Warden</label>
+                {isInstitutionManager ? (
+                  <select
+                    value={roomForm.wardenEmail}
+                    onChange={(e) => {
+                      const selected = wardens.find((warden) => warden.email === e.target.value);
+                      setRoomForm({ ...roomForm, wardenEmail: e.target.value, wardenName: selected?.name || '' });
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="">No warden assigned</option>
+                    {wardens.map((warden) => (
+                      <option key={warden._id} value={warden.email}>{warden.name} ({warden.email})</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="email"
+                    value={roomForm.wardenEmail}
+                    onChange={(e) => setRoomForm({ ...roomForm, wardenEmail: e.target.value })}
+                    placeholder="Registered warden email"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  />
+                )}
+                <p className="mt-1 text-[10px] text-slate-500">Leave requests for residents of this room are sent only to this assigned warden.</p>
               </div>
 
               <div>

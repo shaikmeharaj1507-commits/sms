@@ -25,6 +25,7 @@ interface NavAlertItem {
   subtitle: string;
   badge?: string;
   status?: string;
+  isRead?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
@@ -41,6 +42,8 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
   const [showSearchResults, setShowSearchResults] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const alertsBoxRef = useRef<HTMLDivElement>(null);
+  const alertsRequestId = useRef(0);
+  const alertsScope = useRef('');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -50,6 +53,24 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
 
   const fetchAlertsAndCount = useCallback(async () => {
     if (!user) return;
+    const currentRequest = ++alertsRequestId.current;
+    const requestedTenant = isSuperAdmin
+      ? localStorage.getItem('super_admin_institution_id') || ''
+      : String(user.institutionId || '');
+    const requestScope = isSuperAdmin
+      ? `platform:${userKey}`
+      : `campus:${userKey}:${user.institutionId || requestedTenant}`;
+    if (alertsScope.current !== requestScope) {
+      alertsScope.current = requestScope;
+      setAlerts([]);
+      setNoticeCount(0);
+    }
+    const isCurrentRequest = () =>
+      currentRequest === alertsRequestId.current &&
+      alertsScope.current === requestScope &&
+      (isSuperAdmin
+        ? requestedTenant === (localStorage.getItem('super_admin_institution_id') || '')
+        : requestedTenant === String(user?.institutionId || ''));
     if (isSuperAdmin) {
       try {
         const res = await API.get('/platform-notices', {
@@ -65,6 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
           badge: n.category || 'ALERT',
           status: n.status || 'OPEN',
         }));
+        if (!isCurrentRequest()) return;
         setAlerts(mapped);
 
         const isAlertsPageOpen =
@@ -80,18 +102,18 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
           setNoticeCount(activeIds.filter((id) => !seen.has(id)).length);
         }
       } catch {
-        setNoticeCount(0);
+        if (isCurrentRequest()) setNoticeCount(0);
       }
       return;
     }
 
-    const requestedTenant = localStorage.getItem('super_admin_institution_id') || '';
     const requestHeaders = requestedTenant ? { 'X-Institution-Id': requestedTenant } : undefined;
     try {
       const [countRes, listRes] = await Promise.allSettled([
         API.get('/notices/unread-count', { headers: requestHeaders }),
         API.get('/notices', { headers: requestHeaders }),
       ]);
+      if (!isCurrentRequest()) return;
       if (listRes.status === 'fulfilled') {
         const items: any[] = listRes.value.data?.notices || [];
         setAlerts(
@@ -100,6 +122,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
             title: n.title || 'Campus Circular',
             subtitle: `${n.audience || 'All Campus'} • ${n.author || 'Administration'}`,
             badge: n.priority || 'Normal',
+            isRead: Boolean(n.isRead),
           }))
         );
       }
@@ -107,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
         setNoticeCount(Number(countRes.value.data?.unreadCount) || 0);
       }
     } catch {
-      setNoticeCount(0);
+      if (isCurrentRequest()) setNoticeCount(0);
     }
   }, [user, isSuperAdmin, userKey, location.pathname, showAlertsDropdown, selectedNoticeTenant]);
 
@@ -160,14 +183,25 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
       setNoticeCount(0);
       return;
     }
-    setNoticeCount(0);
+    const readTenant = isSuperAdmin
+      ? localStorage.getItem('super_admin_institution_id') || ''
+      : String(user?.institutionId || '');
+    const readScope = `campus:${userKey}:${user?.institutionId || readTenant}`;
     try {
-      if (noticeCount > 0) {
-        await API.patch('/notices/read-all');
+      if (alerts.some((alert) => !alert.isRead)) {
+        await API.patch('/notices/read-all', {}, {
+          headers: readTenant ? { 'X-Institution-Id': readTenant } : undefined,
+        });
+        const currentTenant = isSuperAdmin
+          ? localStorage.getItem('super_admin_institution_id') || ''
+          : String(user?.institutionId || '');
+        if (alertsScope.current !== readScope || readTenant !== currentTenant) return;
+        setAlerts((current) => current.map((alert) => ({ ...alert, isRead: true })));
+        setNoticeCount(0);
         window.dispatchEvent(new Event('eduos_notice_reads_updated'));
       }
     } catch {
-      // Keep UI cleared cleanly
+      void fetchAlertsAndCount();
     }
   };
 

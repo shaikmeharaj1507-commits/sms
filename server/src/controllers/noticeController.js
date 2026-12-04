@@ -36,12 +36,66 @@ exports.getNotices = async (req, res, next) => {
     }
 
     const notices = await Notice.find(query).sort({ date: -1, createdAt: -1 });
+    const userId = String(req.user?._id || '');
+    const withReadState = notices.map((notice) => {
+      const data = notice.toObject();
+      data.isRead = (notice.readBy || []).some((receipt) => String(receipt.userId) === userId);
+      return data;
+    });
+    const unreadCount = withReadState.filter((notice) => !notice.isRead).length;
 
     res.status(200).json({
       success: true,
-      count: notices.length,
-      notices,
+      count: withReadState.length,
+      unreadCount,
+      notices: withReadState,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getUnreadNoticeCount = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+    const tenantId = requireTenantId(req, res);
+    if (!tenantId) return;
+    const userId = req.user?._id;
+    const count = await Notice.countDocuments({
+      status: 'Active',
+      institutionId: tenantId,
+      readBy: { $not: { $elemMatch: { userId } } },
+    });
+    res.status(200).json({ success: true, unreadCount: count });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.markAllNoticesRead = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+    const tenantId = requireTenantId(req, res);
+    if (!tenantId) return;
+    const userId = req.user?._id;
+    const readAt = new Date();
+    const result = await Notice.updateMany(
+      {
+        status: 'Active',
+        institutionId: tenantId,
+        readBy: { $not: { $elemMatch: { userId } } },
+      },
+      {
+        $push: {
+          readBy: {
+            userId,
+            email: String(req.user?.email || '').toLowerCase().trim(),
+            readAt,
+          },
+        },
+      }
+    );
+    res.status(200).json({ success: true, markedRead: result.modifiedCount || 0 });
   } catch (error) {
     next(error);
   }

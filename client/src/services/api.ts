@@ -60,7 +60,14 @@ API.interceptors.request.use(
     }
     config.headers['X-Client-Type'] = 'web';
     const selectedTenant = localStorage.getItem('super_admin_institution_id');
-    if (selectedTenant && config.headers) {
+    const storedUser = localStorage.getItem('user');
+    let storedRole = '';
+    try {
+      storedRole = String(storedUser ? JSON.parse(storedUser)?.role || '' : '').toUpperCase();
+    } catch {
+      storedRole = '';
+    }
+    if (storedRole === 'SUPER_ADMIN' && selectedTenant && config.headers && !config.headers['X-Institution-Id']) {
       config.headers['X-Institution-Id'] = selectedTenant;
     }
     return config;
