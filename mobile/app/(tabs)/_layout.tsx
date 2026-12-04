@@ -32,8 +32,6 @@ export default function TabsLayout() {
         return { title: 'Catalog', icon: BookOpen };
       case 'WARDEN':
         return { title: 'Rooms', icon: Home };
-      case 'SUPER_ADMIN':
-      case 'INSTITUTION_ADMIN':
       case 'PRINCIPAL':
         return { title: 'People', icon: GraduationCap };
       case 'TEACHER':

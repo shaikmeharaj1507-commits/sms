@@ -35,9 +35,9 @@ export const HostelVisitorsPage: React.FC = () => {
     relationship: 'Father',
     residentName: '',
     residentRoll: '',
-    roomNo: 'Room 204',
-    blockName: 'Tagore Boys Hostel (Block A)',
-    purpose: 'Visiting student & delivering essentials',
+    roomNo: '',
+    blockName: '',
+    purpose: '',
   });
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -79,9 +79,9 @@ export const HostelVisitorsPage: React.FC = () => {
         relationship: 'Father',
         residentName: '',
         residentRoll: '',
-        roomNo: 'Room 204',
-        blockName: 'Tagore Boys Hostel (Block A)',
-        purpose: 'Visiting student & delivering essentials',
+        roomNo: '',
+        blockName: '',
+        purpose: '',
       });
       fetchVisitors();
     } catch (err: any) {

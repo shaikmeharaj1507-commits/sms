@@ -212,8 +212,8 @@ exports.sendMessage = async (req, res, next) => {
 
     const targetStudentEmail = String(student.email || '').toLowerCase().trim();
     const studentName = student.name || 'Student';
-    const gradeClass = student.gradeClass || 'Grade 10';
-    const section = student.section || 'A';
+    const gradeClass = student.gradeClass || '';
+    const section = student.section || '';
     const parentName = student.parentName && student.parentName !== 'Not specified' ? student.parentName : `${studentName}'s Guardian`;
 
     const isStaffSender = ['TEACHER', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN'].includes(userRole);

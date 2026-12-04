@@ -1,6 +1,4 @@
-export type UserRole =
-  | 'SUPER_ADMIN'
-  | 'INSTITUTION_ADMIN'
+export type MobileUserRole =
   | 'PRINCIPAL'
   | 'TEACHER'
   | 'STUDENT'
@@ -8,6 +6,16 @@ export type UserRole =
   | 'ACCOUNTANT'
   | 'LIBRARIAN'
   | 'WARDEN';
+
+export type WebOnlyRole = 'SUPER_ADMIN' | 'INSTITUTION_ADMIN' | 'ADMIN';
+
+export type UserRole = MobileUserRole | WebOnlyRole;
+
+export const WEB_ONLY_ROLES: readonly string[] = [
+  'SUPER_ADMIN',
+  'INSTITUTION_ADMIN',
+  'ADMIN',
+];
 
 export type StudentType = 'Day Scholar' | 'Hostel';
 
@@ -190,12 +198,4 @@ export interface LeaveRecord {
   reason: string;
   status: string;
   createdAt?: string;
-}
-
-export interface SystemAlert {
-  id: string;
-  severity: 'critical' | 'warning' | 'info';
-  title: string;
-  description: string;
-  route?: string;
 }

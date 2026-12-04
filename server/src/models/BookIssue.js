@@ -41,17 +41,17 @@ const bookIssueSchema = new mongoose.Schema(
     rollNo: {
       type: String,
       trim: true,
-      default: '1001',
+      default: '',
     },
     gradeClass: {
       type: String,
       trim: true,
-      default: 'Grade 10',
+      default: '',
     },
     section: {
       type: String,
       trim: true,
-      default: 'A',
+      default: '',
     },
     issueDate: {
       type: String,

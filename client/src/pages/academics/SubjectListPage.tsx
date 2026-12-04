@@ -34,7 +34,7 @@ export const SubjectListPage: React.FC = () => {
     credits: 4,
     hoursPerWeek: 5,
     faculty: '',
-    grade: 'Grade 10',
+    grade: '',
     type: 'Core',
   });
 
@@ -95,7 +95,7 @@ export const SubjectListPage: React.FC = () => {
         credits: 4,
         hoursPerWeek: 5,
         faculty: '',
-        grade: 'Grade 10',
+        grade: '',
         type: 'Core',
       });
       setShowModal(false);

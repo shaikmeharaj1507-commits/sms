@@ -54,49 +54,36 @@ interface AllocationRecord {
   allocatedAt: string;
 }
 
-const CLASS_STRUCTURE: { [key: string]: string[] } = {
-  'Grade 6': ['Section A', 'Section B'],
-  'Grade 7': ['Section A', 'Section B'],
-  'Grade 8': ['Section A', 'Section B', 'Section C'],
-  'Grade 9': ['Section A', 'Section B', 'Section C'],
-  'Grade 10': ['Section A', 'Section B', 'Section C', 'Section D'],
-  'Grade 12': ['Section A', 'Section B', 'Section C'],
-};
-
-const STANDARD_SUBJECTS = [
-  'Mathematics',
-  'Physics',
-  'Chemistry',
-  'Biology',
-  'English Language & Literature',
-  'Computer Science & IT',
-  'Social Studies & History',
-  'Economics & Business',
-  'Environmental Science',
-  'Hindi & Regional Languages',
-  'Physical Education & Health',
-];
-
 export const TeacherAllocationPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
+  const [classStructure, setClassStructure] = useState<{ [key: string]: string[] }>({});
+  const [subjectOptions, setSubjectOptions] = useState<string[]>([]);
+  const [academicYearOptions, setAcademicYearOptions] = useState<string[]>(() => {
+    const y = new Date().getFullYear();
+    return [`${y}-${y + 1}`, `${y + 1}-${y + 2}`];
+  });
+
   // Form states
-  const [selectedClass, setSelectedClass] = useState<string>('Grade 10');
+  const [selectedClass, setSelectedClass] = useState<string>('');
   const [customClass, setCustomClass] = useState<string>('');
   const [isCustomClass, setIsCustomClass] = useState<boolean>(false);
 
-  const [selectedSection, setSelectedSection] = useState<string>('Section A');
+  const [selectedSection, setSelectedSection] = useState<string>('');
   const [customSection, setCustomSection] = useState<string>('');
   const [isCustomSection, setIsCustomSection] = useState<boolean>(false);
 
-  const [selectedSubject, setSelectedSubject] = useState<string>('Mathematics');
+  const [selectedSubject, setSelectedSubject] = useState<string>('');
   const [customSubject, setCustomSubject] = useState<string>('');
   const [isCustomSubject, setIsCustomSubject] = useState<boolean>(false);
 
-  const [academicYear, setAcademicYear] = useState<string>('2026-2027');
+  const [academicYear, setAcademicYear] = useState<string>(() => {
+    const y = new Date().getFullYear();
+    return `${y}-${y + 1}`;
+  });
   const [semester, setSemester] = useState<string>('Semester 1');
-  const [roomNumber, setRoomNumber] = useState<string>('Room 201');
+  const [roomNumber, setRoomNumber] = useState<string>('');
   const [periodsPerWeek, setPeriodsPerWeek] = useState<number>(5);
   const [notes, setNotes] = useState<string>('');
 
@@ -117,7 +104,40 @@ export const TeacherAllocationPage: React.FC = () => {
   const currentSubjectVal = isCustomSubject ? customSubject.trim() : selectedSubject;
 
   // Available sections for chosen class
-  const availableSections = CLASS_STRUCTURE[selectedClass] || ['Section A', 'Section B'];
+  const availableSections = classStructure[selectedClass] || ['Section A', 'Section B'];
+
+  useEffect(() => {
+    API.get('/allocations/meta')
+      .then((res) => {
+        const meta = res.data?.metadata;
+        if (!meta) return;
+        const map: { [key: string]: string[] } = {};
+        (meta.classes || []).forEach((c: any) => {
+          if (c.className) map[c.className] = c.sections || ['Section A'];
+        });
+        setClassStructure(map);
+        const classNames = Object.keys(map);
+        if (classNames.length > 0) {
+          setSelectedClass(classNames[0]);
+          setSelectedSection(map[classNames[0]][0] || 'Section A');
+        } else {
+          setIsCustomClass(true);
+          setIsCustomSection(true);
+        }
+        const subs = meta.standardSubjects || [];
+        setSubjectOptions(subs);
+        if (subs.length > 0) {
+          setSelectedSubject(subs[0]);
+        } else {
+          setIsCustomSubject(true);
+        }
+        if (Array.isArray(meta.academicYears) && meta.academicYears.length > 0) {
+          setAcademicYearOptions(meta.academicYears);
+          setAcademicYear(meta.academicYears[0]);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Check conflict whenever class, section, or subject changes
   const checkConflict = useCallback(async (cls: string, sec: string, subj: string, yr: string) => {
@@ -195,7 +215,7 @@ export const TeacherAllocationPage: React.FC = () => {
   const handleClassChange = (newClass: string) => {
     setSelectedClass(newClass);
     if (!isCustomSection) {
-      const sections = CLASS_STRUCTURE[newClass] || ['Section A'];
+      const sections = classStructure[newClass] || ['Section A'];
       setSelectedSection(sections[0]);
     }
   };
@@ -376,9 +396,9 @@ export const TeacherAllocationPage: React.FC = () => {
                   </button>
                 </div>
 
-                {!isCustomClass ? (
+                {!isCustomClass && Object.keys(classStructure).length > 0 ? (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {Object.keys(CLASS_STRUCTURE).map((cls) => {
+                    {Object.keys(classStructure).map((cls) => {
                       const isSelected = selectedClass === cls;
                       return (
                         <button
@@ -393,7 +413,7 @@ export const TeacherAllocationPage: React.FC = () => {
                         >
                           <span>{cls}</span>
                           <span className={`text-[10px] font-medium ${isSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
-                            {CLASS_STRUCTURE[cls].length} Sections
+                            {classStructure[cls].length} Sections
                           </span>
                         </button>
                       );
@@ -494,21 +514,21 @@ export const TeacherAllocationPage: React.FC = () => {
                   </button>
                 </div>
 
-                {!isCustomSubject ? (
+                {!isCustomSubject && subjectOptions.length > 0 ? (
                   <div>
                     <select
                       value={selectedSubject}
                       onChange={(e) => setSelectedSubject(e.target.value)}
                       className="w-full px-4 py-2.5 text-xs font-bold rounded-2xl border border-slate-300 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
-                      {STANDARD_SUBJECTS.map((subj) => (
+                      {subjectOptions.map((subj) => (
                         <option key={subj} value={subj}>
                           {subj}
                         </option>
                       ))}
                     </select>
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {STANDARD_SUBJECTS.slice(0, 5).map((subj) => (
+                      {subjectOptions.slice(0, 5).map((subj) => (
                         <button
                           key={subj}
                           type="button"
@@ -553,8 +573,9 @@ export const TeacherAllocationPage: React.FC = () => {
                       onChange={(e) => setAcademicYear(e.target.value)}
                       className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                     >
-                      <option value="2026-2027">2026-2027</option>
-                      <option value="2027-2028">2027-2028</option>
+                      {academicYearOptions.map((yr) => (
+                        <option key={yr} value={yr}>{yr}</option>
+                      ))}
                     </select>
                   </div>
 

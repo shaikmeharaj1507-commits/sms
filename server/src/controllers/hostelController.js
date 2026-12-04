@@ -116,24 +116,28 @@ exports.getResidents = async (req, res, next) => {
     if (residents.length === 0 && !search && (!block || block === 'ALL')) {
       const hostelStudents = await Student.find({ studentType: 'Hostel' });
       if (hostelStudents.length > 0) {
-        const toCreate = hostelStudents.map((s, idx) => ({
-          studentId: s._id,
-          studentName: s.name,
-          studentRoll: s.rollNo || String(1040 + idx),
-          studentEmail: s.email,
-          studentPhone: s.phone || '+91 98765 43210',
-          gradeClass: s.gradeClass || 'Grade 10',
-          section: s.section || 'A',
-          blockName: s.hostelBlock || 'Tagore Boys Hostel (Block A)',
-          roomNo: s.hostelRoom || `Room ${201 + (idx % 5)}`,
-          bedNo: `Bed ${(idx % 2) + 1}`,
-          checkInDate: '2026-08-01',
-          guardianName: 'Guardian',
-          guardianPhone: s.phone || '+91 98765 00000',
-          guardianRelation: 'Parent',
-          status: 'ACTIVE_RESIDENT',
-        }));
-        residents = await HostelAllocation.insertMany(toCreate);
+        const toCreate = hostelStudents
+          .filter((s) => s.hostelBlock && s.hostelRoom)
+          .map((s) => ({
+            studentId: s._id,
+            studentName: s.name,
+            studentRoll: s.rollNo || '',
+            studentEmail: s.email,
+            studentPhone: s.phone || '',
+            gradeClass: s.gradeClass || '',
+            section: s.section || '',
+            blockName: s.hostelBlock,
+            roomNo: s.hostelRoom,
+            bedNo: '',
+            checkInDate: new Date().toISOString().split('T')[0],
+            guardianName: s.parentName && s.parentName !== 'Not specified' ? s.parentName : '',
+            guardianPhone: s.phone || '',
+            guardianRelation: 'Parent',
+            status: 'ACTIVE_RESIDENT',
+          }));
+        if (toCreate.length > 0) {
+          residents = await HostelAllocation.insertMany(toCreate);
+        }
       }
     }
 
@@ -194,10 +198,10 @@ exports.allocateResident = async (req, res, next) => {
 
     const resolvedName = (studentName || matchedStudent?.name || '').trim();
     const resolvedEmail = (studentEmail || matchedStudent?.email || '').trim();
-    const resolvedPhone = (studentPhone || matchedStudent?.phone || '+91 98765 43210').trim();
-    const resolvedGrade = (gradeClass || matchedStudent?.gradeClass || 'Grade 10').trim();
-    const resolvedSection = (section || matchedStudent?.section || 'A').trim();
-    const resolvedGuardian = (guardianName || (matchedStudent?.parentName && matchedStudent.parentName !== 'Not specified' ? matchedStudent.parentName : '') || 'Parent').trim();
+    const resolvedPhone = (studentPhone || matchedStudent?.phone || '').trim();
+    const resolvedGrade = (gradeClass || matchedStudent?.gradeClass || '').trim();
+    const resolvedSection = (section || matchedStudent?.section || '').trim();
+    const resolvedGuardian = (guardianName || (matchedStudent?.parentName && matchedStudent.parentName !== 'Not specified' ? matchedStudent.parentName : '')).trim();
 
     const allocation = await HostelAllocation.create({
       studentId: matchedStudent?._id || undefined,
@@ -584,22 +588,24 @@ exports.createOutpass = async (req, res, next) => {
 
     const passNumber = `GP-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const isWardenOrAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN', 'WARDEN'].includes(req.user?.role || '');
+
     const outpass = await HostelOutpass.create({
       passNumber,
       studentName: studentName.trim(),
-      studentRoll: studentRoll ? studentRoll.trim() : '1041',
-      roomNo: roomNo || 'Room 204',
-      blockName: blockName || 'Tagore Boys Hostel (Block A)',
+      studentRoll: studentRoll ? studentRoll.trim() : '',
+      roomNo: roomNo || '',
+      blockName: blockName || '',
       outpassType: outpassType || 'DAY_OUT',
       departureDate,
-      departureTime: departureTime || '04:00 PM',
+      departureTime: departureTime || '',
       expectedReturnDate,
-      expectedReturnTime: expectedReturnTime || '08:30 PM',
+      expectedReturnTime: expectedReturnTime || '',
       reason: reason.trim(),
-      guardianContact: guardianContact || '+91 98765 43210',
-      status: 'APPROVED',
-      approvedBy: 'Hostel Warden',
-      remarks: 'Verified by Chief Warden Desk',
+      guardianContact: guardianContact || '',
+      status: isWardenOrAdmin ? 'APPROVED' : 'PENDING',
+      approvedBy: isWardenOrAdmin ? (req.user?.name || 'Hostel Warden') : '',
+      remarks: isWardenOrAdmin ? 'Verified by Hostel Desk' : '',
     });
 
     res.status(201).json({
@@ -697,9 +703,9 @@ exports.createComplaint = async (req, res, next) => {
     const complaint = await HostelComplaint.create({
       ticketId,
       residentName: residentName.trim(),
-      residentRoll: residentRoll ? residentRoll.trim() : '1041',
+      residentRoll: residentRoll ? residentRoll.trim() : '',
       roomNo: roomNo.trim(),
-      blockName: blockName || 'Tagore Boys Hostel (Block A)',
+      blockName: blockName || '',
       category: category || 'Electrical',
       priority: priority || 'MEDIUM',
       description: description.trim(),
@@ -810,13 +816,13 @@ exports.createVisitor = async (req, res, next) => {
       visitorPass,
       visitorName: visitorName.trim(),
       visitorPhone: visitorPhone.trim(),
-      idProofType: idProofType || 'Aadhaar Card',
-      relationship: relationship || 'Parent',
+      idProofType: idProofType || 'Government ID',
+      relationship: relationship || 'Parent / Guardian',
       residentName: residentName.trim(),
       residentRoll: residentRoll ? residentRoll.trim() : '',
-      roomNo: roomNo || 'Room 204',
-      blockName: blockName || 'Tagore Boys Hostel (Block A)',
-      purpose: purpose || 'Family visit',
+      roomNo: roomNo || '',
+      blockName: blockName || '',
+      purpose: purpose || '',
       checkInDate: new Date().toISOString().split('T')[0],
       checkInTime: checkInTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'IN_CAMPUS',

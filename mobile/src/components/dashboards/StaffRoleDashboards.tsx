@@ -6,7 +6,6 @@ import {
   AlertCircle,
   BedDouble,
   BookOpen,
-  Bus,
   CreditCard,
   IndianRupee,
   Library,
@@ -276,22 +275,10 @@ export const TransportRoleDashboard: React.FC = () => {
           tone="green"
         />
         <StatCard
-          title="Fleet Vehicles"
-          value={isLoading ? '...' : String(data?.totalVehiclesCount || 0)}
-          icon={<Bus size={20} color={Colors.blueBrand} />}
-          tone="blue"
-        />
-        <StatCard
           title="Commuters"
           value={isLoading ? '...' : String(data?.allocatedStudentsCount || 0)}
           icon={<Users size={20} color={Colors.indigoBrand} />}
           tone="indigo"
-        />
-        <StatCard
-          title="Maintenance"
-          value={isLoading ? '...' : String(data?.maintenanceCount || 0)}
-          icon={<AlertCircle size={20} color={Colors.amberBrand} />}
-          tone="amber"
         />
       </View>
 

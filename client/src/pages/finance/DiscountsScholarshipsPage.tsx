@@ -15,6 +15,7 @@ import API from '../../services/api';
 
 export const DiscountsScholarshipsPage: React.FC = () => {
   const [scholarships, setScholarships] = useState<any[]>([]);
+  const [classes, setClasses] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -23,19 +24,20 @@ export const DiscountsScholarshipsPage: React.FC = () => {
   const [selectedScheme, setSelectedScheme] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const currentAcademicYear = `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
   const [createForm, setCreateForm] = useState({
     name: '',
     code: '',
     type: 'PERCENTAGE',
     value: 20,
-    eligibilityCriteria: 'Merit score >= 90%',
-    academicYear: '2026-2027',
+    eligibilityCriteria: '',
+    academicYear: currentAcademicYear,
   });
 
   const [grantForm, setGrantForm] = useState({
     studentName: '',
     studentRoll: '',
-    gradeClass: 'Grade 10',
+    gradeClass: '',
     approvedBy: 'Scholarship Council',
   });
 
@@ -47,8 +49,23 @@ export const DiscountsScholarshipsPage: React.FC = () => {
   const fetchScholarships = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/finance/scholarships');
-      setScholarships(res.data?.data || []);
+      const [schRes, clsRes] = await Promise.allSettled([
+        API.get('/finance/scholarships'),
+        API.get('/academics/classes'),
+      ]);
+      if (schRes.status === 'fulfilled') {
+        setScholarships(schRes.value.data?.data || []);
+      } else {
+        showToast('Failed to fetch scholarships', 'error');
+      }
+      if (clsRes.status === 'fulfilled') {
+        const list = clsRes.value.data?.classes || clsRes.value.data?.data || [];
+        setClasses(
+          Array.from(
+            new Set(list.map((c: any) => String(c.name || c.gradeClass || '').trim()).filter(Boolean))
+          )
+        );
+      }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to fetch scholarships', 'error');
     } finally {
@@ -76,8 +93,8 @@ export const DiscountsScholarshipsPage: React.FC = () => {
         code: '',
         type: 'PERCENTAGE',
         value: 20,
-        eligibilityCriteria: 'Merit score >= 90%',
-        academicYear: '2026-2027',
+        eligibilityCriteria: '',
+        academicYear: currentAcademicYear,
       });
       fetchScholarships();
     } catch (err: any) {
@@ -109,7 +126,7 @@ export const DiscountsScholarshipsPage: React.FC = () => {
       setGrantForm({
         studentName: '',
         studentRoll: '',
-        gradeClass: 'Grade 10',
+        gradeClass: '',
         approvedBy: 'Scholarship Council',
       });
       fetchScholarships();
@@ -366,14 +383,19 @@ export const DiscountsScholarshipsPage: React.FC = () => {
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Class / Grade</label>
-                <select
+                <input
+                  type="text"
+                  list="scholarship-classes"
+                  placeholder="Enter or select class"
                   value={grantForm.gradeClass}
                   onChange={(e) => setGrantForm({ ...grantForm, gradeClass: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
-                >
-                  <option value="Grade 10">Grade 10</option>
-                  <option value="Grade 12">Grade 12</option>
-                </select>
+                />
+                <datalist id="scholarship-classes">
+                  {classes.map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
               </div>
 
               <div>

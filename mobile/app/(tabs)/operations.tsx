@@ -69,14 +69,8 @@ export default function OperationsTab() {
           {
             title: 'Bus Routes & Stops',
             subtitle: 'Morning pickup, evening drop & driver contact',
-            route: '/(modules)/transport?tab=routes',
+            route: '/(modules)/transport',
             icon: <Bus size={20} color={Colors.emeraldBrand} />,
-          },
-          {
-            title: 'Fleet Vehicles',
-            subtitle: 'Assigned vehicle status & capacity',
-            route: '/(modules)/transport?tab=vehicles',
-            icon: <CheckSquare size={20} color={Colors.blueBrand} />,
           },
           {
             title: 'Fees & Receipts',
@@ -184,7 +178,7 @@ export default function OperationsTab() {
       };
     }
 
-    // Admin / Principal / Super Admin
+    // Principal Campus Operations
     return {
       title: 'Campus Operations',
       subtitle: 'Timetable, finance, hostel, transport & library',
@@ -208,10 +202,10 @@ export default function OperationsTab() {
           icon: <Home size={20} color={Colors.indigoBrand} />,
         },
         {
-          title: 'Complaints & Events',
-          subtitle: 'Grievance resolution & academic calendar',
-          route: '/(modules)/admin',
-          icon: <CheckSquare size={20} color={Colors.amberBrand} />,
+          title: 'Leave Approvals',
+          subtitle: 'Review staff & student leave requests',
+          route: '/(modules)/leaves',
+          icon: <CalendarCheck size={20} color={Colors.amberBrand} />,
         },
       ],
     };

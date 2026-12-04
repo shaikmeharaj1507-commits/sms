@@ -218,23 +218,23 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
     studentName: '',
     studentRoll: '',
     studentEmail: '',
-    studentPhone: '+91 98765 43210',
-    gradeClass: 'Grade 10',
-    section: 'A',
-    blockName: 'Tagore Boys Hostel (Block A)',
-    roomNo: 'Room 102',
-    bedNo: 'Bed 1',
+    studentPhone: '',
+    gradeClass: '',
+    section: '',
+    blockName: '',
+    roomNo: '',
+    bedNo: '',
     checkInDate: new Date().toISOString().split('T')[0],
-    guardianName: 'Guardian',
-    guardianPhone: '+91 98765 00000',
+    guardianName: '',
+    guardianPhone: '',
     guardianRelation: 'Parent',
   });
   const [submittingAllocate, setSubmittingAllocate] = useState(false);
 
   const [reallocateForm, setReallocateForm] = useState({
-    blockName: 'Tagore Boys Hostel (Block A)',
-    roomNo: 'Room 204',
-    bedNo: 'Bed 2',
+    blockName: '',
+    roomNo: '',
+    bedNo: '',
   });
 
   const handleAllocateSubmit = async (e: React.FormEvent) => {
@@ -258,15 +258,15 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
         studentName: '',
         studentRoll: '',
         studentEmail: '',
-        studentPhone: '+91 98765 43210',
-        gradeClass: 'Grade 10',
-        section: 'A',
-        blockName: 'Tagore Boys Hostel (Block A)',
-        roomNo: 'Room 102',
-        bedNo: 'Bed 1',
+        studentPhone: '',
+        gradeClass: '',
+        section: '',
+        blockName: '',
+        roomNo: '',
+        bedNo: '',
         checkInDate: new Date().toISOString().split('T')[0],
-        guardianName: 'Guardian',
-        guardianPhone: '+91 98765 00000',
+        guardianName: '',
+        guardianPhone: '',
         guardianRelation: 'Parent',
       });
       await fetchAllData();
@@ -320,12 +320,12 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
   const [roomStatusFilter, setRoomStatusFilter] = useState('ALL');
 
   const [roomForm, setRoomForm] = useState({
-    blockName: 'Block A',
+    blockName: '',
     roomNo: '',
     floor: '1st Floor',
     roomType: 'Double',
     capacity: 2,
-    amenities: 'Wi-Fi, Attached Bath, Study Table',
+    amenities: '',
     wardenName: '',
     wardenPhone: '',
     curfewTime: '09:30 PM',
@@ -439,15 +439,15 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
   const [outpassForm, setOutpassForm] = useState({
     studentName: '',
     studentRoll: '',
-    roomNo: 'Room 204',
-    blockName: 'Tagore Boys Hostel (Block A)',
+    roomNo: '',
+    blockName: '',
     outpassType: 'DAY_OUT',
     departureDate: new Date().toISOString().split('T')[0],
     departureTime: '04:00 PM',
     expectedReturnDate: new Date().toISOString().split('T')[0],
     expectedReturnTime: '08:30 PM',
-    reason: 'Family errand / Campus market visit',
-    guardianContact: '+91 98765 43210',
+    reason: '',
+    guardianContact: '',
   });
   const [submittingOutpass, setSubmittingOutpass] = useState(false);
 
@@ -465,15 +465,15 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
       setOutpassForm({
         studentName: '',
         studentRoll: '',
-        roomNo: 'Room 204',
-        blockName: 'Tagore Boys Hostel (Block A)',
+        roomNo: '',
+        blockName: '',
         outpassType: 'DAY_OUT',
         departureDate: new Date().toISOString().split('T')[0],
         departureTime: '04:00 PM',
         expectedReturnDate: new Date().toISOString().split('T')[0],
         expectedReturnTime: '08:30 PM',
-        reason: 'Family errand / Campus market visit',
-        guardianContact: '+91 98765 43210',
+        reason: '',
+        guardianContact: '',
       });
       fetchAllData();
     } catch (err: any) {
@@ -509,12 +509,12 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
   const [complaintForm, setComplaintForm] = useState({
     residentName: '',
     residentRoll: '',
-    roomNo: 'Room 204',
-    blockName: 'Tagore Boys Hostel (Block A)',
+    roomNo: '',
+    blockName: '',
     category: 'Electrical',
     priority: 'MEDIUM',
     description: '',
-    assignedStaff: 'Campus Electrician (Mr. Rakesh)',
+    assignedStaff: '',
   });
   const [submittingComplaint, setSubmittingComplaint] = useState(false);
 
@@ -532,12 +532,12 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
       setComplaintForm({
         residentName: '',
         residentRoll: '',
-        roomNo: 'Room 204',
-        blockName: 'Tagore Boys Hostel (Block A)',
+        roomNo: '',
+        blockName: '',
         category: 'Electrical',
         priority: 'MEDIUM',
         description: '',
-        assignedStaff: 'Campus Electrician (Mr. Rakesh)',
+        assignedStaff: '',
       });
       fetchAllData();
     } catch (err: any) {
@@ -578,9 +578,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
     relationship: 'Father',
     residentName: '',
     residentRoll: '',
-    roomNo: 'Room 204',
-    blockName: 'Tagore Boys Hostel (Block A)',
-    purpose: 'Visiting student & delivering books',
+    roomNo: '',
+    blockName: '',
+    purpose: '',
   });
   const [submittingVisitor, setSubmittingVisitor] = useState(false);
 
@@ -602,9 +602,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
         relationship: 'Father',
         residentName: '',
         residentRoll: '',
-        roomNo: 'Room 204',
-        blockName: 'Tagore Boys Hostel (Block A)',
-        purpose: 'Visiting student & delivering books',
+        roomNo: '',
+        blockName: '',
+        purpose: '',
       });
       fetchAllData();
     } catch (err: any) {
@@ -1275,9 +1275,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                   className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
                 >
                   <option value="ALL">All Blocks</option>
-                  <option value="Tagore Boys Hostel (Block A)">Tagore Boys (Block A)</option>
-                  <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls (Block B)</option>
-                  <option value="Ramanujan Scholars (Block C)">Ramanujan (Block C)</option>
+                  {Array.from(new Set([...rooms.map((r: any) => r.blockName), ...residents.map((r: any) => r.blockName)].filter(Boolean))).map((block) => (
+                    <option key={block} value={block}>{block}</option>
+                  ))}
                 </select>
 
                 <div className="relative">
@@ -1414,9 +1414,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                   className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
                 >
                   <option value="ALL">All Blocks</option>
-                  <option value="Tagore Boys Hostel (Block A)">Tagore Boys (Block A)</option>
-                  <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls (Block B)</option>
-                  <option value="Ramanujan Scholars (Block C)">Ramanujan (Block C)</option>
+                  {Array.from(new Set([...rooms.map((r: any) => r.blockName), ...residents.map((r: any) => r.blockName)].filter(Boolean))).map((block) => (
+                    <option key={block} value={block}>{block}</option>
+                  ))}
                 </select>
 
                 {/* Status Filter */}
@@ -1584,9 +1584,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                   className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
                 >
                   <option value="ALL">All Campus Blocks</option>
-                  <option value="Tagore Boys Hostel (Block A)">Tagore Boys (Block A)</option>
-                  <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls (Block B)</option>
-                  <option value="Ramanujan Scholars (Block C)">Ramanujan (Block C)</option>
+                  {Array.from(new Set([...rooms.map((r: any) => r.blockName), ...residents.map((r: any) => r.blockName)].filter(Boolean))).map((block) => (
+                    <option key={block} value={block}>{block}</option>
+                  ))}
                 </select>
 
                 <PillButton
@@ -2576,22 +2576,27 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Hostel Block *</label>
-                  <select
+                  <input
+                    type="text"
+                    required
+                    list="warden-hostel-blocks"
+                    placeholder="Enter or select block"
                     value={allocateForm.blockName}
                     onChange={(e) => setAllocateForm({ ...allocateForm, blockName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white font-medium"
-                  >
-                    <option value="Tagore Boys Hostel (Block A)">Tagore Boys Hostel (Block A)</option>
-                    <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls Hostel (Block B)</option>
-                    <option value="Ramanujan Scholars (Block C)">Ramanujan Scholars (Block C)</option>
-                  </select>
+                  />
+                  <datalist id="warden-hostel-blocks">
+                    {Array.from(new Set([...rooms.map((r: any) => r.blockName), ...residents.map((r: any) => r.blockName)].filter(Boolean))).map((block) => (
+                      <option key={block} value={block} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Room Number *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Room 102"
+                    placeholder="Room number"
                     value={allocateForm.roomNo}
                     onChange={(e) => setAllocateForm({ ...allocateForm, roomNo: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
@@ -2698,15 +2703,15 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
             <form onSubmit={handleReallocateSubmit} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Target Hostel Block</label>
-                <select
+                <input
+                  type="text"
+                  required
+                  list="warden-hostel-blocks"
+                  placeholder="Enter or select block"
                   value={reallocateForm.blockName}
                   onChange={(e) => setReallocateForm({ ...reallocateForm, blockName: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
-                >
-                  <option value="Tagore Boys Hostel (Block A)">Tagore Boys Hostel (Block A)</option>
-                  <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls Hostel (Block B)</option>
-                  <option value="Ramanujan Scholars (Block C)">Ramanujan Scholars (Block C)</option>
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -2775,15 +2780,15 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
             <form onSubmit={handleCreateRoom} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Hostel Block *</label>
-                <select
+                <input
+                  type="text"
+                  required
+                  list="warden-hostel-blocks"
+                  placeholder="Enter block name"
                   value={roomForm.blockName}
                   onChange={(e) => setRoomForm({ ...roomForm, blockName: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
-                >
-                  <option value="Tagore Boys Hostel (Block A)">Tagore Boys Hostel (Block A)</option>
-                  <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls Hostel (Block B)</option>
-                  <option value="Ramanujan Scholars (Block C)">Ramanujan Scholars (Block C)</option>
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -3450,9 +3455,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                 >
                   <option value="All Hostel Blocks">All Hostel Blocks</option>
-                  <option value="Tagore Boys Hostel (Block A)">Tagore Boys (Block A) Only</option>
-                  <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls (Block B) Only</option>
-                  <option value="Ramanujan Scholars (Block C)">Ramanujan Scholars (Block C) Only</option>
+                  {Array.from(new Set([...rooms.map((r: any) => r.blockName), ...residents.map((r: any) => r.blockName)].filter(Boolean))).map((block) => (
+                    <option key={block} value={block}>{block} Only</option>
+                  ))}
                 </select>
               </div>
 

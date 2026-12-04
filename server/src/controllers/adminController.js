@@ -340,8 +340,11 @@ exports.toggleUserStatus = async (req, res) => {
 exports.resetUserPassword = async (req, res) => {
   try {
     const { newPassword } = req.body;
+    if (!newPassword || String(newPassword).trim().length < 6) {
+      return res.status(400).json({ success: false, message: 'A new password (minimum 6 characters) is required.' });
+    }
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(newPassword || 'Reset@2026', salt);
+    const hashedPassword = await bcrypt.hash(String(newPassword), salt);
 
     await User.findByIdAndUpdate(req.params.id, { password: hashedPassword });
     res.status(200).json({ success: true, message: 'Password reset successfully!' });
@@ -505,7 +508,7 @@ exports.createComplaint = async (req, res) => {
     const { complainantName, complainantRole, complainantEmail, category, subject, description, priority, assignedTo } = req.body;
 
     const count = await AdminComplaint.countDocuments();
-    const ticketId = `CMP-2026-${String(count + 1).padStart(3, '0')}`;
+    const ticketId = `CMP-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
 
     const complaint = new AdminComplaint({
       ticketId,
@@ -629,7 +632,7 @@ exports.getAcademicOverview = async (req, res) => {
     // Group students by gradeClass
     const classMap = {};
     students.forEach((s) => {
-      const cls = s.gradeClass || 'Grade 10';
+      const cls = s.gradeClass || 'Unassigned';
       if (!classMap[cls]) classMap[cls] = { gradeClass: cls, count: 0, sections: new Set() };
       classMap[cls].count++;
       if (s.section) classMap[cls].sections.add(s.section);

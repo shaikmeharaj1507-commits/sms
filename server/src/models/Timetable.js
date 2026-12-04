@@ -28,7 +28,7 @@ const timetableSchema = new mongoose.Schema({
   },
   room: {
     type: String,
-    default: 'Room 101',
+    default: '',
   },
   teacherName: {
     type: String,

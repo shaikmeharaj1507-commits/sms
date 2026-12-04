@@ -24,6 +24,7 @@ export const AcademicManagementPage: React.FC = () => {
   const [departments, setDepartments] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [subjects, setSubjects] = useState<any[]>([]);
+  const [academicYear, setAcademicYear] = useState<string>('');
 
   // Modals
   const [modalType, setModalType] = useState<'CLASS' | 'SUBJECT' | null>(null);
@@ -40,11 +41,15 @@ export const AcademicManagementPage: React.FC = () => {
   const fetchAllAcademics = async () => {
     setLoading(true);
     try {
-      const [deptRes, clsRes, subRes] = await Promise.allSettled([
+      const [deptRes, clsRes, subRes, setRes] = await Promise.allSettled([
         API.get('/academics/departments'),
         API.get('/academics/classes'),
         API.get('/academics/subjects'),
+        API.get('/admin/settings'),
       ]);
+      if (setRes.status === 'fulfilled' && setRes.value.data?.data?.academicYear) {
+        setAcademicYear(setRes.value.data.data.academicYear);
+      }
       if (deptRes.status === 'fulfilled') {
         const list = deptRes.value.data?.data || deptRes.value.data?.departments || [];
         setDepartments(list);
@@ -245,8 +250,10 @@ export const AcademicManagementPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Academic Year</p>
-              <h3 className="text-2xl font-black text-slate-900 mt-1">2026-27</h3>
-              <span className="text-[11px] font-semibold text-amber-600 mt-0.5 inline-block">Term II in Session</span>
+              <h3 className="text-2xl font-black text-slate-900 mt-1">{academicYear || 'Not Configured'}</h3>
+              <span className="text-[11px] font-semibold text-amber-600 mt-0.5 inline-block">
+                {academicYear ? 'Active Session' : 'Set in Institution Settings'}
+              </span>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600">
               <GraduationCap className="w-6 h-6" />

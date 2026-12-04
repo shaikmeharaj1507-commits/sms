@@ -3,6 +3,7 @@ const TeacherAllocation = require('../models/TeacherAllocation');
 const Teacher = require('../models/Teacher');
 const AcademicClass = require('../models/AcademicClass');
 const Subject = require('../models/Subject');
+const InstitutionSetting = require('../models/InstitutionSetting');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -15,46 +16,26 @@ const checkDbConnection = (res) => {
   return true;
 };
 
-// Default system structure for classes, sections, and subjects (Grade 11 excluded)
-const ACADEMIC_METADATA = {
-  classes: [
-    { className: 'Grade 6', totalSections: 2, sections: ['Section A', 'Section B'] },
-    { className: 'Grade 7', totalSections: 2, sections: ['Section A', 'Section B'] },
-    { className: 'Grade 8', totalSections: 3, sections: ['Section A', 'Section B', 'Section C'] },
-    { className: 'Grade 9', totalSections: 3, sections: ['Section A', 'Section B', 'Section C'] },
-    { className: 'Grade 10', totalSections: 4, sections: ['Section A', 'Section B', 'Section C', 'Section D'] },
-    { className: 'Grade 12', totalSections: 3, sections: ['Section A', 'Section B', 'Section C'] },
-  ],
-  standardSubjects: [
-    'Mathematics',
-    'Physics',
-    'Chemistry',
-    'Biology',
-    'English Language & Literature',
-    'Computer Science & IT',
-    'Social Studies & History',
-    'Economics & Business',
-    'Environmental Science',
-    'Hindi & Regional Languages',
-    'Physical Education & Health',
-  ],
-  academicYears: ['2026-2027', '2027-2028'],
-  semesters: ['Semester 1', 'Semester 2'],
+const getDynamicAcademicYears = async () => {
+  const currentYear = new Date().getFullYear();
+  const defaults = [`${currentYear}-${currentYear + 1}`, `${currentYear + 1}-${currentYear + 2}`];
+  const setting = await InstitutionSetting.findOne().lean().catch(() => null);
+  if (setting?.academicYear) {
+    return Array.from(new Set([setting.academicYear, ...defaults]));
+  }
+  return defaults;
 };
 
-// Get academic metadata (dynamically merged with Admin-uploaded classes & subjects)
+// Get academic metadata strictly from MongoDB collections
 exports.getMetadata = async (req, res) => {
   try {
-    const [dbClasses, dbSubjects] = await Promise.all([
+    const [dbClasses, dbSubjects, academicYears] = await Promise.all([
       AcademicClass.find().lean().catch(() => []),
       Subject.find().lean().catch(() => []),
+      getDynamicAcademicYears(),
     ]);
 
     const classMap = new Map();
-    ACADEMIC_METADATA.classes.forEach((c) => {
-      classMap.set(c.className, new Set(c.sections));
-    });
-
     dbClasses.forEach((cls) => {
       const grade = String(cls.grade || '').trim();
       if (!grade || /grade\s*11|class\s*11/i.test(grade)) return;
@@ -64,28 +45,29 @@ exports.getMetadata = async (req, res) => {
       classMap.get(grade).add(formattedSec);
     });
 
-    const mergedClasses = Array.from(classMap.entries()).map(([className, secSet]) => ({
+    const classes = Array.from(classMap.entries()).map(([className, secSet]) => ({
       className,
       totalSections: secSet.size,
       sections: Array.from(secSet),
     }));
 
-    const mergedSubjects = Array.from(
-      new Set([...ACADEMIC_METADATA.standardSubjects, ...dbSubjects.map((s) => s.name).filter(Boolean)])
+    const standardSubjects = Array.from(
+      new Set(dbSubjects.map((s) => s.name).filter(Boolean))
     );
 
     res.status(200).json({
       success: true,
       metadata: {
-        ...ACADEMIC_METADATA,
-        classes: mergedClasses,
-        standardSubjects: mergedSubjects,
+        classes,
+        standardSubjects,
+        academicYears,
+        semesters: ['Semester 1', 'Semester 2'],
       },
     });
   } catch (err) {
-    res.status(200).json({
-      success: true,
-      metadata: ACADEMIC_METADATA,
+    res.status(500).json({
+      success: false,
+      message: 'Failed to load academic metadata from database.',
     });
   }
 };
@@ -95,7 +77,9 @@ exports.checkAllocationConflict = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { className, section, subject, academicYear = '2026-2027' } = req.query;
+    const currentYear = new Date().getFullYear();
+    const defaultYear = `${currentYear}-${currentYear + 1}`;
+    const { className, section, subject, academicYear = defaultYear } = req.query;
 
     if (!className || !section || !subject) {
       return res.status(400).json({
@@ -147,12 +131,13 @@ exports.createAllocation = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
+    const currentYear = new Date().getFullYear();
     const {
       className,
       section,
       subject,
-      academicYear = '2026-2027',
-      roomNumber = 'Room 101',
+      academicYear = `${currentYear}-${currentYear + 1}`,
+      roomNumber = '',
       semester = 'Semester 1',
       periodsPerWeek = 5,
       notes = '',

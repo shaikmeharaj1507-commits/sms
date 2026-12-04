@@ -20,7 +20,8 @@ import {
 import API from '../../services/api';
 
 export const ReportsAnalyticsPage: React.FC = () => {
-  const [selectedPeriod, setSelectedPeriod] = useState('Academic Year 2026-27');
+  const y = new Date().getFullYear();
+  const [selectedPeriod, setSelectedPeriod] = useState(`Academic Year ${y}-${String(y + 1).slice(-2)}`);
   const [loading, setLoading] = useState(true);
   const [analytics, setAnalytics] = useState<any>({
     totalRevenue: 0,

@@ -21,9 +21,7 @@ export default function AssignmentsModuleScreen() {
   const { confirm } = useConfirm();
   const queryClient = useQueryClient();
 
-  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'].includes(
-    user?.role || ''
-  );
+  const canManage = ['PRINCIPAL', 'TEACHER'].includes(user?.role || '');
   const isStudent = user?.role === 'STUDENT';
 
   const [showCreate, setShowCreate] = useState(false);
@@ -32,8 +30,8 @@ export default function AssignmentsModuleScreen() {
   const [form, setForm] = useState({
     title: '',
     subject: '',
-    gradeClass: 'Grade 10',
-    section: 'A',
+    gradeClass: '',
+    section: '',
     deadline: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
     description: '',
   });

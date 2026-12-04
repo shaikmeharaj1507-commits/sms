@@ -23,15 +23,15 @@ const hostelAllocationSchema = new mongoose.Schema(
     },
     studentPhone: {
       type: String,
-      default: '+91 98765 43210',
+      default: '',
     },
     gradeClass: {
       type: String,
-      default: 'Grade 10',
+      default: '',
     },
     section: {
       type: String,
-      default: 'A',
+      default: '',
     },
     blockName: {
       type: String,
@@ -45,7 +45,7 @@ const hostelAllocationSchema = new mongoose.Schema(
     },
     bedNo: {
       type: String,
-      default: 'Bed 1',
+      default: '',
       trim: true,
     },
     checkInDate: {
@@ -54,12 +54,12 @@ const hostelAllocationSchema = new mongoose.Schema(
     },
     guardianName: {
       type: String,
-      default: 'Guardian',
+      default: '',
       trim: true,
     },
     guardianPhone: {
       type: String,
-      default: '+91 98765 00000',
+      default: '',
     },
     guardianRelation: {
       type: String,

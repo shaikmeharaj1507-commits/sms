@@ -30,9 +30,9 @@ export const AssignmentListPage: React.FC = () => {
   // New assignment form fields
   const [form, setForm] = useState({
     title: '',
-    subject: 'Mathematics',
-    gradeClass: 'Grade 10',
-    section: 'A',
+    subject: '',
+    gradeClass: '',
+    section: '',
     deadline: '',
     totalPoints: 100,
     description: '',
@@ -67,9 +67,9 @@ export const AssignmentListPage: React.FC = () => {
       setShowCreateModal(false);
       setForm({
         title: '',
-        subject: 'Mathematics',
-        gradeClass: 'Grade 10',
-        section: 'A',
+        subject: '',
+        gradeClass: '',
+        section: '',
         deadline: '',
         totalPoints: 100,
         description: '',

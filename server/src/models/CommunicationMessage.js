@@ -14,11 +14,11 @@ const communicationMessageSchema = new mongoose.Schema({
   },
   gradeClass: {
     type: String,
-    default: 'Grade 10',
+    default: '',
   },
   section: {
     type: String,
-    default: 'A',
+    default: '',
   },
   teacherEmail: {
     type: String,

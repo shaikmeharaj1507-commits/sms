@@ -29,15 +29,15 @@ export const HostelOutpassPage: React.FC = () => {
   const [outpassForm, setOutpassForm] = useState({
     studentName: '',
     studentRoll: '',
-    roomNo: 'Room 204',
-    blockName: 'Tagore Boys Hostel (Block A)',
+    roomNo: '',
+    blockName: '',
     outpassType: 'DAY_OUT',
     departureDate: new Date().toISOString().split('T')[0],
     departureTime: '04:00 PM',
     expectedReturnDate: new Date().toISOString().split('T')[0],
     expectedReturnTime: '08:30 PM',
     reason: '',
-    guardianContact: '+91 98765 00000',
+    guardianContact: '',
   });
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -75,15 +75,15 @@ export const HostelOutpassPage: React.FC = () => {
       setOutpassForm({
         studentName: '',
         studentRoll: '',
-        roomNo: 'Room 204',
-        blockName: 'Tagore Boys Hostel (Block A)',
+        roomNo: '',
+        blockName: '',
         outpassType: 'DAY_OUT',
         departureDate: new Date().toISOString().split('T')[0],
         departureTime: '04:00 PM',
         expectedReturnDate: new Date().toISOString().split('T')[0],
         expectedReturnTime: '08:30 PM',
         reason: '',
-        guardianContact: '+91 98765 00000',
+        guardianContact: '',
       });
       fetchOutpasses();
     } catch (err: any) {

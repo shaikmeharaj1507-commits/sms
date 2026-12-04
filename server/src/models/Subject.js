@@ -31,7 +31,7 @@ const subjectSchema = new mongoose.Schema({
   },
   grade: {
     type: String,
-    default: 'Grade 10',
+    default: '',
   },
   type: {
     type: String,

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import type { StudentType, User, UserRole } from '../types';
+import { WEB_ONLY_ROLES, type StudentType, type User, type UserRole } from '../types';
 import API, {
   TOKEN_KEY,
   REFRESH_TOKEN_KEY,
@@ -22,6 +22,8 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   studentType: StudentType;
+  institutionName: string;
+  academicYear: string;
   isAuthenticated: boolean;
   loading: boolean;
   login: (email: string, password: string, portal?: 'PARENT') => Promise<User>;
@@ -38,6 +40,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [studentType, setStudentType] = useState<StudentType>('Day Scholar');
+  const [institutionName, setInstitutionName] = useState<string>('Campus Institution');
+  const [academicYear, setAcademicYear] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
   const clearSession = useCallback(async () => {
@@ -49,6 +53,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       deleteSecureItem(USER_KEY),
       deleteSecureItem(STUDENT_TYPE_KEY),
     ]);
+  }, []);
+
+  const syncInstitutionBranding = useCallback(async () => {
+    try {
+      const res = await API.get('/admin/settings');
+      const s = res.data?.data;
+      if (s?.institutionName) setInstitutionName(s.institutionName);
+      if (s?.academicYear) setAcademicYear(s.academicYear);
+    } catch {
+      // Keep default fallback when offline
+    }
   }, []);
 
   const syncStudentResidency = useCallback(async (role?: UserRole) => {
@@ -81,19 +96,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         if (savedToken) {
-          setToken(savedToken);
           if (savedUserJson) {
             try {
-              setUser(JSON.parse(savedUserJson));
+              const parsed = JSON.parse(savedUserJson) as User;
+              if (WEB_ONLY_ROLES.includes(parsed.role)) {
+                await clearSession();
+                return;
+              }
+              setUser(parsed);
             } catch {}
           }
+          setToken(savedToken);
+
           try {
             const meRes = await API.get('/auth/me');
             const freshUser = meRes.data?.user as User | undefined;
             if (mounted && freshUser) {
+              if (WEB_ONLY_ROLES.includes(freshUser.role)) {
+                await clearSession();
+                return;
+              }
               setUser(freshUser);
               await setSecureItem(USER_KEY, JSON.stringify(freshUser));
-              await syncStudentResidency(freshUser.role);
+              await Promise.all([
+                syncStudentResidency(freshUser.role),
+                syncInstitutionBranding(),
+              ]);
             }
           } catch (err: unknown) {
             const status = (err as { response?: { status?: number } })?.response?.status;
@@ -116,11 +144,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       mounted = false;
       unsubscribe();
     };
-  }, [clearSession, syncStudentResidency]);
+  }, [clearSession, syncInstitutionBranding, syncStudentResidency]);
 
   const login = async (email: string, password: string, portal?: 'PARENT'): Promise<User> => {
     const res = await API.post('/auth/login', { email, password, portal });
     const loggedUser: User = res.data.user;
+
+    if (WEB_ONLY_ROLES.includes(loggedUser.role)) {
+      await clearSession();
+      throw new Error(
+        'Super Admin and Admin portals are available on the Edu Sync AI Web Dashboard only.'
+      );
+    }
+
     const accessToken: string = res.data.token;
     const refreshToken: string = res.data.refreshToken;
 
@@ -130,14 +166,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setToken(accessToken);
     setUser(loggedUser);
-    await syncStudentResidency(loggedUser.role);
+    await Promise.all([syncStudentResidency(loggedUser.role), syncInstitutionBranding()]);
 
     return loggedUser;
   };
 
   const registerUser = async (data: RegisterPayload): Promise<User> => {
+    if (WEB_ONLY_ROLES.includes(data.role)) {
+      throw new Error(
+        'Super Admin and Admin accounts can only be used on the Edu Sync AI Web Dashboard.'
+      );
+    }
+
     const res = await API.post('/auth/register', data);
     const registeredUser: User = res.data.user;
+
+    if (WEB_ONLY_ROLES.includes(registeredUser.role)) {
+      await clearSession();
+      throw new Error(
+        'Super Admin and Admin portals are available on the Edu Sync AI Web Dashboard only.'
+      );
+    }
+
     const accessToken: string = res.data.token;
     const refreshToken: string = res.data.refreshToken;
 
@@ -147,7 +197,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setToken(accessToken);
     setUser(registeredUser);
-    await syncStudentResidency(registeredUser.role);
+    await Promise.all([syncStudentResidency(registeredUser.role), syncInstitutionBranding()]);
 
     return registeredUser;
   };
@@ -169,9 +219,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshProfile = async () => {
     const res = await API.get('/auth/me');
     if (res.data?.user) {
+      if (WEB_ONLY_ROLES.includes(res.data.user.role)) {
+        await clearSession();
+        return;
+      }
       setUser(res.data.user);
       await setSecureItem(USER_KEY, JSON.stringify(res.data.user));
-      await syncStudentResidency(res.data.user.role);
+      await Promise.all([
+        syncStudentResidency(res.data.user.role),
+        syncInstitutionBranding(),
+      ]);
     }
   };
 
@@ -185,6 +242,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         token,
         studentType,
+        institutionName,
+        academicYear,
         isAuthenticated: !!user && !!token,
         loading,
         login,

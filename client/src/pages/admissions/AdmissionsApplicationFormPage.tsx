@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
@@ -14,11 +14,25 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [applicantName, setApplicantName] = useState('');
-  const [dob, setDob] = useState('2010-05-15');
+  const [dob, setDob] = useState('');
   const [gender, setGender] = useState('Male');
-  const [applyingForGrade, setApplyingForGrade] = useState('Grade 10');
+  const [applyingForGrade, setApplyingForGrade] = useState('');
+  const [classOptions, setClassOptions] = useState<string[]>([]);
   const [previousSchool, setPreviousSchool] = useState('');
   const [previousMarks, setPreviousMarks] = useState('');
+
+  useEffect(() => {
+    API.get('/academics/classes')
+      .then((res) => {
+        const list = res.data?.classes || res.data?.data || [];
+        setClassOptions(
+          Array.from(
+            new Set(list.map((c: any) => String(c.name || c.gradeClass || '').trim()).filter(Boolean))
+          )
+        );
+      })
+      .catch(() => {});
+  }, []);
 
   const [parentName, setParentName] = useState('');
   const [parentEmail, setParentEmail] = useState('');
@@ -108,16 +122,20 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">Applying For Grade / Stream *</label>
-                <select
+                <input
+                  type="text"
+                  required
+                  list="admission-grades"
                   value={applyingForGrade}
                   onChange={(e) => setApplyingForGrade(e.target.value)}
+                  placeholder="Enter grade or program"
                   className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                >
-                  <option value="Grade 8">Grade 8</option>
-                  <option value="Grade 9">Grade 9</option>
-                  <option value="Grade 10">Grade 10</option>
-                  <option value="Grade 12">Grade 12</option>
-                </select>
+                />
+                <datalist id="admission-grades">
+                  {classOptions.map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
               </div>
 
               <div>

@@ -21,16 +21,18 @@ export const FeeStructurePage: React.FC = () => {
   );
 
   const [structures, setStructures] = useState<any[]>([]);
+  const [classes, setClasses] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  const currentAcademicYear = `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
   const [form, setForm] = useState({
     name: '',
-    academicYear: '2026-2027',
-    gradeClass: 'Grade 10',
+    academicYear: currentAcademicYear,
+    gradeClass: '',
     frequency: 'ANNUAL',
     dueDate: new Date().toISOString().split('T')[0],
     lateFinePerDay: 50,
@@ -47,8 +49,23 @@ export const FeeStructurePage: React.FC = () => {
   const fetchStructures = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/finance/fee-structures');
-      setStructures(res.data?.data || []);
+      const [feeRes, clsRes] = await Promise.allSettled([
+        API.get('/finance/fee-structures'),
+        API.get('/academics/classes'),
+      ]);
+      if (feeRes.status === 'fulfilled') {
+        setStructures(feeRes.value.data?.data || []);
+      } else {
+        showToast('Failed to fetch fee structures', 'error');
+      }
+      if (clsRes.status === 'fulfilled') {
+        const list = clsRes.value.data?.classes || clsRes.value.data?.data || [];
+        setClasses(
+          Array.from(
+            new Set(list.map((c: any) => String(c.name || c.gradeClass || '').trim()).filter(Boolean))
+          )
+        );
+      }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to fetch fee structures', 'error');
     } finally {
@@ -108,8 +125,8 @@ export const FeeStructurePage: React.FC = () => {
       setShowCreateModal(false);
       setForm({
         name: '',
-        academicYear: '2026-2027',
-        gradeClass: 'Grade 10',
+        academicYear: currentAcademicYear,
+        gradeClass: '',
         frequency: 'ANNUAL',
         dueDate: new Date().toISOString().split('T')[0],
         lateFinePerDay: 50,
@@ -299,15 +316,20 @@ export const FeeStructurePage: React.FC = () => {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Target Class *</label>
-                  <select
+                  <input
+                    type="text"
+                    required
+                    list="fee-structure-classes"
+                    placeholder="Enter or select class"
                     value={form.gradeClass}
                     onChange={(e) => setForm({ ...form, gradeClass: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
-                  >
-                    <option value="Grade 9">Grade 9</option>
-                    <option value="Grade 10">Grade 10</option>
-                    <option value="Grade 12">Grade 12</option>
-                  </select>
+                  />
+                  <datalist id="fee-structure-classes">
+                    {Array.from(new Set([...classes, ...structures.map((s) => s.gradeClass)].filter(Boolean))).map((g) => (
+                      <option key={g} value={g} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Frequency</label>

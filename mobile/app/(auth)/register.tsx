@@ -13,7 +13,6 @@ const ROLE_OPTIONS: { role: UserRole; label: string }[] = [
   { role: 'STUDENT', label: 'Student' },
   { role: 'PARENT', label: 'Parent / Guardian' },
   { role: 'TEACHER', label: 'Teacher / Faculty' },
-  { role: 'INSTITUTION_ADMIN', label: 'Institution Admin' },
   { role: 'PRINCIPAL', label: 'Principal' },
   { role: 'ACCOUNTANT', label: 'Accountant' },
   { role: 'LIBRARIAN', label: 'Librarian' },

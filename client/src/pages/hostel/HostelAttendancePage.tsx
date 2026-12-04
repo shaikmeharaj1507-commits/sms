@@ -151,9 +151,9 @@ export const HostelAttendancePage: React.FC = () => {
               className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
             >
               <option value="ALL">All Campus Blocks</option>
-              <option value="Tagore Boys Hostel (Block A)">Tagore Boys (Block A)</option>
-              <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls (Block B)</option>
-              <option value="Ramanujan Scholars (Block C)">Ramanujan (Block C)</option>
+              {Array.from(new Set(attendanceRecords.map((r) => r.blockName).filter(Boolean))).map((block) => (
+                <option key={block} value={block}>{block}</option>
+              ))}
             </select>
 
             <PillButton

@@ -101,7 +101,7 @@ export default function AcademicsTab() {
       };
     }
 
-    if (['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(role)) {
+    if (role === 'PRINCIPAL') {
       return {
         title: 'People & Directories',
         subtitle: 'Students, faculty & admissions',

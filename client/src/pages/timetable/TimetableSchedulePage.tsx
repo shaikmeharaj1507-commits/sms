@@ -28,10 +28,10 @@ export const TimetableSchedulePage: React.FC = () => {
     day: 'Monday',
     timeSlot: '09:00 - 09:45 AM',
     periodNumber: 1,
-    subject: 'Mathematics',
-    gradeClass: 'Grade 10',
-    section: 'A',
-    room: 'Room 204',
+    subject: '',
+    gradeClass: '',
+    section: '',
+    room: '',
     teacherName: user?.name || 'Faculty Member',
   });
 
@@ -187,7 +187,7 @@ export const TimetableSchedulePage: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. masthan"
+                    placeholder="e.g. Faculty Name"
                     value={form.teacherName}
                     onChange={(e) => setForm({ ...form, teacherName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"

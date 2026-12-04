@@ -11,8 +11,10 @@ export const MarkAttendancePage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const [selectedClass, setSelectedClass] = useState('Grade 10');
-  const [selectedSection, setSelectedSection] = useState('A');
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [classOptions, setClassOptions] = useState<string[]>([]);
+  const [sectionOptions, setSectionOptions] = useState<string[]>([]);
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
 
   const [students, setStudents] = useState<any[]>([]);
@@ -43,24 +45,56 @@ export const MarkAttendancePage: React.FC = () => {
 
   const fetchDailyHistory = async () => {
     try {
-      const res = await API.get('/attendance/dates', {
-        params: { gradeClass: selectedClass, section: selectedSection },
-      });
+      const histParams: Record<string, string> = {};
+      if (selectedClass) histParams.gradeClass = selectedClass;
+      if (selectedSection) histParams.section = selectedSection;
+      const res = await API.get('/attendance/dates', { params: histParams });
       setDailySessions(res.data?.sessions || []);
     } catch {
       // Keep UI responsive
     }
   };
 
+  useEffect(() => {
+    Promise.allSettled([API.get('/academics/classes'), API.get('/students')]).then(([clsRes, stuRes]) => {
+      const clsNames =
+        clsRes.status === 'fulfilled'
+          ? (clsRes.value.data?.classes || clsRes.value.data?.data || [])
+              .map((c: any) => String(c.name || c.gradeClass || '').trim())
+              .filter(Boolean)
+          : [];
+      const stuList = stuRes.status === 'fulfilled' ? stuRes.value.data?.students || [] : [];
+      const stuGrades = stuList.map((s: any) => String(s.gradeClass || '').trim()).filter(Boolean);
+      const stuSections = stuList.map((s: any) => String(s.section || '').trim()).filter(Boolean);
+      const mergedClasses = Array.from(new Set([...clsNames, ...stuGrades])) as string[];
+      const mergedSections = Array.from(new Set(stuSections)) as string[];
+      setClassOptions(mergedClasses);
+      setSectionOptions(mergedSections);
+      if (mergedClasses.length > 0) {
+        setSelectedClass((prev) => prev || mergedClasses[0]);
+      }
+    });
+  }, []);
+
   // Fetch students for selected class
   const loadClassData = async () => {
     setLoading(true);
     setFeedback(null);
     try {
+      const stuParams: Record<string, string> = {};
+      if (selectedClass) stuParams.grade = selectedClass;
+      if (selectedSection) stuParams.section = selectedSection;
+      const attParams: Record<string, string> = { date };
+      if (selectedClass) attParams.gradeClass = selectedClass;
+      if (selectedSection) attParams.section = selectedSection;
+      const histParams: Record<string, string> = {};
+      if (selectedClass) histParams.gradeClass = selectedClass;
+      if (selectedSection) histParams.section = selectedSection;
+
       const [stuResult, attResult, histResult] = await Promise.allSettled([
-        API.get('/students', { params: { grade: selectedClass, section: selectedSection } }),
-        API.get('/attendance', { params: { date, gradeClass: selectedClass, section: selectedSection } }),
-        API.get('/attendance/dates', { params: { gradeClass: selectedClass, section: selectedSection } }),
+        API.get('/students', { params: stuParams }),
+        API.get('/attendance', { params: attParams }),
+        API.get('/attendance/dates', { params: histParams }),
       ]);
 
       let studentList: any[] = [];
@@ -241,10 +275,10 @@ export const MarkAttendancePage: React.FC = () => {
                 onChange={(e) => setSelectedClass(e.target.value)}
                 className="px-3 py-1.5 text-xs font-bold rounded-full border border-slate-200 bg-white"
               >
-                <option value="Grade 10">Grade 10</option>
-                <option value="Grade 12">Grade 12</option>
-                <option value="Grade 9">Grade 9</option>
-                <option value="Grade 8">Grade 8</option>
+                <option value="">All Classes</option>
+                {classOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
             </div>
 
@@ -255,8 +289,10 @@ export const MarkAttendancePage: React.FC = () => {
                 onChange={(e) => setSelectedSection(e.target.value)}
                 className="px-3 py-1.5 text-xs font-bold rounded-full border border-slate-200 bg-white"
               >
-                <option value="A">Section A</option>
-                <option value="B">Section B</option>
+                <option value="">All Sections</option>
+                {sectionOptions.map((sec) => (
+                  <option key={sec} value={sec}>Section {sec}</option>
+                ))}
               </select>
             </div>
 

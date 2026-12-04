@@ -37,11 +37,11 @@ const hostelVisitorSchema = new mongoose.Schema(
     },
     roomNo: {
       type: String,
-      default: 'Room 204',
+      default: '',
     },
     blockName: {
       type: String,
-      default: 'Tagore Boys Hostel (Block A)',
+      default: '',
     },
     purpose: {
       type: String,

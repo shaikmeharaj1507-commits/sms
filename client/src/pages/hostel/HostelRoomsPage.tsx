@@ -185,9 +185,9 @@ export const HostelRoomsPage: React.FC = () => {
               className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
             >
               <option value="ALL">All Blocks</option>
-              <option value="Tagore Boys Hostel (Block A)">Tagore Boys (Block A)</option>
-              <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls (Block B)</option>
-              <option value="Ramanujan Scholars (Block C)">Ramanujan (Block C)</option>
+              {Array.from(new Set(rooms.map((r: any) => r.blockName).filter(Boolean))).map((blk: any) => (
+                <option key={blk} value={blk}>{blk}</option>
+              ))}
             </select>
 
             <select
@@ -331,15 +331,20 @@ export const HostelRoomsPage: React.FC = () => {
             <form onSubmit={handleCreateRoom} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Hostel Block *</label>
-                <select
+                <input
+                  type="text"
+                  required
+                  list="hostel-block-options"
+                  placeholder="e.g. Block A"
                   value={roomForm.blockName}
                   onChange={(e) => setRoomForm({ ...roomForm, blockName: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
-                >
-                  <option value="Tagore Boys Hostel (Block A)">Tagore Boys Hostel (Block A)</option>
-                  <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls Hostel (Block B)</option>
-                  <option value="Ramanujan Scholars (Block C)">Ramanujan Scholars (Block C)</option>
-                </select>
+                />
+                <datalist id="hostel-block-options">
+                  {Array.from(new Set(rooms.map((r: any) => r.blockName).filter(Boolean))).map((blk: any) => (
+                    <option key={blk} value={blk} />
+                  ))}
+                </datalist>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

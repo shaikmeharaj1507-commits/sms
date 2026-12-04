@@ -1,4 +1,4 @@
-// EduOS Mobile Design System Tokens
+// Edu Sync AI Mobile Design System Tokens
 // Matches the Light Theme, Emerald + Blue palette, Pill Controls, and Elevated Cards
 
 export const Colors = {

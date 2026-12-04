@@ -19,7 +19,7 @@ export default function AcademicsModuleScreen() {
   const { confirm } = useConfirm();
   const queryClient = useQueryClient();
 
-  const isAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+  const isPrincipal = user?.role === 'PRINCIPAL';
   const [tab, setTab] = useState<'CLASSES' | 'SUBJECTS' | 'DEPARTMENTS'>('CLASSES');
   const [showAdd, setShowAdd] = useState(false);
 
@@ -81,7 +81,7 @@ export default function AcademicsModuleScreen() {
         return API.post('/academics/subjects', {
           name: name.trim(),
           code: codeOrSection.trim(),
-          gradeClass: extra.trim() || 'Grade 10',
+          gradeClass: extra.trim(),
         });
       }
       return API.post('/academics/departments', {
@@ -136,7 +136,7 @@ export default function AcademicsModuleScreen() {
         deptsQ.refetch();
       }}
       rightAction={
-        isAdmin ? (
+        isPrincipal ? (
           <PillButton
             label={showAdd ? 'Close' : 'Add'}
             size="sm"
@@ -162,7 +162,7 @@ export default function AcademicsModuleScreen() {
         ))}
       </View>
 
-      {showAdd && isAdmin && (
+      {showAdd && isPrincipal && (
         <ElevatedCard title={`Add ${tab.slice(0, -1)}`}>
           <View style={{ gap: 10 }}>
             <FormField
@@ -225,7 +225,7 @@ export default function AcademicsModuleScreen() {
                     {c.classTeacher ? ` • ${c.classTeacher}` : ''}
                   </Text>
                 </View>
-                {isAdmin && (
+                {isPrincipal && (
                   <TouchableOpacity
                     onPress={() => handleDelete('classes', c._id, `${c.grade}-${c.section}`)}
                   >
@@ -255,7 +255,7 @@ export default function AcademicsModuleScreen() {
                   </Text>
                 </View>
                 <Badge label={s.code} tone="blue" />
-                {isAdmin && (
+                {isPrincipal && (
                   <TouchableOpacity onPress={() => handleDelete('subjects', s._id, s.name)}>
                     <Trash2 size={16} color={Colors.roseBrand} />
                   </TouchableOpacity>
@@ -282,7 +282,7 @@ export default function AcademicsModuleScreen() {
                     Code: {d.code} {d.headName ? `• HOD: ${d.headName}` : ''}
                   </Text>
                 </View>
-                {isAdmin && (
+                {isPrincipal && (
                   <TouchableOpacity onPress={() => handleDelete('departments', d._id, d.name)}>
                     <Trash2 size={16} color={Colors.roseBrand} />
                   </TouchableOpacity>

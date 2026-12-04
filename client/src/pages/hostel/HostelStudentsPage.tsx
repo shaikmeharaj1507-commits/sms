@@ -17,6 +17,8 @@ import API from '../../services/api';
 export const HostelStudentsPage: React.FC = () => {
   const [residents, setResidents] = useState<any[]>([]);
   const [registeredStudents, setRegisteredStudents] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [classes, setClasses] = useState<string[]>([]);
   const [lastAllocatedResident, setLastAllocatedResident] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [studentSearch, setStudentSearch] = useState('');
@@ -33,22 +35,22 @@ export const HostelStudentsPage: React.FC = () => {
     studentName: '',
     studentRoll: '',
     studentEmail: '',
-    studentPhone: '+91 98765 43210',
-    gradeClass: 'Grade 10',
-    section: 'A',
-    blockName: 'Tagore Boys Hostel (Block A)',
-    roomNo: 'Room 102',
-    bedNo: 'Bed 1',
+    studentPhone: '',
+    gradeClass: '',
+    section: '',
+    blockName: '',
+    roomNo: '',
+    bedNo: '',
     checkInDate: new Date().toISOString().split('T')[0],
-    guardianName: 'Guardian',
-    guardianPhone: '+91 98765 00000',
+    guardianName: '',
+    guardianPhone: '',
     guardianRelation: 'Parent',
   });
 
   const [reallocateForm, setReallocateForm] = useState({
-    blockName: 'Tagore Boys Hostel (Block A)',
-    roomNo: 'Room 204',
-    bedNo: 'Bed 2',
+    blockName: '',
+    roomNo: '',
+    bedNo: '',
   });
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -59,9 +61,11 @@ export const HostelStudentsPage: React.FC = () => {
   const fetchResidents = async () => {
     setLoading(true);
     try {
-      const [resRes, stuRes] = await Promise.allSettled([
+      const [resRes, stuRes, roomRes, clsRes] = await Promise.allSettled([
         API.get('/hostel/residents'),
         API.get('/students'),
+        API.get('/hostel/rooms'),
+        API.get('/academics/classes'),
       ]);
       if (resRes.status === 'fulfilled') {
         setResidents(resRes.value.data?.data || resRes.value.data?.residents || []);
@@ -69,12 +73,30 @@ export const HostelStudentsPage: React.FC = () => {
       if (stuRes.status === 'fulfilled') {
         setRegisteredStudents(stuRes.value.data?.students || []);
       }
+      if (roomRes.status === 'fulfilled') {
+        setRooms(roomRes.value.data?.data || roomRes.value.data?.rooms || []);
+      }
+      if (clsRes.status === 'fulfilled') {
+        const list = clsRes.value.data?.classes || clsRes.value.data?.data || [];
+        setClasses(
+          Array.from(
+            new Set(list.map((c: any) => String(c.name || c.gradeClass || '').trim()).filter(Boolean))
+          )
+        );
+      }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to fetch residents', 'error');
     } finally {
       setLoading(false);
     }
   };
+
+  const blockOptions = Array.from(
+    new Set([...rooms.map((r) => r.blockName), ...residents.map((r) => r.blockName)].filter(Boolean))
+  );
+  const classOptions = Array.from(
+    new Set([...classes, ...registeredStudents.map((s) => s.gradeClass)].filter(Boolean))
+  );
 
   useEffect(() => {
     fetchResidents();
@@ -89,8 +111,8 @@ export const HostelStudentsPage: React.FC = () => {
       studentRoll: stu.rollNo || prev.studentRoll,
       studentEmail: stu.email || prev.studentEmail,
       studentPhone: stu.phone || prev.studentPhone,
-      gradeClass: stu.gradeClass || 'Grade 10',
-      section: stu.section || 'A',
+      gradeClass: stu.gradeClass || prev.gradeClass,
+      section: stu.section || prev.section,
       guardianName: stu.parentName && stu.parentName !== 'Not specified' ? stu.parentName : prev.guardianName,
       guardianPhone: stu.phone || prev.guardianPhone,
     }));
@@ -118,15 +140,15 @@ export const HostelStudentsPage: React.FC = () => {
         studentName: '',
         studentRoll: '',
         studentEmail: '',
-        studentPhone: '+91 98765 43210',
-        gradeClass: 'Grade 10',
-        section: 'A',
-        blockName: 'Tagore Boys Hostel (Block A)',
-        roomNo: 'Room 102',
-        bedNo: 'Bed 1',
+        studentPhone: '',
+        gradeClass: '',
+        section: '',
+        blockName: '',
+        roomNo: '',
+        bedNo: '',
         checkInDate: new Date().toISOString().split('T')[0],
-        guardianName: 'Guardian',
-        guardianPhone: '+91 98765 00000',
+        guardianName: '',
+        guardianPhone: '',
         guardianRelation: 'Parent',
       });
       await fetchResidents();
@@ -296,9 +318,9 @@ export const HostelStudentsPage: React.FC = () => {
               className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
             >
               <option value="ALL">All Blocks</option>
-              <option value="Tagore Boys Hostel (Block A)">Tagore Boys (Block A)</option>
-              <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls (Block B)</option>
-              <option value="Ramanujan Scholars (Block C)">Ramanujan (Block C)</option>
+              {blockOptions.map((block) => (
+                <option key={block} value={block}>{block}</option>
+              ))}
             </select>
 
             <div className="relative">
@@ -493,28 +515,29 @@ export const HostelStudentsPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Class / Grade</label>
-                  <select
+                  <input
+                    type="text"
+                    list="hostel-student-classes"
+                    placeholder="e.g. Grade 10"
                     value={allocateForm.gradeClass}
                     onChange={(e) => setAllocateForm({ ...allocateForm, gradeClass: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="Grade 8">Grade 8</option>
-                    <option value="Grade 9">Grade 9</option>
-                    <option value="Grade 10">Grade 10</option>
-                    <option value="Grade 12">Grade 12</option>
-                  </select>
+                  />
+                  <datalist id="hostel-student-classes">
+                    {classOptions.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Section</label>
-                  <select
+                  <input
+                    type="text"
+                    placeholder="e.g. A"
                     value={allocateForm.section}
                     onChange={(e) => setAllocateForm({ ...allocateForm, section: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="A">Section A</option>
-                    <option value="B">Section B</option>
-                    <option value="C">Section C</option>
-                  </select>
+                  />
                 </div>
               </div>
 
@@ -543,22 +566,27 @@ export const HostelStudentsPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Hostel Block *</label>
-                  <select
+                  <input
+                    type="text"
+                    required
+                    list="hostel-student-blocks"
+                    placeholder="Enter or select block"
                     value={allocateForm.blockName}
                     onChange={(e) => setAllocateForm({ ...allocateForm, blockName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white font-medium"
-                  >
-                    <option value="Tagore Boys Hostel (Block A)">Tagore Boys Hostel (Block A)</option>
-                    <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls Hostel (Block B)</option>
-                    <option value="Ramanujan Scholars (Block C)">Ramanujan Scholars (Block C)</option>
-                  </select>
+                  />
+                  <datalist id="hostel-student-blocks">
+                    {blockOptions.map((block) => (
+                      <option key={block} value={block} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Room Number *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Room 102"
+                    placeholder="Room number"
                     value={allocateForm.roomNo}
                     onChange={(e) => setAllocateForm({ ...allocateForm, roomNo: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
@@ -660,15 +688,15 @@ export const HostelStudentsPage: React.FC = () => {
             <form onSubmit={handleReallocateSubmit} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Target Hostel Block</label>
-                <select
+                <input
+                  type="text"
+                  required
+                  list="hostel-student-blocks"
+                  placeholder="Enter or select block"
                   value={reallocateForm.blockName}
                   onChange={(e) => setReallocateForm({ ...reallocateForm, blockName: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                >
-                  <option value="Tagore Boys Hostel (Block A)">Tagore Boys Hostel (Block A)</option>
-                  <option value="Sarojini Girls Hostel (Block B)">Sarojini Girls Hostel (Block B)</option>
-                  <option value="Ramanujan Scholars (Block C)">Ramanujan Scholars (Block C)</option>
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">

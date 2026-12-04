@@ -23,15 +23,15 @@ export default function StudentsModuleScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ create?: string }>();
 
-  const isAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+  const isPrincipal = user?.role === 'PRINCIPAL';
 
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(params.create === '1');
   const [form, setForm] = useState({
     name: '',
     email: '',
-    gradeClass: 'Grade 10',
-    section: 'A',
+    gradeClass: '',
+    section: '',
     rollNo: '',
     parentName: '',
     phone: '',
@@ -53,8 +53,8 @@ export default function StudentsModuleScreen() {
       setForm({
         name: '',
         email: '',
-        gradeClass: 'Grade 10',
-        section: 'A',
+        gradeClass: '',
+        section: '',
         rollNo: '',
         parentName: '',
         phone: '',
@@ -98,7 +98,7 @@ export default function StudentsModuleScreen() {
       refreshing={studentsQ.isRefetching}
       onRefresh={() => studentsQ.refetch()}
       rightAction={
-        isAdmin ? (
+        isPrincipal ? (
           <PillButton
             label={showCreate ? 'Close' : 'Register'}
             size="sm"
@@ -115,7 +115,7 @@ export default function StudentsModuleScreen() {
         placeholder="Search by name, ID, or roll number..."
       />
 
-      {showCreate && isAdmin && (
+      {showCreate && isPrincipal && (
         <ElevatedCard title="Register New Student">
           <View style={{ gap: 10 }}>
             <FormField
@@ -240,7 +240,7 @@ export default function StudentsModuleScreen() {
                   />
                 </View>
               </View>
-              {isAdmin && (
+              {isPrincipal && (
                 <View style={styles.cardFooter}>
                   <Text style={styles.guardian}>Guardian: {stu.parentName || 'N/A'}</Text>
                   <TouchableOpacity onPress={() => handleDelete(stu)} hitSlop={8}>

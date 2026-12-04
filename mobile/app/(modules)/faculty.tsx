@@ -20,7 +20,7 @@ export default function FacultyModuleScreen() {
   const { confirm } = useConfirm();
   const queryClient = useQueryClient();
 
-  const isAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+  const canManage = user?.role === 'PRINCIPAL';
   const [tab, setTab] = useState<'FACULTY' | 'ALLOCATIONS'>('FACULTY');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -103,7 +103,7 @@ export default function FacultyModuleScreen() {
         if (tab === 'ALLOCATIONS') allocationsQ.refetch();
       }}
       rightAction={
-        isAdmin && tab === 'FACULTY' ? (
+        canManage && tab === 'FACULTY' ? (
           <PillButton
             label={showAdd ? 'Close' : 'Add'}
             size="sm"
@@ -132,7 +132,7 @@ export default function FacultyModuleScreen() {
         <View style={{ gap: 12 }}>
           <SearchBar value={search} onChangeText={setSearch} placeholder="Search faculty by name or dept..." />
 
-          {showAdd && isAdmin && (
+          {showAdd && canManage && (
             <ElevatedCard title="Add Faculty Member">
               <View style={{ gap: 10 }}>
                 <FormField
@@ -202,7 +202,7 @@ export default function FacultyModuleScreen() {
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 8 }}>
                     <Badge label={tch.status || 'Active'} tone="green" />
-                    {isAdmin && (
+                    {canManage && (
                       <TouchableOpacity
                         onPress={async () => {
                           const ok = await confirm({

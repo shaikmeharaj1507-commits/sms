@@ -73,7 +73,7 @@ export const FeeInvoicesPage: React.FC = () => {
   const studentName = studentData?.name || user?.name || 'Student';
   const studentRoll = studentData?.rollNo || '';
   const studentClass = studentData
-    ? `${studentData.gradeClass || 'Grade 10'}${studentData.section ? `-${studentData.section}` : ''}`
+    ? `${studentData.gradeClass || ''}${studentData.section ? `-${studentData.section}` : ''}`
     : '';
 
   const totalInvoiced =

@@ -18,18 +18,16 @@ export default function ExamsModuleScreen() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
-  const canEdit = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'].includes(
-    user?.role || ''
-  );
+  const canEdit = ['PRINCIPAL', 'TEACHER'].includes(user?.role || '');
   const [tab, setTab] = useState<'SCHEDULE' | 'RESULTS'>('SCHEDULE');
   const [showAdd, setShowAdd] = useState(false);
 
   const [examForm, setExamForm] = useState({
-    term: 'Mid-Term 2026',
+    term: '',
     subject: '',
-    gradeClass: 'Grade 10',
+    gradeClass: '',
     date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
-    room: 'Hall A',
+    room: '',
   });
 
   const examsQ = useQuery({
