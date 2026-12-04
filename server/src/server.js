@@ -61,7 +61,7 @@ app.get('/health', (req, res) => {
   });
 });
 
-app.get('/api/v1/db-status', (req, res) => {
+const dbStatusHandler = (req, res) => {
   const isConnected = mongoose.connection.readyState === 1;
   res.status(200).json({
     success: true,
@@ -71,7 +71,10 @@ app.get('/api/v1/db-status', (req, res) => {
     database: isConnected && mongoose.connection.db ? mongoose.connection.db.databaseName : null,
     readyState: mongoose.connection.readyState,
   });
-});
+};
+
+app.get('/api/v1/db-status', dbStatusHandler);
+app.get('/db-status', dbStatusHandler);
 
 const authRoutes = require('./routes/authRoutes');
 const studentRoutes = require('./routes/studentRoutes');
@@ -106,7 +109,7 @@ app.get('/api/v1', (req, res) => {
   });
 });
 
-app.get('/api/v1/institutions', protect, async (req, res, next) => {
+const institutionsHandler = async (req, res, next) => {
   try {
     if (mongoose.connection.readyState !== 1) {
       return res.status(503).json({ success: false, message: 'Database disconnected' });
@@ -116,30 +119,41 @@ app.get('/api/v1/institutions', protect, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+};
 
-app.use('/api/v1', requireDb);
-app.use('/api/v1/auth', authRoutes);
-app.use('/api/v1/students', studentRoutes);
-app.use('/api/v1/teachers', teacherRoutes);
-app.use('/api/v1/attendance', attendanceRoutes);
-app.use('/api/v1/timetable', timetableRoutes);
-app.use('/api/v1/assignments', assignmentRoutes);
-app.use('/api/v1/allocations', allocationRoutes);
-app.use('/api/v1/notices', noticeRoutes);
-app.use('/api/v1/leaves', leaveRoutes);
-app.use('/api/v1/communication', communicationRoutes);
-app.use('/api/v1/library', libraryRoutes);
-app.use('/api/v1/hostel', hostelRoutes);
-app.use('/api/v1/finance', financeRoutes);
-app.use('/api/v1/admin', adminRoutes);
-app.use('/api/v1/academics', academicRoutes);
-app.use('/api/v1/admissions', admissionRoutes);
-app.use('/api/v1/exams', examRoutes);
-app.use('/api/v1/documents', documentRoutes);
-app.use('/api/v1/transport', transportRoutes);
-app.use('/api/v1/principal', principalRoutes);
-app.use('/api/v1/realtime', realtimeRoutes);
+app.get('/api/v1/institutions', requireDb, protect, institutionsHandler);
+app.get('/institutions', requireDb, protect, institutionsHandler);
+
+const routeMounts = [
+  ['/auth', authRoutes],
+  ['/students', studentRoutes],
+  ['/teachers', teacherRoutes],
+  ['/attendance', attendanceRoutes],
+  ['/timetable', timetableRoutes],
+  ['/assignments', assignmentRoutes],
+  ['/allocations', allocationRoutes],
+  ['/notices', noticeRoutes],
+  ['/leaves', leaveRoutes],
+  ['/communication', communicationRoutes],
+  ['/library', libraryRoutes],
+  ['/hostel', hostelRoutes],
+  ['/finance', financeRoutes],
+  ['/admin', adminRoutes],
+  ['/academics', academicRoutes],
+  ['/admissions', admissionRoutes],
+  ['/exams', examRoutes],
+  ['/documents', documentRoutes],
+  ['/transport', transportRoutes],
+  ['/principal', principalRoutes],
+  ['/realtime', realtimeRoutes],
+];
+
+// Mount every API router on both /api/v1/<route> and root /<route> so clients
+// configured with or without the /api/v1 suffix work identically.
+for (const [mountPath, router] of routeMounts) {
+  app.use(`/api/v1${mountPath}`, requireDb, router);
+  app.use(mountPath, requireDb, router);
+}
 
 // 404 Route Handler
 app.use((req, res, next) => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { apiBaseURL } from '../services/api';
 
 /**
  * Subscribe to the role- and user-scoped SSE realtime stream and run `onUpdate`
@@ -13,8 +14,7 @@ export function useRealtimeSync(topics: string[], onUpdate: (eventName: string, 
     const token = localStorage.getItem('token');
     if (!token) return;
 
-    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    const streamUrl = `${apiBase.replace(/\/+$/, '')}/realtime/stream?token=${encodeURIComponent(token)}`;
+    const streamUrl = `${apiBaseURL.replace(/\/+$/, '')}/realtime/stream?token=${encodeURIComponent(token)}`;
     const topicSet = new Set(topicsKey.split(',').filter(Boolean));
 
     const es = new EventSource(streamUrl);
