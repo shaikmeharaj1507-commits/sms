@@ -3,7 +3,7 @@ const { getTeachers, createTeacher, getTeacherById, deleteTeacher } = require('.
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 const router = express.Router();
-const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
+const ADMIN_ROLES = ['INSTITUTION_ADMIN', 'PRINCIPAL'];
 
 router.use(protect);
 

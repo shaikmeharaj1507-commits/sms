@@ -3,7 +3,7 @@ const router = express.Router();
 const adminController = require('../controllers/adminController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
-const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'];
+const ADMIN_ROLES = ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'];
 
 router.use(protect);
 
@@ -35,7 +35,7 @@ router.put('/complaints/:id/resolve', authorize(...ADMIN_ROLES), adminController
 
 // 6. Institution Settings (readable by authenticated users for branding/session; mutable by admins)
 router.get('/settings', adminController.getSettings);
-router.put('/settings', authorize(...ADMIN_ROLES), adminController.updateSettings);
+router.put('/settings', authorize('INSTITUTION_ADMIN', 'ADMIN'), adminController.updateSettings);
 
 // 7. Academic Management Overview
 router.get('/academics', authorize(...ADMIN_ROLES, 'TEACHER'), adminController.getAcademicOverview);

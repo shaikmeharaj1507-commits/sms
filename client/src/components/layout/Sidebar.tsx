@@ -56,7 +56,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   });
   const [pendingParentApprovals, setPendingParentApprovals] = useState<number>(0);
 
-  const isApprovalManager = role === 'PRINCIPAL' || role === 'INSTITUTION_ADMIN' || role === 'SUPER_ADMIN';
+  const isApprovalManager = role === 'PRINCIPAL' || role === 'INSTITUTION_ADMIN';
 
   const fetchPendingParentApprovals = async () => {
     if (!isApprovalManager) return;
@@ -100,6 +100,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   }, [institution]);
 
   useEffect(() => {
+    if (role === 'SUPER_ADMIN') {
+      setInstitutionInfo({
+        name: 'Edu Sync AI Platform',
+        subtitle: 'Super Admin Governance',
+        logo: '',
+      });
+      return;
+    }
     API.get('/admin/settings')
       .then((res) => {
         const s = res.data?.data;
@@ -192,18 +200,29 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     }
   };
 
+  const superAdminNavItems = [
+    { label: 'Platform Overview', path: '/dashboard/super-admin', icon: LayoutDashboard },
+    { label: 'School Finance & P/L', path: '/super-admin/finance', icon: IndianRupee },
+    { label: 'School-Wise Students', path: '/super-admin/students', icon: Users },
+    { label: 'School-Wise Faculty', path: '/super-admin/faculty', icon: GraduationCap },
+    { label: 'School-Wise Classes', path: '/super-admin/classes', icon: BookOpen },
+    { label: 'School-Wise Admissions', path: '/super-admin/admissions', icon: UserPlus },
+    { label: 'Platform Notice Board', path: '/super-admin/notices', icon: Bell },
+    { label: 'Platform Settings', path: '/settings', icon: Settings },
+  ];
+
   const navItems = [
-    { label: 'Dashboard', path: getDashboardPath(), icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
-    { label: 'Students', path: '/students', icon: Users, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
-    { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
-    { label: 'Class Allocation', path: '/teacher/allocation', icon: GraduationCap, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
-    { label: 'Class Sections (5th–10th)', path: '/academics/classes', icon: BookOpen, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
-    { label: 'Mark Attendance', path: '/attendance/mark', icon: CheckSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Dashboard', path: getDashboardPath(), icon: LayoutDashboard, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
+    { label: 'Students', path: '/students', icon: Users, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
+    { label: 'Class Allocation', path: '/teacher/allocation', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Class Sections (5th–10th)', path: '/academics/classes', icon: BookOpen, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Mark Attendance', path: '/attendance/mark', icon: CheckSquare, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'My Attendance', path: '/attendance/report', icon: CheckSquare, roles: ['STUDENT', 'PARENT', 'TEACHER'] },
     { label: 'Timetable', path: '/timetable/class', icon: Calendar, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
     { label: 'Assignments', path: '/assignments', icon: FileText, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT'] },
     { label: 'Examinations', path: '/exams', icon: FileSearch, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'] },
-    { label: 'Fees & Finance', path: '/finance/invoices', icon: IndianRupee, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
+    { label: 'Fees & Finance', path: '/finance/invoices', icon: IndianRupee, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Student Fee Management', path: '/finance/student-fees', icon: Users, roles: ['ACCOUNTANT'] },
     { label: 'Fee Structure', path: '/finance/fee-structure', icon: Building2, roles: ['ACCOUNTANT'] },
     { label: 'Fee Collection & Payments', path: '/finance/collect', icon: CreditCard, roles: ['ACCOUNTANT'] },
@@ -234,15 +253,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Mess Management', path: '/hostel/mess', icon: Utensils, roles: ['WARDEN'] },
     { label: 'Announcements', path: '/hostel/announcements', icon: Bell, roles: ['WARDEN'] },
     { label: 'Hostel Reports', path: '/hostel/reports', icon: BarChart3, roles: ['WARDEN'] },
-    { label: 'Admissions', path: '/admissions/applications', icon: UserPlus, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
-    { label: 'Notice Board', path: '/communication/notices', icon: Bell, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
+    { label: 'Admissions', path: '/admissions/applications', icon: UserPlus, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
+    { label: 'Notice Board', path: '/communication/notices', icon: Bell, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
+    { label: 'Platform Admin Notices', path: '/communication/platform-notices', icon: ShieldCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Academic Calendar', path: '/events', icon: Calendar, roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
-    { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'TEACHER', 'PARENT'] },
-    { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN'] },
-    { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
-    { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
-    { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
-    { label: 'Settings', path: '/settings', icon: Settings, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
+    { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'PARENT'] },
+    { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN'] },
+    { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
+    { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
+    { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, roles: ['INSTITUTION_ADMIN'] },
+    { label: 'Settings', path: '/settings', icon: Settings, roles: ['INSTITUTION_ADMIN'] },
   ];
 
   const institutionAdminNavItems = [
@@ -259,7 +279,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Library Overview', path: '/admin/library', icon: Library },
     { label: 'Hostel Overview', path: '/admin/hostel', icon: Home },
     { label: 'Transport Management', path: '/admin/transport', icon: Bus },
-    { label: 'Communication & Announcements', path: '/admin/communication', icon: Bell },
+    { label: 'School Notice Board', path: '/admin/communication', icon: Bell },
+    { label: 'Super Admin Alerts', path: '/communication/platform-notices', icon: ShieldCheck },
     { label: 'Events & Academic Calendar', path: '/admin/events', icon: Calendar },
     { label: 'Reports & Analytics', path: '/admin/reports', icon: BarChart3 },
     { label: 'Institution Settings', path: '/admin/settings', icon: Settings },
@@ -279,13 +300,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Admissions Oversight', path: '/admissions/applications', icon: UserPlus },
     { label: 'Financial Summary (MIS)', path: '/finance/reports', icon: IndianRupee },
     { label: 'Notice Board & Circulars', path: '/communication/notices', icon: Bell },
+    { label: 'Super Admin Alerts', path: '/communication/platform-notices', icon: ShieldCheck },
     { label: 'Academic Calendar', path: '/events', icon: Calendar },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3 },
   ];
 
   const isStudentOrParent = role === 'STUDENT' || role === 'PARENT';
 
-  const filteredNavItems = role === 'INSTITUTION_ADMIN'
+  const filteredNavItems = role === 'SUPER_ADMIN'
+    ? superAdminNavItems
+    : role === 'INSTITUTION_ADMIN'
     ? institutionAdminNavItems
     : role === 'PRINCIPAL'
     ? principalNavItems

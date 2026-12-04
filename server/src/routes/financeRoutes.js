@@ -3,7 +3,7 @@ const router = express.Router();
 const financeController = require('../controllers/financeController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
-const FINANCE_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'];
+const FINANCE_ROLES = ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'];
 
 router.use(protect);
 
@@ -42,7 +42,7 @@ router.put('/expenses/:id/approve', authorize(...FINANCE_ROLES), financeControll
 
 // 9. Refund Management
 router.get('/refunds', authorize(...FINANCE_ROLES, 'STUDENT', 'PARENT'), financeController.getRefunds);
-router.post('/refunds', financeController.createRefundRequest);
+router.post('/refunds', authorize(...FINANCE_ROLES, 'STUDENT', 'PARENT'), financeController.createRefundRequest);
 router.put('/refunds/:id/process', authorize(...FINANCE_ROLES), financeController.processRefund);
 
 // 10. Financial Reports

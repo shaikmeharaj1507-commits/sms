@@ -315,16 +315,8 @@ exports.updateInstitution = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Institution not found.' });
     }
 
+    // Platform governance fields only — school-owned personal branding (logo, address, email, phone) is edited strictly by the school's Institution Admin
     const updatable = [
-      'name',
-      'code',
-      'type',
-      'address',
-      'phone',
-      'email',
-      'website',
-      'affiliation',
-      'logo',
       'isActive',
       'suspendedReason',
       'billingCycle',
@@ -334,7 +326,7 @@ exports.updateInstitution = async (req, res, next) => {
     ];
     for (const key of updatable) {
       if (req.body[key] !== undefined) {
-        institution[key] = key === 'code' ? String(req.body[key]).trim().toUpperCase() : req.body[key];
+        institution[key] = req.body[key];
       }
     }
     if (req.body.planId && mongoose.Types.ObjectId.isValid(String(req.body.planId))) {
@@ -347,27 +339,11 @@ exports.updateInstitution = async (req, res, next) => {
     }
     await institution.save();
 
-    const setting = await InstitutionSetting.findOneAndUpdate(
-      { institutionId: institution._id },
-      {
-        $set: {
-          institutionId: institution._id,
-          institutionName: institution.name,
-          institutionCode: institution.code,
-          logo: institution.logo || '',
-          address: institution.address || '',
-          contactPhone: institution.phone || '',
-          contactEmail: institution.email || '',
-          website: institution.website || '',
-          affiliation: institution.affiliation || '',
-        },
-      },
-      { new: true, upsert: true }
-    );
+    const setting = await InstitutionSetting.findOne({ institutionId: institution._id });
 
     res.status(200).json({
       success: true,
-      message: 'Institution updated successfully.',
+      message: 'Institution subscription & platform governance updated successfully.',
       institution: {
         ...institution.toObject(),
         branding: buildInstitutionBranding(institution, setting),

@@ -8,13 +8,15 @@ const {
   deleteNotice,
 } = require('../controllers/noticeController');
 
-// All authenticated users can view circulars
-router.get('/', protect, getNotices);
+const CAMPUS_NOTICE_READERS = ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'];
 
-// Only Principal and Admins can post, update or delete circulars
-router.post('/', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), createNotice);
-router.put('/:id', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), updateNotice);
-router.delete('/:id', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), deleteNotice);
+// Only authenticated users of the school can view internal circulars (Super Admin uses Platform Notices)
+router.get('/', protect, authorize(...CAMPUS_NOTICE_READERS), getNotices);
+
+// Only Principal and Institution Admins can post, update or delete circulars for their own school
+router.post('/', protect, authorize('INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), createNotice);
+router.put('/:id', protect, authorize('INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), updateNotice);
+router.delete('/:id', protect, authorize('INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), deleteNotice);
 
 module.exports = router;
 

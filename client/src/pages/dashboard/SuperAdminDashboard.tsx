@@ -20,6 +20,8 @@ import {
   Package,
   CreditCard,
   IndianRupee,
+  Eye,
+  Lock,
 } from 'lucide-react';
 import API from '../../services/api';
 import { compressLogoFileToDataUrl } from '../../utils/imageUpload';
@@ -89,9 +91,10 @@ export const SuperAdminDashboard: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
-  // Create / Edit Institution modal
+  // Create Institution modal & Read-Only Inspector modal
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingInst, setEditingInst] = useState<InstitutionRow | null>(null);
+  const [inspectInst, setInspectInst] = useState<InstitutionRow | null>(null);
   const [submittingInst, setSubmittingInst] = useState(false);
   const [instForm, setInstForm] = useState({
     name: '',
@@ -157,12 +160,10 @@ export const SuperAdminDashboard: React.FC = () => {
   const fetchPlatformData = async () => {
     setLoading(true);
     try {
-      const [instRes, plansRes, stuRes, tchRes, dashRes] = await Promise.allSettled([
+      const [instRes, plansRes, noticesRes] = await Promise.allSettled([
         API.get('/institutions'),
         API.get('/plans'),
-        API.get('/students'),
-        API.get('/teachers'),
-        API.get('/admin/dashboard'),
+        API.get('/platform-notices', { params: { direction: 'SCHOOL_TO_SUPER_ADMIN' } }),
       ]);
 
       if (instRes.status === 'fulfilled') {
@@ -170,21 +171,15 @@ export const SuperAdminDashboard: React.FC = () => {
         setInstitutions(list);
         const totalStu = list.reduce((s, i) => s + (i.studentCount || 0), 0);
         const totalTch = list.reduce((s, i) => s + (i.teacherCount || 0), 0);
-        if (totalStu > 0 || list.length > 0) setStudentCount(totalStu);
-        if (totalTch > 0 || list.length > 0) setTeacherCount(totalTch);
+        setStudentCount(totalStu);
+        setTeacherCount(totalTch);
       }
       if (plansRes.status === 'fulfilled') {
         setPlans(plansRes.value.data?.plans || []);
       }
-      if (stuRes.status === 'fulfilled' && stuRes.value.data?.count !== undefined) {
-        setStudentCount(stuRes.value.data.count || stuRes.value.data.students?.length || 0);
-      }
-      if (tchRes.status === 'fulfilled' && tchRes.value.data?.count !== undefined) {
-        setTeacherCount(tchRes.value.data.count || tchRes.value.data.teachers?.length || 0);
-      }
-      if (dashRes.status === 'fulfilled' && dashRes.value.data?.data?.stats) {
-        const stats = dashRes.value.data.data.stats;
-        setCriticalAlertsCount(stats.criticalAlertsCount ?? stats.activeComplaints ?? 0);
+      if (noticesRes.status === 'fulfilled') {
+        const openNotices = (noticesRes.value.data?.notices || []).filter((n: any) => n.status === 'OPEN');
+        setCriticalAlertsCount(openNotices.length);
       }
     } catch (err) {
       console.error('Error loading platform data:', err);
@@ -213,29 +208,6 @@ export const SuperAdminDashboard: React.FC = () => {
       billingCycle: 'YEARLY',
       amountPaid: defaultPlan ? String(defaultPlan.yearlyPrice) : '',
       paymentReference: '',
-      adminName: '',
-      adminEmail: '',
-      adminPassword: '',
-      adminPhone: '',
-    });
-    setShowCreateModal(true);
-  };
-
-  const openEditModal = (inst: InstitutionRow) => {
-    setEditingInst(inst);
-    setInstForm({
-      name: inst.name || '',
-      code: inst.code || '',
-      type: inst.type || 'SCHOOL',
-      email: inst.email || '',
-      phone: inst.phone || '',
-      address: inst.address || '',
-      affiliation: inst.affiliation || '',
-      logo: inst.branding?.logo || inst.logo || '',
-      planCode: inst.planCode || 'GROWTH',
-      billingCycle: inst.billingCycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY',
-      amountPaid: inst.amountPaid ? String(inst.amountPaid) : '',
-      paymentReference: inst.paymentReference || '',
       adminName: '',
       adminEmail: '',
       adminPassword: '',
@@ -649,10 +621,10 @@ export const SuperAdminDashboard: React.FC = () => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => openEditModal(inst)}
+                              onClick={() => setInspectInst(inst)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer"
                             >
-                              <Edit3 className="w-3.5 h-3.5" /> Edit
+                              <Eye className="w-3.5 h-3.5" /> View
                             </button>
                             <button
                               type="button"
@@ -1343,6 +1315,74 @@ export const SuperAdminDashboard: React.FC = () => {
                 </PillButton>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Read-Only School Details Inspector Modal */}
+      {inspectInst && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 border border-slate-100 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                {inspectInst.branding?.logo || inspectInst.logo ? (
+                  <img
+                    src={inspectInst.branding?.logo || inspectInst.logo}
+                    alt={inspectInst.name}
+                    className="w-11 h-11 rounded-xl object-contain border border-slate-200 p-1"
+                  />
+                ) : (
+                  <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 font-black flex items-center justify-center">
+                    {inspectInst.name?.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <h2 className="text-base font-black text-slate-900">{inspectInst.name}</h2>
+                  <p className="text-[11px] font-mono text-slate-500">
+                    Code: {inspectInst.code} • {inspectInst.type}
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setInspectInst(null)} className="p-2 rounded-full hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600 flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <span>Read-only inspection: school logo, address &amp; contact info can only be modified by that school&apos;s Institution Admin.</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-slate-400">Official Email</p>
+                <p className="font-bold text-slate-800">{inspectInst.email || 'Not set'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-slate-400">Contact Phone</p>
+                <p className="font-bold text-slate-800">{inspectInst.phone || 'Not set'}</p>
+              </div>
+              <div className="col-span-2">
+                <p className="text-[10px] font-bold uppercase text-slate-400">Campus Address</p>
+                <p className="font-semibold text-slate-800">{inspectInst.address || 'Not configured'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-slate-400">Affiliation / Board</p>
+                <p className="font-semibold text-slate-800">{inspectInst.affiliation || 'Not specified'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-slate-400">Package &amp; Billing</p>
+                <p className="font-bold text-emerald-700">
+                  {inspectInst.planName || inspectInst.planCode || 'Custom'} ({inspectInst.billingCycle || 'MONTHLY'})
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <PillButton variant="outline" size="sm" onClick={() => setInspectInst(null)}>
+                Close
+              </PillButton>
+            </div>
           </div>
         </div>
       )}

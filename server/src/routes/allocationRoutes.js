@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
-const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
+const ADMIN_ROLES = ['INSTITUTION_ADMIN', 'PRINCIPAL'];
 const {
   getMetadata,
   checkAllocationConflict,

@@ -1,13 +1,14 @@
 const mongoose = require('mongoose');
 const Notice = require('../models/Notice');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
+const { requireTenantId } = require('../utils/tenantScope');
 
 const audienceToRoles = (audience) => {
   const val = String(audience || '').toLowerCase();
-  if (val.includes('parent') && !val.includes('all')) return ['PARENT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN', 'SUPER_ADMIN'];
-  if (val.includes('faculty') && !val.includes('student') && !val.includes('all')) return ['TEACHER', 'WARDEN', 'LIBRARIAN', 'ACCOUNTANT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN', 'SUPER_ADMIN'];
-  if (val.includes('student') && !val.includes('faculty') && !val.includes('all')) return ['STUDENT', 'PARENT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN', 'SUPER_ADMIN'];
-  return ['*'];
+  if (val.includes('parent') && !val.includes('all')) return ['PARENT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN'];
+  if (val.includes('faculty') && !val.includes('student') && !val.includes('all')) return ['TEACHER', 'WARDEN', 'LIBRARIAN', 'ACCOUNTANT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN'];
+  if (val.includes('student') && !val.includes('faculty') && !val.includes('all')) return ['STUDENT', 'PARENT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN'];
+  return ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'];
 };
 
 const checkDbConnection = (res) => {
@@ -25,9 +26,11 @@ const checkDbConnection = (res) => {
 exports.getNotices = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
+    const tenantId = requireTenantId(req, res);
+    if (!tenantId) return;
 
     const { date } = req.query;
-    const query = { status: 'Active' };
+    const query = { status: 'Active', institutionId: tenantId };
     if (date) {
       query.date = String(date).trim();
     }
@@ -48,6 +51,8 @@ exports.getNotices = async (req, res, next) => {
 exports.createNotice = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
+    const tenantId = requireTenantId(req, res);
+    if (!tenantId) return;
 
     const { title, content, audience = 'All Students & Faculty', priority = 'Normal', date } = req.body;
 
@@ -63,6 +68,7 @@ exports.createNotice = async (req, res, next) => {
     const noticeDate = date && String(date).trim() ? String(date).trim() : new Date().toISOString().split('T')[0];
 
     const notice = await Notice.create({
+      institutionId: tenantId,
       title: title.trim(),
       content: content.trim(),
       audience: audience.trim(),
@@ -81,6 +87,7 @@ exports.createNotice = async (req, res, next) => {
     emitRealtimeEvent({
       event: 'notice_updated',
       roles: audienceToRoles(notice.audience),
+      institutionId: tenantId,
       data: { noticeId: notice._id, date: notice.date },
     });
   } catch (error) {
@@ -92,9 +99,11 @@ exports.createNotice = async (req, res, next) => {
 exports.updateNotice = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
+    const tenantId = requireTenantId(req, res);
+    if (!tenantId) return;
 
     const { title, content, audience, priority, date } = req.body;
-    const notice = await Notice.findById(req.params.id);
+    const notice = await Notice.findOne({ _id: req.params.id, institutionId: tenantId });
     if (!notice) {
       return res.status(404).json({
         success: false,
@@ -113,6 +122,7 @@ exports.updateNotice = async (req, res, next) => {
     emitRealtimeEvent({
       event: 'notice_updated',
       roles: audienceToRoles(notice.audience),
+      institutionId: tenantId,
       data: { noticeId: notice._id, date: notice.date },
     });
 
@@ -130,8 +140,10 @@ exports.updateNotice = async (req, res, next) => {
 exports.deleteNotice = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
+    const tenantId = requireTenantId(req, res);
+    if (!tenantId) return;
 
-    const notice = await Notice.findByIdAndDelete(req.params.id);
+    const notice = await Notice.findOneAndDelete({ _id: req.params.id, institutionId: tenantId });
     if (!notice) {
       return res.status(404).json({
         success: false,

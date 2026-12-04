@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
 const {
   streamMessages,
   getMessages,
@@ -13,6 +13,7 @@ const {
 router.get('/stream', streamMessages);
 
 router.use(protect);
+router.use(authorize('INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'));
 
 router.get('/verify-student', lookupStudentForMessaging);
 

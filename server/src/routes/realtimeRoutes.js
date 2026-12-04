@@ -50,7 +50,11 @@ router.get('/stream', async (req, res) => {
     const onEvent = (payload) => {
       if (!payload) return;
       if (userRole !== 'SUPER_ADMIN') {
-        if (!payload.institutionId || !userInstitutionId || String(payload.institutionId) !== userInstitutionId) {
+        const allowBroadcast = payload.data?.targetAllInstitutions === true;
+        if (
+          !allowBroadcast &&
+          (!payload.institutionId || !userInstitutionId || String(payload.institutionId) !== userInstitutionId)
+        ) {
           return;
         }
       }

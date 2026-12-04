@@ -102,6 +102,14 @@ import { AdminHostelOverviewPage } from './pages/admin/AdminHostelOverviewPage';
 import { EventsCalendarPage } from './pages/admin/EventsCalendarPage';
 import { AdminComplaintsPage } from './pages/admin/AdminComplaintsPage';
 import { InstitutionSettingsPage } from './pages/admin/InstitutionSettingsPage';
+import { SuperAdminFinancePage } from './pages/superadmin/SuperAdminFinancePage';
+import {
+  SuperAdminStudentsPage,
+  SuperAdminFacultyPage,
+  SuperAdminClassesPage,
+  SuperAdminAdmissionsPage,
+} from './pages/superadmin/SuperAdminDirectoryPages';
+import { PlatformNoticeBoardPage } from './pages/superadmin/PlatformNoticeBoardPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading, logout } = useAuth();
@@ -124,6 +132,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   const pathRoleRules: Array<[string, string[]]> = [
     ['/dashboard/super-admin', ['SUPER_ADMIN']],
+    ['/super-admin', ['SUPER_ADMIN']],
     ['/dashboard/admin', ['INSTITUTION_ADMIN']],
     ['/dashboard/principal', ['PRINCIPAL']],
     ['/dashboard/teacher', ['TEACHER']],
@@ -132,29 +141,33 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     ['/dashboard/accountant', ['ACCOUNTANT']],
     ['/dashboard/librarian', ['LIBRARIAN']],
     ['/dashboard/hostel', ['WARDEN']],
-    ['/attendance/report', ['STUDENT', 'PARENT', 'TEACHER', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/attendance/reports', ['STUDENT', 'PARENT', 'TEACHER', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/finance/invoices', ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
-    ['/library/books', ['STUDENT', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN']],
-    ['/transport/routes', ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/hostel/buildings', ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
-    ['/admin', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/audit-logs', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/communication/platform-notices', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/approvals/parents', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/leave/requests', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN']],
+    ['/attendance/report', ['STUDENT', 'PARENT', 'TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/attendance/reports', ['STUDENT', 'PARENT', 'TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/finance/invoices', ['STUDENT', 'PARENT', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
+    ['/library/books', ['STUDENT', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN']],
+    ['/transport/routes', ['STUDENT', 'PARENT', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/hostel/buildings', ['STUDENT', 'PARENT', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
+    ['/admin', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/audit-logs', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/settings', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/reports', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
-    ['/finance', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
-    ['/students', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN']],
-    ['/faculty', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
-    ['/academics', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
-    ['/attendance', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
-    ['/assignments', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
-    ['/exams', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
-    ['/library', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN']],
-    ['/transport', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/hostel', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
-    ['/communication/messages', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']],
-    ['/admissions/applications', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/documents', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/reports', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
+    ['/finance', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
+    ['/students', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN']],
+    ['/faculty', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
+    ['/academics', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
+    ['/attendance', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
+    ['/assignments', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
+    ['/exams', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
+    ['/library', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN']],
+    ['/transport', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/hostel', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
+    ['/communication/messages', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']],
+    ['/communication/notices', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']],
+    ['/admissions/applications', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/documents', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
   ];
   const pathRule = pathRoleRules.find(([prefix]) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));
   if (pathRule && !pathRule[1].includes(user.role)) {
@@ -276,8 +289,17 @@ export const AppContent: React.FC = () => {
       <Route path="/hostel/announcements" element={<ProtectedRoute><HostelAnnouncementsPage /></ProtectedRoute>} />
       <Route path="/hostel/reports" element={<ProtectedRoute><HostelReportsPage /></ProtectedRoute>} />
 
+      {/* Super Admin Governance & Read-Only School-Wise Routes */}
+      <Route path="/super-admin/finance" element={<ProtectedRoute><SuperAdminFinancePage /></ProtectedRoute>} />
+      <Route path="/super-admin/students" element={<ProtectedRoute><SuperAdminStudentsPage /></ProtectedRoute>} />
+      <Route path="/super-admin/faculty" element={<ProtectedRoute><SuperAdminFacultyPage /></ProtectedRoute>} />
+      <Route path="/super-admin/classes" element={<ProtectedRoute><SuperAdminClassesPage /></ProtectedRoute>} />
+      <Route path="/super-admin/admissions" element={<ProtectedRoute><SuperAdminAdmissionsPage /></ProtectedRoute>} />
+      <Route path="/super-admin/notices" element={<ProtectedRoute><PlatformNoticeBoardPage /></ProtectedRoute>} />
+
       {/* Module 10: Communication, Admissions, Leaves */}
       <Route path="/communication/notices" element={<ProtectedRoute><NoticeBoardPage /></ProtectedRoute>} />
+      <Route path="/communication/platform-notices" element={<ProtectedRoute><PlatformNoticeBoardPage /></ProtectedRoute>} />
       <Route path="/events" element={<ProtectedRoute><EventsCalendarPage /></ProtectedRoute>} />
       <Route path="/communication/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
       <Route path="/admissions/applications" element={<ProtectedRoute><AdmissionsPage /></ProtectedRoute>} />

@@ -337,12 +337,14 @@ exports.register = async (req, res, next) => {
     if (assignedRole === 'PARENT') {
       emitRealtimeEvent({
         event: 'parent_approval_updated',
-        roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN', 'ADMIN'],
+        roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN'],
+        institutionId: instId,
         data: {
           action: 'PARENT_REGISTERED',
           parentId: user._id,
           parentName: user.name,
           parentEmail: user.email,
+          institutionId: instId ? String(instId) : null,
         },
       });
     }
