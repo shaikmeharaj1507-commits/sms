@@ -129,7 +129,7 @@ exports.createVehicle = async (req, res, next) => {
     });
 
     await logAudit({
-      actor: req.user?.name || 'Transport Manager',
+      actor: req.user?.name || 'Administrator',
       actorEmail: req.user?.email,
       actorRole: req.user?.role,
       action: 'REGISTER_VEHICLE',

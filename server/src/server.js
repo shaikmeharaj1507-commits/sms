@@ -91,6 +91,7 @@ const admissionRoutes = require('./routes/admissionRoutes');
 const examRoutes = require('./routes/examRoutes');
 const documentRoutes = require('./routes/documentRoutes');
 const transportRoutes = require('./routes/transportRoutes');
+const principalRoutes = require('./routes/principalRoutes');
 const { protect } = require('./middleware/authMiddleware');
 const Institution = require('./models/Institution');
 
@@ -134,6 +135,7 @@ app.use('/api/v1/admissions', admissionRoutes);
 app.use('/api/v1/exams', examRoutes);
 app.use('/api/v1/documents', documentRoutes);
 app.use('/api/v1/transport', transportRoutes);
+app.use('/api/v1/principal', principalRoutes);
 
 // 404 Route Handler
 app.use((req, res, next) => {

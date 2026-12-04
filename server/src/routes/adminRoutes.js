@@ -40,7 +40,7 @@ router.put('/settings', authorize(...ADMIN_ROLES), adminController.updateSetting
 router.get('/academics', authorize(...ADMIN_ROLES, 'TEACHER'), adminController.getAcademicOverview);
 
 // 8. System Audit Logs & Analytics Studio
-router.get('/audit-logs', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ADMIN'), adminController.getAuditLogs);
+router.get('/audit-logs', authorize(...ADMIN_ROLES), adminController.getAuditLogs);
 router.get('/analytics', authorize(...ADMIN_ROLES, 'ACCOUNTANT'), adminController.getAnalytics);
 
 module.exports = router;

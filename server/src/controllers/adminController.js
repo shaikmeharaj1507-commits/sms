@@ -283,7 +283,6 @@ exports.createUser = async (req, res) => {
       'PARENT',
       'ACCOUNTANT',
       'LIBRARIAN',
-      'TRANSPORT_MANAGER',
       'WARDEN'
     ];
     const assignedRole = validRoles.includes(role) ? role : 'TEACHER';
@@ -805,7 +804,7 @@ exports.globalSearch = async (req, res) => {
 
     const regex = { $regex: rawQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
     const role = req.user?.role || 'STUDENT';
-    const canViewStudents = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER'].includes(role);
+    const canViewStudents = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'].includes(role);
 
     const [students, teachers, books, notices, departments] = await Promise.all([
       canViewStudents

@@ -25,7 +25,7 @@ export const TransportPage: React.FC = () => {
   const navigate = useNavigate();
   const isStudentOrParent = user?.role === 'STUDENT' || user?.role === 'PARENT';
   const isParent = user?.role === 'PARENT';
-  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TRANSPORT_MANAGER'].includes(user?.role || '');
+  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
 
   const [student, setStudent] = useState<any>(null);
   const [routes, setRoutes] = useState<any[]>([]);

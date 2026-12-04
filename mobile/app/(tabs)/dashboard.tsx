@@ -12,7 +12,6 @@ import { ParentRoleDashboard } from '../../src/components/dashboards/ParentRoleD
 import {
   AccountantRoleDashboard,
   LibrarianRoleDashboard,
-  TransportRoleDashboard,
   WardenRoleDashboard,
 } from '../../src/components/dashboards/StaffRoleDashboards';
 import { formatRoleLabel } from '../../src/utils/formatters';
@@ -51,8 +50,6 @@ export default function DashboardTab() {
         return <LibrarianRoleDashboard />;
       case 'WARDEN':
         return <WardenRoleDashboard />;
-      case 'TRANSPORT_MANAGER':
-        return <TransportRoleDashboard />;
       default:
         return <StudentRoleDashboard />;
     }

@@ -1,0 +1,595 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { StatCard } from '../../components/ui/StatCard';
+import { ElevatedCard } from '../../components/ui/ElevatedCard';
+import { PillButton } from '../../components/ui/PillButton';
+import { Badge } from '../../components/ui/Badge';
+import {
+  Users,
+  GraduationCap,
+  CheckCircle2,
+  IndianRupee,
+  Calendar,
+  CalendarCheck,
+  Bell,
+  FileSearch,
+  BarChart3,
+  UserPlus,
+  Check,
+  X,
+  ArrowUpRight,
+  ShieldCheck,
+  Send,
+  Home,
+  BookOpen,
+} from 'lucide-react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
+import { useNavigate } from 'react-router-dom';
+import API from '../../services/api';
+
+export const PrincipalDashboard: React.FC = () => {
+  const navigate = useNavigate();
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [processingLeaveId, setProcessingLeaveId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Quick circular modal
+  const [showCircularModal, setShowCircularModal] = useState(false);
+  const [circularForm, setCircularForm] = useState({
+    title: '',
+    content: '',
+    audience: 'All Students & Faculty',
+    priority: 'Normal',
+    date: new Date().toISOString().split('T')[0],
+  });
+  const [postingCircular, setPostingCircular] = useState(false);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const fetchDashboard = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await API.get('/principal/dashboard');
+      setData(res.data?.data || null);
+    } catch (err) {
+      console.error('Failed to load principal dashboard:', err);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
+
+  const handleLeaveDecision = async (leaveId: string, status: 'APPROVED' | 'REJECTED') => {
+    setProcessingLeaveId(leaveId);
+    try {
+      const res = await API.patch(`/leaves/${leaveId}/status`, {
+        status,
+        remarks: status === 'APPROVED' ? 'Approved via Principal Executive Desk' : 'Reviewed by Principal Office',
+      });
+      showToast(res.data?.message || `Leave request ${status.toLowerCase()}.`);
+      await fetchDashboard(true);
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Unable to update leave status.');
+    } finally {
+      setProcessingLeaveId(null);
+    }
+  };
+
+  const handlePostCircular = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!circularForm.title.trim() || !circularForm.content.trim()) return;
+    setPostingCircular(true);
+    try {
+      const res = await API.post('/notices', circularForm);
+      showToast(res.data?.message || 'Official circular published to Notice Board & Calendar.');
+      setShowCircularModal(false);
+      setCircularForm({
+        title: '',
+        content: '',
+        audience: 'All Students & Faculty',
+        priority: 'Normal',
+        date: new Date().toISOString().split('T')[0],
+      });
+      await fetchDashboard(true);
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to publish circular.');
+    } finally {
+      setPostingCircular(false);
+    }
+  };
+
+  const stats = data?.stats || {};
+  const weeklyAttendance = data?.weeklyAttendance || [
+    { day: 'Mon', attendance: 0 },
+    { day: 'Tue', attendance: 0 },
+    { day: 'Wed', attendance: 0 },
+    { day: 'Thu', attendance: 0 },
+    { day: 'Fri', attendance: 0 },
+    { day: 'Sat', attendance: 0 },
+  ];
+  const pendingLeaves = data?.pendingLeaves || [];
+  const recentAttendanceDates = data?.recentAttendanceDates || [];
+  const admissionsSummary = data?.admissionsSummary || {};
+  const recentNotices = data?.recentNotices || [];
+  const upcomingEvents = data?.upcomingEvents || [];
+  const recentExamResults = data?.recentExamResults || [];
+  const classDistribution = data?.classDistribution || [];
+
+  return (
+    <div className="space-y-8">
+      {toast && (
+        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white text-xs font-bold rounded-2xl shadow-2xl border border-emerald-500/50">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* Executive Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Principal Executive Dashboard</h1>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{data?.institution?.institutionName || 'Academic & Campus Governance'}</span>
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-slate-500 mt-1">
+            Real-time institutional oversight — Approvals, Academic Performance, Financial MIS & Circulars
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PillButton variant="outline" size="sm" icon={<BarChart3 className="w-4 h-4" />} onClick={() => navigate('/finance/reports')}>
+            Financial MIS
+          </PillButton>
+          <PillButton variant="outline" size="sm" icon={<CalendarCheck className="w-4 h-4" />} onClick={() => navigate('/leave/requests')}>
+            Approvals Desk
+          </PillButton>
+          <PillButton variant="green" size="sm" icon={<Send className="w-4 h-4" />} onClick={() => setShowCircularModal(true)}>
+            Dispatch Circular
+          </PillButton>
+        </div>
+      </div>
+
+      {/* Primary KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard
+          title="Enrolled Students"
+          value={loading ? '...' : String(stats.totalStudents || 0)}
+          icon={<Users className="w-6 h-6" />}
+          badgeText={`${stats.dayScholars || 0} Day · ${stats.hostelStudents || 0} Hostel`}
+          colorScheme="green"
+        />
+        <StatCard
+          title="Faculty & Departments"
+          value={loading ? '...' : String(stats.activeFaculty || 0)}
+          icon={<GraduationCap className="w-6 h-6" />}
+          badgeText={`${stats.totalDepartments || 0} Depts`}
+          colorScheme="blue"
+        />
+        <StatCard
+          title="Attendance Average"
+          value={loading ? '...' : `${stats.attendanceAverage || 0}%`}
+          icon={<CheckCircle2 className="w-6 h-6" />}
+          badgeText="Live DB"
+          colorScheme="indigo"
+        />
+        <StatCard
+          title="Pending Approvals"
+          value={loading ? '...' : String((stats.pendingLeavesCount || 0) + (stats.pendingAdmissionsCount || 0))}
+          icon={<CalendarCheck className="w-6 h-6" />}
+          badgeText={`${stats.pendingLeavesCount || 0} Leaves · ${stats.pendingAdmissionsCount || 0} Adm`}
+          colorScheme="amber"
+        />
+      </div>
+
+      {/* Executive Financial & Exam Summary Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fee Collected (INR)</p>
+            <p className="text-xl font-black text-emerald-700 mt-0.5">₹{(stats.totalFeeCollected || 0).toLocaleString('en-IN')}</p>
+          </div>
+          <IndianRupee className="w-5 h-5 text-emerald-600" />
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Fee Dues</p>
+            <p className="text-xl font-black text-amber-600 mt-0.5">₹{(stats.pendingFeeDues || 0).toLocaleString('en-IN')}</p>
+          </div>
+          <IndianRupee className="w-5 h-5 text-amber-500" />
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Exam Pass / Avg</p>
+            <p className="text-xl font-black text-blue-700 mt-0.5">
+              {stats.examPassRate || 0}% <span className="text-xs font-bold text-slate-500">({stats.averageExamPercentage || 0}% avg)</span>
+            </p>
+          </div>
+          <FileSearch className="w-5 h-5 text-blue-600" />
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Hostel Residents</p>
+            <p className="text-xl font-black text-slate-800 mt-0.5">{stats.activeHostelResidents || 0} Active</p>
+          </div>
+          <Home className="w-5 h-5 text-indigo-600" />
+        </div>
+      </div>
+
+      {/* Charts & Pending Leave Approvals */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <ElevatedCard
+          title="Weekly Attendance Trend"
+          subtitle="Institution-wide Monday–Saturday presence percentage (Live DB)"
+          className="lg:col-span-2"
+        >
+          <div className="h-64 mt-3">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={weeklyAttendance}>
+                <defs>
+                  <linearGradient id="principalAttGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="day" stroke="#94A3B8" fontSize={12} />
+                <YAxis domain={[0, 100]} stroke="#94A3B8" fontSize={12} />
+                <Tooltip />
+                <Area type="monotone" dataKey="attendance" stroke="#10B981" strokeWidth={3} fillOpacity={1} fill="url(#principalAttGrad)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </ElevatedCard>
+
+        {/* Principal Leave Approval Queue */}
+        <ElevatedCard
+          title="Pending Approvals Desk"
+          subtitle="Leave applications awaiting Principal review"
+          action={
+            <button
+              onClick={() => navigate('/leave/requests')}
+              className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+            >
+              <span>All Requests</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          }
+        >
+          <div className="space-y-3 mt-2 max-h-64 overflow-y-auto pr-1">
+            {pendingLeaves.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">
+                No pending leave approvals right now.
+              </div>
+            ) : (
+              pendingLeaves.slice(0, 4).map((leave: any) => (
+                <div key={leave._id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">{leave.applicantName}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {leave.role} · {leave.leaveType} ({leave.days || 1}d)
+                      </p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        {leave.fromDate} → {leave.toDate}
+                      </p>
+                    </div>
+                    <Badge variant="amber" size="sm">PENDING</Badge>
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      disabled={processingLeaveId === leave._id}
+                      onClick={() => handleLeaveDecision(leave._id, 'APPROVED')}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" /> Approve
+                    </button>
+                    <button
+                      disabled={processingLeaveId === leave._id}
+                      onClick={() => handleLeaveDecision(leave._id, 'REJECTED')}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" /> Reject
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </ElevatedCard>
+      </div>
+
+      {/* Daily Attendance Oversight & Examination Results */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ElevatedCard
+          title="Recent Daily Attendance Logs"
+          subtitle="Latest class-wise completed attendance sessions"
+          action={
+            <button
+              onClick={() => navigate('/attendance/report')}
+              className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+            >
+              <span>Full Logs</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          }
+        >
+          {recentAttendanceDates.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">No attendance sessions recorded yet.</div>
+          ) : (
+            <div className="overflow-x-auto mt-2">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase">
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Class</th>
+                    <th className="py-2 pr-3">P / L / A</th>
+                    <th className="py-2 text-right">Rate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {recentAttendanceDates.map((row: any, idx: number) => (
+                    <tr key={`${row.date}-${row.gradeClass}-${idx}`} className="hover:bg-slate-50/70">
+                      <td className="py-2.5 pr-3 font-semibold text-slate-700">{row.date}</td>
+                      <td className="py-2.5 pr-3 font-bold text-slate-800">{row.gradeClass} ({row.section})</td>
+                      <td className="py-2.5 pr-3 text-slate-600">{row.present} / {row.late} / {row.absent}</td>
+                      <td className="py-2.5 text-right">
+                        <Badge variant={row.rate >= 75 ? 'green' : row.rate >= 50 ? 'amber' : 'red'} size="sm">
+                          {row.rate}%
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ElevatedCard>
+
+        <ElevatedCard
+          title="Examination Outcomes & Class Strength"
+          subtitle="Recent student assessment scores & grade enrollment"
+          action={
+            <button
+              onClick={() => navigate('/exams/results')}
+              className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+            >
+              <span>Exam Desk</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          }
+        >
+          <div className="space-y-4 mt-2">
+            {classDistribution.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {classDistribution.map((cls: any) => (
+                  <span
+                    key={cls.gradeClass}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-700"
+                  >
+                    <BookOpen className="w-3 h-3 text-emerald-600" />
+                    {cls.gradeClass}: {cls.count}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {recentExamResults.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-400">No examination results uploaded yet.</div>
+            ) : (
+              <div className="space-y-2">
+                {recentExamResults.slice(0, 4).map((resItem: any) => (
+                  <div key={resItem._id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
+                    <div>
+                      <p className="font-bold text-slate-800">{resItem.studentName} <span className="text-slate-400 font-normal">({resItem.gradeClass})</span></p>
+                      <p className="text-[11px] text-slate-500">{resItem.examTerm}</p>
+                    </div>
+                    <div className="text-right">
+                      <Badge variant={resItem.status === 'Passed' ? 'green' : 'red'} size="sm">
+                        {resItem.percentage}% · {resItem.grade}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </ElevatedCard>
+      </div>
+
+      {/* Admissions Pipeline, Official Circulars & Upcoming Events */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <ElevatedCard
+          title="Admissions Pipeline"
+          subtitle="Current intake funnel & status distribution"
+          action={
+            <button
+              onClick={() => navigate('/admissions/applications')}
+              className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+            >
+              <span>Review Portal</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          }
+        >
+          <div className="grid grid-cols-2 gap-3 mt-2">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p className="text-[10px] font-bold uppercase text-slate-400">Under Review</p>
+              <p className="text-xl font-black text-slate-800 mt-0.5">{admissionsSummary.underReview || 0}</p>
+            </div>
+            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
+              <p className="text-[10px] font-bold uppercase text-blue-600">Interviews</p>
+              <p className="text-xl font-black text-blue-800 mt-0.5">{admissionsSummary.interviewScheduled || 0}</p>
+            </div>
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <p className="text-[10px] font-bold uppercase text-emerald-700">Enrolled / Accepted</p>
+              <p className="text-xl font-black text-emerald-800 mt-0.5">{admissionsSummary.accepted || 0}</p>
+            </div>
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
+              <p className="text-[10px] font-bold uppercase text-rose-600">Rejected</p>
+              <p className="text-xl font-black text-rose-800 mt-0.5">{admissionsSummary.rejected || 0}</p>
+            </div>
+          </div>
+          <div className="mt-4">
+            <PillButton variant="outline" size="sm" icon={<UserPlus className="w-4 h-4" />} onClick={() => navigate('/admissions/applications')} className="w-full">
+              Manage Admissions ({admissionsSummary.total || 0} Total)
+            </PillButton>
+          </div>
+        </ElevatedCard>
+
+        <ElevatedCard
+          title="Active Official Circulars"
+          subtitle="Broadcasts published to Notice Board"
+          action={
+            <button
+              onClick={() => navigate('/communication/notices')}
+              className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+            >
+              <span>Notice Board</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          }
+        >
+          <div className="space-y-2.5 mt-2">
+            {recentNotices.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">No active notices posted.</p>
+            ) : (
+              recentNotices.slice(0, 4).map((notice: any) => (
+                <div key={notice._id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-800 line-clamp-1">{notice.title}</p>
+                    <Badge variant={notice.priority === 'High' ? 'red' : 'blue'} size="sm">{notice.priority || 'Normal'}</Badge>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5">
+                    <Bell className="w-3 h-3 text-emerald-600" /> {notice.audience} · {notice.date}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </ElevatedCard>
+
+        <ElevatedCard
+          title="Upcoming Calendar Events"
+          subtitle="Scheduled holidays, meetings & exams"
+          action={
+            <button
+              onClick={() => navigate('/events')}
+              className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+            >
+              <span>Calendar</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          }
+        >
+          <div className="space-y-2.5 mt-2">
+            {upcomingEvents.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">No upcoming calendar events scheduled.</p>
+            ) : (
+              upcomingEvents.slice(0, 4).map((ev: any) => (
+                <div key={ev._id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">{ev.title}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-blue-600" /> {ev.startDate} · {ev.location || 'Main Campus'}
+                    </p>
+                  </div>
+                  <Badge variant={ev.isHoliday ? 'amber' : 'green'} size="sm">{ev.category}</Badge>
+                </div>
+              ))
+            )}
+          </div>
+        </ElevatedCard>
+      </div>
+
+      {/* Quick Circular Modal */}
+      {showCircularModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-slate-900">Dispatch Principal Circular</h3>
+              <button onClick={() => setShowCircularModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handlePostCircular} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Circular Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={circularForm.title}
+                  onChange={(e) => setCircularForm({ ...circularForm, title: e.target.value })}
+                  placeholder="e.g. Annual Academic Review & Parent Meet"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={circularForm.date}
+                    onChange={(e) => setCircularForm({ ...circularForm, date: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Priority</label>
+                  <select
+                    value={circularForm.priority}
+                    onChange={(e) => setCircularForm({ ...circularForm, priority: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  >
+                    <option value="Normal">Normal</option>
+                    <option value="Important">Important</option>
+                    <option value="High">High / Urgent</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Audience</label>
+                  <select
+                    value={circularForm.audience}
+                    onChange={(e) => setCircularForm({ ...circularForm, audience: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  >
+                    <option value="All Students & Faculty">Everyone</option>
+                    <option value="Faculty & Staff">Faculty Only</option>
+                    <option value="All Students">Students Only</option>
+                    <option value="Parents">Parents Only</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Circular Message *</label>
+                <textarea
+                  rows={4}
+                  required
+                  value={circularForm.content}
+                  onChange={(e) => setCircularForm({ ...circularForm, content: e.target.value })}
+                  placeholder="Enter full circular instructions..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <PillButton type="button" variant="outline" size="sm" onClick={() => setShowCircularModal(false)}>
+                  Cancel
+                </PillButton>
+                <PillButton type="submit" variant="green" size="sm" disabled={postingCircular}>
+                  {postingCircular ? 'Publishing...' : 'Publish Circular'}
+                </PillButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

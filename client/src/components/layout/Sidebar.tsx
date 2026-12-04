@@ -131,21 +131,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   const getDashboardPath = () => {
     switch (role) {
       case 'SUPER_ADMIN': return '/dashboard/super-admin';
-      case 'INSTITUTION_ADMIN':
-      case 'PRINCIPAL': return '/dashboard/admin';
+      case 'INSTITUTION_ADMIN': return '/dashboard/admin';
+      case 'PRINCIPAL': return '/dashboard/principal';
       case 'TEACHER': return '/dashboard/teacher';
       case 'STUDENT': return '/dashboard/student';
       case 'PARENT': return '/dashboard/parent';
       case 'ACCOUNTANT': return '/dashboard/accountant';
       case 'LIBRARIAN': return '/dashboard/librarian';
-      case 'TRANSPORT_MANAGER': return '/dashboard/transport';
       case 'WARDEN': return '/dashboard/hostel';
       default: return '/dashboard/admin';
     }
   };
 
   const navItems = [
-    { label: 'Dashboard', path: getDashboardPath(), icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'TRANSPORT_MANAGER', 'WARDEN'] },
+    { label: 'Dashboard', path: getDashboardPath(), icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
     { label: 'Students', path: '/students', icon: Users, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: GraduationCap, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
@@ -174,7 +173,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Lost & Damaged', path: '/library/lost-damaged', icon: AlertTriangle, roles: ['LIBRARIAN'] },
     { label: 'Fine Management', path: '/library/fines', icon: IndianRupee, roles: ['LIBRARIAN'] },
     { label: 'Library Reports', path: '/library/analytics', icon: BarChart3, roles: ['LIBRARIAN'] },
-    { label: 'Transport', path: '/transport/routes', icon: Bus, roles: ['INSTITUTION_ADMIN', 'TRANSPORT_MANAGER', 'STUDENT', 'PARENT'] },
+    { label: 'Transport', path: '/transport/routes', icon: Bus, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Hostel', path: '/hostel/buildings', icon: Home, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Hostel Students', path: '/hostel/students', icon: Users, roles: ['WARDEN'] },
     { label: 'Rooms & Blocks', path: '/hostel/rooms', icon: Home, roles: ['WARDEN'] },
@@ -213,10 +212,32 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Institution Settings', path: '/admin/settings', icon: Settings },
   ];
 
+  const principalNavItems = [
+    { label: 'Dashboard', path: '/dashboard/principal', icon: LayoutDashboard },
+    { label: 'Approvals & Leave Desk', path: '/leave/requests', icon: CalendarCheck },
+    { label: 'Students Directory', path: '/students', icon: Users },
+    { label: 'Faculty Directory', path: '/faculty', icon: GraduationCap },
+    { label: 'Class Allocation', path: '/teacher/allocation', icon: UserCheck },
+    { label: 'Academic Oversight', path: '/academics/classes', icon: BookOpen },
+    { label: 'Daily Attendance Logs', path: '/attendance/report', icon: CheckSquare },
+    { label: 'Timetable Matrix', path: '/timetable/class', icon: Calendar },
+    { label: 'Examinations & Results', path: '/exams', icon: FileSearch },
+    { label: 'Admissions Oversight', path: '/admissions/applications', icon: UserPlus },
+    { label: 'Financial Summary (MIS)', path: '/finance/reports', icon: IndianRupee },
+    { label: 'Notice Board & Circulars', path: '/communication/notices', icon: Bell },
+    { label: 'Academic Calendar', path: '/events', icon: Calendar },
+    { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare },
+    { label: 'Documents & Vault', path: '/documents', icon: FileCheck },
+    { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3 },
+    { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck },
+  ];
+
   const isStudentOrParent = role === 'STUDENT' || role === 'PARENT';
 
   const filteredNavItems = role === 'INSTITUTION_ADMIN'
     ? institutionAdminNavItems
+    : role === 'PRINCIPAL'
+    ? principalNavItems
     : navItems.filter((item) => {
         if (!item.roles.includes(role)) return false;
 

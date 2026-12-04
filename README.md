@@ -18,14 +18,14 @@ A modern, full-stack, institutional-grade School and College ERP application bui
 
 - [Key Highlights](#-key-highlights)
 - [Portals & Role-Based Modules](#-portals--role-based-modules)
-  - [1. Institution Admin & Principal](#1-institution-admin--principal-portal)
+  - [1. Institution Admin Portal](#1-institution-admin-portal)
   - [2. Teacher Portal](#2-teacher-portal)
   - [3. Student Portal](#3-student-portal)
   - [4. Parent & Guardian Portal](#4-parent--guardian-portal)
   - [5. Accountant Portal](#5-accountant-portal)
   - [6. Librarian Portal](#6-librarian-portal)
   - [7. Hostel Warden Portal](#7-hostel-warden-portal)
-  - [8. Transport Manager Portal](#8-transport-manager-portal)
+  - [8. Principal Executive Portal](#8-principal-executive-portal)
 - [PDF Receipt & Certificate Engine](#-pdf-receipt--certificate-engine)
 - [Tech Stack & Architecture](#-tech-stack--architecture)
 - [Directory Structure](#-directory-structure)
@@ -55,7 +55,7 @@ A modern, full-stack, institutional-grade School and College ERP application bui
 
 ## 🏛️ Portals & Role-Based Modules
 
-### 1. Institution Admin & Principal Portal
+### 1. Institution Admin Portal
 Dedicated administrative command center featuring 16 modules:
 - **Dashboard**: High-level institutional KPIs, treasury reserves, student enrollment, and faculty strength.
 - **Student Management**: Enrolled student directory, profile editor, and admission onboarding.
@@ -129,10 +129,11 @@ Dedicated administrative command center featuring 16 modules:
 - **Mess Management**: Weekly meal schedule planner (Breakfast, Lunch, Snacks, Dinner).
 - **Hostel Announcements**: Publish curfew adjustments, room inspections, and emergency notices.
 
-### 8. Transport Manager Portal
-- **Fleet Management**: Active bus fleet roster with license plates and seating capacities.
-- **Driver Assignments**: Driver contact directory and assigned routes.
-- **Route Trajectories**: Morning pickup and evening drop timetables with neighborhood stops.
+### 8. Principal Executive Portal
+- **Executive KPI & Oversight**: Real-time enrollment, faculty strength, attendance percentage, and financial MIS summary (₹ INR).
+- **Approvals & Leave Desk**: One-click approval or rejection of faculty and student leave requests.
+- **Academic & Exam Oversight**: Live daily attendance logs, timetable matrix, examination outcomes, and admissions pipeline.
+- **Circular Dispatch & Compliance**: Publish official circulars synced with the Notice Board and Academic Calendar, plus Audit Logs.
 
 ---
 
@@ -341,6 +342,7 @@ You can test any role immediately by logging in with the default credentials bel
 | :--- | :--- | :--- | :--- |
 | `/api/v1/auth/login` | POST | Public | Authenticate user & issue JWT tokens |
 | `/api/v1/auth/register` | POST | Public | Register new institutional account |
+| `/api/v1/principal/dashboard` | GET | Principal / Super Admin | Aggregate live institutional KPIs, approvals, attendance & MIS summary |
 | `/api/v1/students` | GET, POST | Admin / Teacher | List or register students |
 | `/api/v1/students/me` | GET, PUT | Student / Parent | Fetch or update student profile |
 | `/api/v1/teachers` | GET, POST | Admin | Manage faculty roster |

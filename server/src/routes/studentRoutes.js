@@ -12,7 +12,7 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
-const STAFF_ROLES = [...ADMIN_ROLES, 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER'];
+const STAFF_ROLES = [...ADMIN_ROLES, 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'];
 
 router.use(protect);
 

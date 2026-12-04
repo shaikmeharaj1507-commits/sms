@@ -13,12 +13,12 @@ import { ProfilePage } from './pages/profile/ProfilePage';
 // Module 2: Dashboard Views (All 9 Roles)
 import { SuperAdminDashboard } from './pages/dashboard/SuperAdminDashboard';
 import { AdminDashboard } from './pages/dashboard/AdminDashboard';
+import { PrincipalDashboard } from './pages/dashboard/PrincipalDashboard';
 import { TeacherDashboard } from './pages/dashboard/TeacherDashboard';
 import { StudentDashboard } from './pages/dashboard/StudentDashboard';
 import { ParentDashboard } from './pages/dashboard/ParentDashboard';
 import { AccountantDashboard } from './pages/dashboard/AccountantDashboard';
 import { LibrarianDashboard } from './pages/dashboard/LibrarianDashboard';
-import { TransportDashboard } from './pages/dashboard/TransportDashboard';
 import { HostelDashboard } from './pages/dashboard/HostelDashboard';
 
 // Module 3: Student & Faculty Views
@@ -130,14 +130,13 @@ export const AppContent: React.FC = () => {
     if (!user) return '/login';
     switch (user.role) {
       case 'SUPER_ADMIN': return '/dashboard/super-admin';
-      case 'INSTITUTION_ADMIN':
-      case 'PRINCIPAL': return '/dashboard/admin';
+      case 'INSTITUTION_ADMIN': return '/dashboard/admin';
+      case 'PRINCIPAL': return '/dashboard/principal';
       case 'TEACHER': return '/dashboard/teacher';
       case 'STUDENT': return '/dashboard/student';
       case 'PARENT': return '/dashboard/parent';
       case 'ACCOUNTANT': return '/dashboard/accountant';
       case 'LIBRARIAN': return '/dashboard/librarian';
-      case 'TRANSPORT_MANAGER': return '/dashboard/transport';
       case 'WARDEN': return '/dashboard/hostel';
       default: return '/dashboard/admin';
     }
@@ -157,12 +156,12 @@ export const AppContent: React.FC = () => {
       {/* Role Dashboards (9 distinct role-specific views) */}
       <Route path="/dashboard/super-admin" element={<ProtectedRoute><SuperAdminDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/principal" element={<ProtectedRoute><PrincipalDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/teacher" element={<ProtectedRoute><TeacherDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/student" element={<ProtectedRoute><StudentDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/parent" element={<ProtectedRoute><ParentDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/accountant" element={<ProtectedRoute><AccountantDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/librarian" element={<ProtectedRoute><LibrarianDashboard /></ProtectedRoute>} />
-      <Route path="/dashboard/transport" element={<ProtectedRoute><TransportDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/hostel" element={<ProtectedRoute><HostelDashboard /></ProtectedRoute>} />
 
       {/* Module 3: Students & Faculty */}

@@ -7,7 +7,6 @@ export type UserRole =
   | 'PARENT'
   | 'ACCOUNTANT'
   | 'LIBRARIAN'
-  | 'TRANSPORT_MANAGER'
   | 'WARDEN';
 
 export type StudentType = 'Day Scholar' | 'Hostel';

@@ -452,7 +452,7 @@ export const AdminComplaintsPage: React.FC = () => {
                 <label className="block font-bold text-slate-700 mb-1">Assign To Department / Officer</label>
                 <input
                   type="text"
-                  placeholder="e.g. Transport Manager (Mr. Rajesh)"
+                  placeholder="e.g. Facilities Officer / Hostel Warden"
                   value={newComplaint.assignedTo}
                   onChange={(e) => setNewComplaint({ ...newComplaint, assignedTo: e.target.value })}
                   className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"

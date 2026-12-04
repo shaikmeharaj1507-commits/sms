@@ -23,7 +23,7 @@ export default function TransportModuleScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ tab?: string }>();
 
-  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TRANSPORT_MANAGER'].includes(
+  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(
     user?.role || ''
   );
 

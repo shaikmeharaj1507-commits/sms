@@ -23,9 +23,9 @@ export const RegisterPage: React.FC = () => {
     { role: 'TEACHER', label: 'Teacher / Faculty' },
     { role: 'PARENT', label: 'Parent / Guardian' },
     { role: 'INSTITUTION_ADMIN', label: 'Institution Admin' },
+    { role: 'PRINCIPAL', label: 'Principal' },
     { role: 'ACCOUNTANT', label: 'Accountant' },
     { role: 'LIBRARIAN', label: 'Librarian' },
-    { role: 'TRANSPORT_MANAGER', label: 'Transport Manager' },
     { role: 'WARDEN', label: 'Hostel Warden' },
   ];
 
@@ -58,14 +58,13 @@ export const RegisterPage: React.FC = () => {
       // Redirect to appropriate dashboard based on newly registered role
       switch (role) {
         case 'SUPER_ADMIN': navigate('/dashboard/super-admin'); break;
-        case 'INSTITUTION_ADMIN':
-        case 'PRINCIPAL': navigate('/dashboard/admin'); break;
+        case 'INSTITUTION_ADMIN': navigate('/dashboard/admin'); break;
+        case 'PRINCIPAL': navigate('/dashboard/principal'); break;
         case 'TEACHER': navigate('/dashboard/teacher'); break;
         case 'STUDENT': navigate('/dashboard/student'); break;
         case 'PARENT': navigate('/dashboard/parent'); break;
         case 'ACCOUNTANT': navigate('/dashboard/accountant'); break;
         case 'LIBRARIAN': navigate('/dashboard/librarian'); break;
-        case 'TRANSPORT_MANAGER': navigate('/dashboard/transport'); break;
         case 'WARDEN': navigate('/dashboard/hostel'); break;
         default: navigate('/dashboard/admin'); break;
       }

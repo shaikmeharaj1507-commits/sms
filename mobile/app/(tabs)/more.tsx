@@ -55,7 +55,6 @@ export default function MoreTab() {
     'PARENT',
     'ACCOUNTANT',
     'LIBRARIAN',
-    'TRANSPORT_MANAGER',
     'WARDEN',
   ];
 
@@ -123,7 +122,7 @@ export default function MoreTab() {
     {
       label: 'Transport & Fleet',
       route: '/(modules)/transport',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TRANSPORT_MANAGER', 'STUDENT', 'PARENT'],
+      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT', 'PARENT'],
       residencyFilter: 'Day Scholar',
       icon: <Bus size={18} color={Colors.emeraldBrand} />,
     },

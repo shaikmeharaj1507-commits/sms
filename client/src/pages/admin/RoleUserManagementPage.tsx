@@ -25,7 +25,6 @@ const ALL_ROLES = [
   'PARENT',
   'ACCOUNTANT',
   'LIBRARIAN',
-  'TRANSPORT_MANAGER',
   'WARDEN',
 ];
 
@@ -200,7 +199,7 @@ export const RoleUserManagementPage: React.FC = () => {
 
   const studentCount = users.filter((u) => u.role === 'STUDENT').length;
   const facultyCount = users.filter((u) => u.role === 'TEACHER').length;
-  const adminOpsCount = users.filter((u) => ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'TRANSPORT_MANAGER', 'WARDEN'].includes(u.role)).length;
+  const adminOpsCount = users.filter((u) => ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'].includes(u.role)).length;
 
   return (
     <div className="space-y-6">

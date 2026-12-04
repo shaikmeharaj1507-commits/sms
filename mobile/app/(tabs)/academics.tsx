@@ -101,21 +101,6 @@ export default function AcademicsTab() {
       };
     }
 
-    if (role === 'TRANSPORT_MANAGER') {
-      return {
-        title: 'Bus Routes',
-        subtitle: 'Pickups, drops & stops',
-        items: [
-          {
-            title: 'Manage Bus Routes',
-            subtitle: 'Route timings, driver contacts & stops',
-            route: '/(modules)/transport?tab=routes',
-            icon: <Calendar size={20} color={Colors.emeraldBrand} />,
-          },
-        ],
-      };
-    }
-
     if (['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(role)) {
       return {
         title: 'People & Directories',

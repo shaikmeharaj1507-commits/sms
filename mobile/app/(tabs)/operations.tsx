@@ -163,21 +163,6 @@ export default function OperationsTab() {
       };
     }
 
-    if (role === 'TRANSPORT_MANAGER') {
-      return {
-        title: 'Fleet & Vehicles',
-        subtitle: 'Bus telemetry & maintenance status',
-        items: [
-          {
-            title: 'Vehicle Fleet Registry',
-            subtitle: 'Add, update & inspect campus buses',
-            route: '/(modules)/transport?tab=vehicles',
-            icon: <Bus size={20} color={Colors.blueBrand} />,
-          },
-        ],
-      };
-    }
-
     if (role === 'TEACHER') {
       return {
         title: 'Coursework & Leaves',
