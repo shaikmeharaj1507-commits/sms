@@ -40,33 +40,33 @@ router.use(protect);
 router.get('/dashboard', authorize(...WARDEN_ROLES), getDashboardStats);
 
 // 2. Hostel Students
-router.get('/residents', getResidents);
+router.get('/residents', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getResidents);
 router.post('/residents', authorize(...WARDEN_ROLES), allocateResident);
 router.put('/residents/:id/reallocate', authorize(...WARDEN_ROLES), reallocateResident);
 router.put('/residents/:id/vacate', authorize(...WARDEN_ROLES), vacateResident);
 
 // 3. Hostel & Room Management
-router.get('/rooms', getRooms);
+router.get('/rooms', authorize(...WARDEN_ROLES), getRooms);
 router.post('/rooms', authorize(...WARDEN_ROLES), createRoom);
 router.put('/rooms/:id', authorize(...WARDEN_ROLES), updateRoom);
 router.put('/rooms/:id/status', authorize(...WARDEN_ROLES), updateRoom);
 router.delete('/rooms/:id', authorize(...WARDEN_ROLES), deleteRoom);
 
 // 4. Hostel Attendance
-router.get('/attendance', getAttendance);
+router.get('/attendance', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getAttendance);
 router.post('/attendance', authorize(...WARDEN_ROLES), saveAttendance);
 
 // 5. Leave & Outpass
-router.get('/outpass', getOutpasses);
-router.get('/outpasses', getOutpasses);
-router.post('/outpass', createOutpass);
-router.post('/outpasses', createOutpass);
+router.get('/outpass', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getOutpasses);
+router.get('/outpasses', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getOutpasses);
+router.post('/outpass', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), createOutpass);
+router.post('/outpasses', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), createOutpass);
 router.put('/outpass/:id/status', authorize(...WARDEN_ROLES), updateOutpassStatus);
 router.put('/outpasses/:id/status', authorize(...WARDEN_ROLES), updateOutpassStatus);
 
 // 6. Complaints & Maintenance
-router.get('/complaints', getComplaints);
-router.post('/complaints', createComplaint);
+router.get('/complaints', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getComplaints);
+router.post('/complaints', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), createComplaint);
 router.put('/complaints/:id/status', authorize(...WARDEN_ROLES), updateComplaintStatus);
 
 // 7. Visitor Management

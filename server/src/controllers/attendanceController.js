@@ -37,13 +37,16 @@ exports.markClassAttendance = async (req, res, next) => {
 
     const { date, gradeClass, section, records } = req.body;
 
-    if (!date || !records || !Array.isArray(records)) {
-      return res.status(400).json({ success: false, message: 'Date and student records array required' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !records || !Array.isArray(records) || records.length === 0) {
+      return res.status(400).json({ success: false, message: 'A valid date and at least one student record are required.' });
     }
     if (!await teacherOwnsClass(req, gradeClass, section)) {
       return res.status(403).json({ success: false, message: 'You are not assigned to mark attendance for this class and section.' });
     }
     const emails = [...new Set(records.map((item) => String(item.studentEmail || '').toLowerCase().trim()).filter(Boolean))];
+    if (emails.length !== records.length || records.some((item) => !['Present', 'Absent', 'Late'].includes(item.status || 'Present'))) {
+      return res.status(400).json({ success: false, message: 'Each student must have a unique email and a valid attendance status.' });
+    }
     const enrolledStudents = await Student.find({ email: { $in: emails }, gradeClass: gradeClass || '', section: section || '' }).select('email');
     const enrolledEmails = new Set(enrolledStudents.map((student) => String(student.email || '').toLowerCase().trim()));
     if (enrolledEmails.size !== emails.length) {

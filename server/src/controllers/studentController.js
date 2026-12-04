@@ -6,6 +6,7 @@ const FeeInvoice = require('../models/FeeInvoice');
 const FeePayment = require('../models/FeePayment');
 const HostelAllocation = require('../models/HostelAllocation');
 const HostelRoom = require('../models/HostelRoom');
+const TeacherAllocation = require('../models/TeacherAllocation');
 const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
@@ -229,6 +230,22 @@ exports.getStudents = async (req, res, next) => {
     if (section && section !== 'ALL') {
       const cleanSection = section.replace(/^Section\s+/i, '').trim();
       query.section = { $regex: `^${cleanSection}$`, $options: 'i' };
+    }
+
+    if (req.user?.role === 'TEACHER') {
+      const allocations = await TeacherAllocation.find({
+        teacherEmail: String(req.user.email || '').toLowerCase().trim(),
+        status: 'Active',
+      }).select('className section');
+      if (!allocations.length) return res.status(200).json({ success: true, count: 0, students: [], pagination: { page: 1, limit: 25, total: 0, totalPages: 0 } });
+      const filters = [{ $or: allocations.map(({ className, section: allocatedSection }) => ({ gradeClass: className, section: allocatedSection })) }];
+      if (query.$or) filters.push({ $or: query.$or });
+      if (query.gradeClass) filters.push({ gradeClass: query.gradeClass });
+      if (query.section) filters.push({ section: query.section });
+      query.$and = filters;
+      delete query.$or;
+      delete query.gradeClass;
+      delete query.section;
     }
 
     const usePagination = page !== undefined || limit !== undefined;
@@ -598,6 +615,15 @@ exports.getStudentById = async (req, res, next) => {
       if ((req.user.role === 'PARENT' && awaitingApproval) || !ownStudent || String(ownStudent._id) !== String(student._id)) {
         return res.status(403).json({ success: false, message: 'Access denied: you may only view your own student profile.' });
       }
+    }
+    if (req.user?.role === 'TEACHER') {
+      const assigned = await TeacherAllocation.exists({
+        teacherEmail: String(req.user.email || '').toLowerCase().trim(),
+        className: student.gradeClass,
+        section: student.section,
+        status: 'Active',
+      });
+      if (!assigned) return res.status(403).json({ success: false, message: 'You may only view profiles for students in your assigned classes.' });
     }
 
     const attMap = student.email ? await computeStudentAttendanceMap([student.email]) : {};

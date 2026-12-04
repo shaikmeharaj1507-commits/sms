@@ -5,6 +5,7 @@ const CommunicationMessage = require('../models/CommunicationMessage');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
 const User = require('../models/User');
+const RefreshSession = require('../models/RefreshSession');
 const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
 const { getAccessSecret } = require('../config/jwt');
 
@@ -40,9 +41,16 @@ exports.streamMessages = async (req, res) => {
     if (!user) {
       return res.status(401).json({ success: false, message: 'User not found.' });
     }
+    if (!decoded.sid || !(await RefreshSession.exists({
+      sessionId: decoded.sid,
+      userId: user._id,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    }))) {
+      return res.status(401).json({ success: false, message: 'Session is invalid or has expired.' });
+    }
 
     const reqUser = user.toObject();
-    if (decoded.role) reqUser.role = decoded.role;
     const role = String(reqUser.role || '').toUpperCase();
     const userEmail = String(reqUser.email || '').toLowerCase().trim();
     const userInstId = reqUser.institutionId ? String(reqUser.institutionId) : null;

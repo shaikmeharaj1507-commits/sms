@@ -29,7 +29,7 @@ router.put('/events/:id', authorize(...ADMIN_ROLES), adminController.updateEvent
 router.delete('/events/:id', authorize(...ADMIN_ROLES), adminController.deleteEvent);
 
 // 5. Complaints & Requests (Central Grievance Desk)
-router.get('/complaints', adminController.getComplaints);
+router.get('/complaints', authorize(...ADMIN_ROLES), adminController.getComplaints);
 router.post('/complaints', adminController.createComplaint);
 router.put('/complaints/:id/resolve', authorize(...ADMIN_ROLES), adminController.resolveComplaint);
 

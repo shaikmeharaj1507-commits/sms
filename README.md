@@ -317,22 +317,9 @@ sms/
 
 ---
 
-## 👥 Default Demonstration Accounts
+## 👥 Demo Accounts
 
-You can test any role immediately by logging in with the default credentials below (password: `Password@123`):
-
-| Role | Email | Password | Access Highlights |
-| :--- | :--- | :--- | :--- |
-| **Super Admin** | `superadmin@eduos.com` | `Password@123` | System oversight, multi-institution control |
-| **Institution Admin** | `admin@apexacademy.edu` | `Password@123` | Complete 16-module admin portal |
-| **Principal** | `principal@apexacademy.edu` | `Password@123` | Academic approvals & institutional reports |
-| **Teacher** | `sunita.rao@apexacademy.edu` | `Password@123` | Lecture schedule, attendance, assignments |
-| **Student (Day Scholar)** | `aarav.sharma@apexacademy.edu` | `Password@123` | Bus Route 4 commute, coursework, receipts |
-| **Student (Hostel)** | `rohan.gupta@apexacademy.edu` | `Password@123` | Tagore Hostel Room 204, mess, gate pass |
-| **Parent** | `rajesh.sharma@apexacademy.edu` | `Password@123` | Child progress, teacher chat, bus tracking |
-| **Accountant** | `finance@apexacademy.edu` | `Password@123` | Fee collections, PDF receipts, ledgers |
-| **Librarian** | `library@apexacademy.edu` | `Password@123` | Circulation desk, book loans, fines |
-| **Hostel Warden** | `warden@apexacademy.edu` | `Password@123` | Room beds, curfew attendance, gate passes |
+The current seed script does not create demo users. Provision accounts through an Institution Administrator or register a student/parent account with a valid institution code. Do not use shared or documented passwords in deployed environments.
 
 ---
 

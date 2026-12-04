@@ -1,9 +1,37 @@
 ﻿# Project Gap Analysis: Edu Sync AI SMS
 
-**Review date:** 2026-12-04  
+**Initial review date:** 2026-12-04
+**Implementation review date:** 2026-12-05
 **Scope:** Web client (`client/`), Expo mobile app (`mobile/`), Express/Mongoose API (`server/`), and the supplied PRD/README.  
-**Review mode:** Static source and configuration review. No code changed, and no tests/builds were run.  
-**Working-tree note:** The server working tree contains extensive pre-existing/uncommitted tenant, auth, model, and route edits. The uncommitted files were treated as user work and left untouched. Git status expanded during the review to include `tenantContext.js` and `tenantPlugin.js`; conclusions below account for their current presence, but these in-progress changes need review as a whole.
+**Review mode:** Static source and configuration review. The original findings below are the baseline; an implementation status and remaining gaps follow. No automated test suite was run. The web production build and mobile TypeScript check completed successfully; server JavaScript syntax checks and `git diff --check` passed.
+**Working-tree note:** This workspace had extensive pre-existing/uncommitted tenant, auth, model, and route work. The implementation was applied on top of that work; no unrelated working-tree changes were discarded.
+
+## Implementation status (2026-12-05)
+
+The following baseline findings have been addressed in the current working tree:
+
+- Restricted browser CORS to configured origins, enabled the client-type header, and documented optional additional production origins.
+- Added auth request validation and rate limits; introduced persisted, hashed refresh sessions with rotation and revocation; moved web refresh tokens into HttpOnly cookies; and added logout/session checks to protected requests and realtime streams.
+- Required authentication for previously exposed academic, assignment, attendance, admission, library, notice, transport, and timetable API reads; added web role route guards.
+- Added tenant-context enforcement on writes and blocked estimated collection counts where tenant scoping would otherwise be bypassed.
+- Scoped teacher attendance, student roster, assignment and exam access; restricted student/parent document, fee, refund, hostel and leave workflows to their own linked records where applicable.
+- Reconciled the README's unsafe default demo-password guidance with the seed script behavior.
+- Restricted grievance listing to administrative roles and now derive grievance author identity and priority from the signed-in account.
+
+These are source changes only. Runtime behavior against real tenant data, old JWTs, simultaneous browser sessions, and deployed CORS/cookie settings still needs review and verification. Remaining material gaps include:
+
+| Area | Remaining gap / decision |
+|---|---|
+| Tenant data migration | Existing documents need a reviewed tenant backfill, duplicate/index audit, and rollout plan. Legacy records without `institutionId` can disappear from tenant-scoped views or need explicit migration handling. |
+| Super Admin scope | A Super Admin can still perform broad unscoped operations in code paths that do not call `requireTenantId`; require explicit target institution for all tenant mutations and review every global query. |
+| API access policy | Some controllers and routes still need a complete role/ownership audit, including institution-wide search, admission creation/readback, communications recipient lookup, transport access, and all mutation IDs. |
+| Data integrity | Payment posting and invoice updates are not transactional/idempotent; admissions conversion is not atomic; receipt uniqueness and concurrent updates need durable constraints. |
+| Documents and uploads | Files remain stored in MongoDB/base64; secure object storage, MIME/content validation, download authorization, retention, and real file hashing remain open. |
+| Product workflows | Push/email/SMS delivery, online payment/reconciliation, college program/semester/course structure, exam scheduling/rooms, and mobile/web feature parity remain incomplete or require product decisions. |
+| Scale and operations | Pagination, persistence-backed multi-instance realtime, readiness/monitoring, backup/restore validation, API documentation, CI, and web bundle chunking are still needed. |
+| Accessibility and UX | Keyboard/screen-reader, reduced-motion, contrast, and systematic empty/error/loading behavior review remains outstanding. |
+
+The remaining table identifies open decisions and work that still requires prioritization; it is not a claim that those features are already implemented.
 
 ## Executive assessment
 

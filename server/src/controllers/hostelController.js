@@ -9,7 +9,17 @@ const HostelMess = require('../models/HostelMess');
 const HostelAnnouncement = require('../models/HostelAnnouncement');
 const HostelReport = require('../models/HostelReport');
 const Student = require('../models/Student');
+const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
+
+const WARDEN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'];
+const isWarden = (req) => WARDEN_ROLES.includes(req.user?.role);
+const resolveResident = async (req) => {
+  if (!['STUDENT', 'PARENT'].includes(req.user?.role)) return { student: null, awaitingApproval: false };
+  const resolved = await resolveStudentForUser(req.user);
+  if (resolved.student?.studentType !== 'Hostel') return { student: null, awaitingApproval: resolved.awaitingApproval };
+  return resolved;
+};
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -97,6 +107,14 @@ exports.getResidents = async (req, res, next) => {
     const { search, block, status } = req.query;
     const query = {};
 
+    if (!isWarden(req)) {
+      const { student, awaitingApproval } = await resolveResident(req);
+      if (!student || (req.user?.role === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({ success: true, count: 0, data: [], residents: [] });
+      }
+      query.studentRoll = student.rollNo || student.studentId;
+    }
+
     if (search) {
       query.$or = [
         { studentName: { $regex: search, $options: 'i' } },
@@ -114,7 +132,7 @@ exports.getResidents = async (req, res, next) => {
     let residents = await HostelAllocation.find(query).sort({ createdAt: -1, studentName: 1 });
 
     // If zero allocations exist, check Student DB where studentType === 'Hostel' and auto-sync
-    if (residents.length === 0 && !search && (!block || block === 'ALL')) {
+    if (isWarden(req) && residents.length === 0 && !search && (!block || block === 'ALL')) {
       const hostelStudents = await Student.find({ studentType: 'Hostel' });
       if (hostelStudents.length > 0) {
         const toCreate = hostelStudents
@@ -465,6 +483,16 @@ exports.getAttendance = async (req, res, next) => {
 
     const { date = new Date().toISOString().split('T')[0], block } = req.query;
 
+    if (!isWarden(req)) {
+      const { student, awaitingApproval } = await resolveResident(req);
+      if (!student || (req.user?.role === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({ success: true, date, totalResidents: 0, records: [], isSaved: false });
+      }
+      const attendanceRecord = await HostelAttendance.findOne({ date });
+      const records = (attendanceRecord?.records || []).filter((record) => String(record.studentRoll) === String(student.rollNo || student.studentId));
+      return res.status(200).json({ success: true, date, totalResidents: records.length, records, isSaved: Boolean(attendanceRecord) });
+    }
+
     const attendanceRecord = await HostelAttendance.findOne({ date });
 
     // Fetch active residents for template
@@ -545,6 +573,14 @@ exports.getOutpasses = async (req, res, next) => {
     const { status, search } = req.query;
     const query = {};
 
+    if (!isWarden(req)) {
+      const { student, awaitingApproval } = await resolveResident(req);
+      if (!student || (req.user?.role === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({ success: true, count: 0, data: [], outpasses: [] });
+      }
+      query.studentRoll = student.rollNo || student.studentId;
+    }
+
     if (status && status !== 'ALL') {
       query.status = status;
     }
@@ -573,7 +609,7 @@ exports.createOutpass = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const {
+    let {
       studentName,
       studentRoll,
       roomNo,
@@ -587,6 +623,23 @@ exports.createOutpass = async (req, res, next) => {
       guardianContact,
     } = req.body;
 
+    let resident = null;
+    if (isWarden(req)) {
+      resident = studentRoll ? await Student.findOne({ rollNo: String(studentRoll).trim(), studentType: 'Hostel' }) : null;
+      if (!resident) return res.status(404).json({ success: false, message: 'Select an enrolled hostel resident.' });
+    } else {
+      const resolved = await resolveResident(req);
+      resident = resolved.student;
+      if (!resident || (req.user?.role === 'PARENT' && resolved.awaitingApproval)) {
+        return res.status(403).json({ success: false, message: 'Your account must be linked to an approved hostel resident.' });
+      }
+      studentName = resident.name;
+      studentRoll = resident.rollNo || resident.studentId;
+      roomNo = resident.hostelRoom || '';
+      blockName = resident.hostelBlock || '';
+      guardianContact = req.user?.role === 'PARENT' ? (req.user.phone || resident.parentPhone || '') : (resident.parentPhone || '');
+    }
+
     if (!studentName || !departureDate || !expectedReturnDate || !reason) {
       return res.status(400).json({
         success: false,
@@ -596,14 +649,14 @@ exports.createOutpass = async (req, res, next) => {
 
     const passNumber = `GP-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const isWardenOrAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN', 'WARDEN'].includes(req.user?.role || '');
+    const isWardenOrAdmin = isWarden(req);
 
     const outpass = await HostelOutpass.create({
       passNumber,
-      studentName: studentName.trim(),
-      studentRoll: studentRoll ? studentRoll.trim() : '',
-      roomNo: roomNo || '',
-      blockName: blockName || '',
+      studentName: resident.name,
+      studentRoll: resident.rollNo || resident.studentId,
+      roomNo: resident.hostelRoom || roomNo || '',
+      blockName: resident.hostelBlock || blockName || '',
       outpassType: outpassType || 'DAY_OUT',
       departureDate,
       departureTime: departureTime || '',
@@ -636,6 +689,15 @@ exports.updateOutpassStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Outpass not found.' });
     }
 
+    const validTransitions = {
+      PENDING: ['APPROVED', 'REJECTED'],
+      APPROVED: ['RETURNED', 'OVERSTAYED'],
+      OVERSTAYED: ['RETURNED'],
+    };
+    if (status && !validTransitions[outpass.status]?.includes(status)) {
+      return res.status(409).json({ success: false, message: `Outpass cannot move from ${outpass.status} to ${status}.` });
+    }
+
     outpass.status = status || outpass.status;
     if (remarks) outpass.remarks = remarks;
 
@@ -665,6 +727,14 @@ exports.getComplaints = async (req, res, next) => {
 
     const { status, category, search } = req.query;
     const query = {};
+
+    if (!isWarden(req)) {
+      const { student, awaitingApproval } = await resolveResident(req);
+      if (!student || (req.user?.role === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({ success: true, count: 0, data: [], complaints: [] });
+      }
+      query.residentRoll = student.rollNo || student.studentId;
+    }
 
     if (status && status !== 'ALL') {
       query.status = status;
@@ -698,27 +768,52 @@ exports.createComplaint = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { residentName, residentRoll, roomNo, blockName, category, priority, description, assignedStaff } = req.body;
+    let { residentName, residentRoll, roomNo, blockName, category, priority, description, assignedStaff } = req.body;
+    let resident = null;
+    if (!isWarden(req)) {
+      const resolved = await resolveResident(req);
+      resident = resolved.student;
+      if (!resident || (req.user?.role === 'PARENT' && resolved.awaitingApproval)) {
+        return res.status(403).json({ success: false, message: 'Your account must be linked to an approved hostel resident.' });
+      }
+      residentName = resident.name;
+      residentRoll = resident.rollNo || resident.studentId;
+      roomNo = resident.hostelRoom || '';
+      blockName = resident.hostelBlock || '';
+    } else {
+      resident = residentRoll ? await Student.findOne({ rollNo: String(residentRoll).trim(), studentType: 'Hostel' }) : null;
+      if (!resident) return res.status(404).json({ success: false, message: 'Select an enrolled hostel resident.' });
+      residentName = resident.name;
+      residentRoll = resident.rollNo || resident.studentId;
+      roomNo = resident.hostelRoom || roomNo;
+      blockName = resident.hostelBlock || blockName;
+    }
     if (!residentName || !roomNo || !description) {
       return res.status(400).json({
         success: false,
         message: 'Resident Name, Room Number, and Complaint Description are required.',
       });
     }
+    if (category && !['Electrical', 'Plumbing', 'Carpentry', 'Wi-Fi', 'Cleanliness', 'Other'].includes(category)) {
+      return res.status(400).json({ success: false, message: 'Select a supported hostel complaint category.' });
+    }
+    if (priority && !['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(priority)) {
+      return res.status(400).json({ success: false, message: 'Select a supported complaint priority.' });
+    }
 
     const ticketId = `TKT-${(category || 'FAC').slice(0, 4).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
 
     const complaint = await HostelComplaint.create({
       ticketId,
-      residentName: residentName.trim(),
-      residentRoll: residentRoll ? residentRoll.trim() : '',
-      roomNo: roomNo.trim(),
+      residentName: resident.name,
+      residentRoll: resident.rollNo || resident.studentId,
+      roomNo: String(roomNo).trim(),
       blockName: blockName || '',
       category: category || 'Electrical',
       priority: priority || 'MEDIUM',
       description: description.trim(),
       status: 'OPEN',
-      assignedStaff: assignedStaff || 'Campus Maintenance Team',
+      assignedStaff: isWarden(req) ? (assignedStaff || 'Campus Maintenance Team') : 'Campus Maintenance Team',
     });
 
     res.status(201).json({
@@ -769,6 +864,14 @@ exports.getVisitors = async (req, res, next) => {
 
     const { status, search } = req.query;
     const query = {};
+
+    if (!isWarden(req)) {
+      const { student, awaitingApproval } = await resolveResident(req);
+      if (!student || (req.user?.role === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({ success: true, count: 0, data: [], visitors: [] });
+      }
+      query.residentRoll = student.rollNo || student.studentId;
+    }
 
     if (status && status !== 'ALL') {
       query.status = status;

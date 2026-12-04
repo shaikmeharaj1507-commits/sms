@@ -122,9 +122,10 @@ exports.updateExam = async (req, res, next) => {
 
 exports.deleteExam = async (req, res, next) => {
   try {
-    const exam = await Exam.findByIdAndDelete(req.params.id);
+    const exam = await Exam.findById(req.params.id);
     if (!exam) return res.status(404).json({ success: false, message: 'Exam not found.' });
     if (!await teacherHasClass(req, exam.gradeClass)) return res.status(403).json({ success: false, message: 'You may only delete exams for your assigned classes.' });
+    await Exam.deleteOne({ _id: exam._id });
     emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { examId: exam._id, deleted: true } });
     res.status(200).json({ success: true, message: 'Exam removed successfully.' });
   } catch (err) {
@@ -171,11 +172,21 @@ exports.createExamResult = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Roll number and student name are required.' });
     }
 
-    const math = Number(marks?.math || 0);
-    const science = Number(marks?.science || 0);
-    const english = Number(marks?.english || 0);
-    const social = Number(marks?.social || 0);
-    const cs = Number(marks?.cs || 0);
+    const student = await Student.findOne({ rollNo: String(rollNo).trim() });
+    if (!student) return res.status(404).json({ success: false, message: 'Student roll number is not enrolled in this institution.' });
+    if (gradeClass && String(gradeClass).trim() !== String(student.gradeClass || '').trim()) {
+      return res.status(400).json({ success: false, message: 'The selected class does not match the enrolled student.' });
+    }
+    if (!await teacherHasClass(req, student.gradeClass)) return res.status(403).json({ success: false, message: 'You may only record results for your assigned classes.' });
+
+    const math = Number(marks?.math ?? 0);
+    const science = Number(marks?.science ?? 0);
+    const english = Number(marks?.english ?? 0);
+    const social = Number(marks?.social ?? 0);
+    const cs = Number(marks?.cs ?? 0);
+    if ([math, science, english, social, cs].some((value) => !Number.isFinite(value) || value < 0 || value > 100)) {
+      return res.status(400).json({ success: false, message: 'Each subject mark must be between 0 and 100.' });
+    }
 
     const total = math + science + english + social + cs;
     const max = 500;
@@ -186,9 +197,9 @@ exports.createExamResult = async (req, res, next) => {
     const result = await ExamResult.create({
       examTerm: (examTerm || '').trim(),
       rollNo: rollNo.trim(),
-      studentName: studentName.trim(),
-      studentEmail: (studentEmail || '').toLowerCase(),
-      gradeClass: (gradeClass || '').trim(),
+      studentName: student.name,
+      studentEmail: student.email || String(studentEmail || '').toLowerCase(),
+      gradeClass: student.gradeClass || '',
       marks: { math, science, english, social, cs },
       total,
       max,
@@ -214,8 +225,10 @@ exports.createExamResult = async (req, res, next) => {
 
 exports.deleteExamResult = async (req, res, next) => {
   try {
-    const result = await ExamResult.findByIdAndDelete(req.params.id);
+    const result = await ExamResult.findById(req.params.id);
     if (!result) return res.status(404).json({ success: false, message: 'Marksheet record not found.' });
+    if (!await teacherHasClass(req, result.gradeClass)) return res.status(403).json({ success: false, message: 'You may only delete results for your assigned classes.' });
+    await ExamResult.deleteOne({ _id: result._id });
     res.status(200).json({ success: true, message: 'Marksheet record deleted.' });
   } catch (err) {
     next(err);

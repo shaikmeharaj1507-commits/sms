@@ -5,10 +5,10 @@ const QUERY_HOOKS = [
   'find',
   'findOne',
   'countDocuments',
-  'estimatedDocumentCount',
   'findOneAndUpdate',
   'findOneAndDelete',
   'findOneAndReplace',
+  'replaceOne',
   'updateOne',
   'updateMany',
   'deleteOne',
@@ -34,10 +34,40 @@ const tenantPlugin = (schema) => {
         } else {
           this.where({ institutionId: store.tenantId });
         }
+
+        if (['findOneAndReplace', 'replaceOne'].includes(hook)) {
+          const replacement = this.getUpdate();
+          if (replacement && !Array.isArray(replacement)) {
+            this.setUpdate({ ...replacement, institutionId: store.tenantId });
+          }
+        } else if (['findOneAndUpdate', 'updateOne', 'updateMany'].includes(hook)) {
+          const update = this.getUpdate();
+          if (Array.isArray(update)) {
+            this.setUpdate([...update, { $set: { institutionId: store.tenantId } }]);
+          } else if (update && typeof update === 'object') {
+            const safeUpdate = { ...update };
+            delete safeUpdate.institutionId;
+            for (const operator of ['$set', '$setOnInsert', '$unset', '$rename']) {
+              if (!safeUpdate[operator]) continue;
+              safeUpdate[operator] = { ...safeUpdate[operator] };
+              delete safeUpdate[operator].institutionId;
+            }
+            safeUpdate.$set = { ...(safeUpdate.$set || {}), institutionId: store.tenantId };
+            this.setUpdate(safeUpdate);
+          }
+        }
       }
       return next();
     });
   }
+
+  schema.pre('estimatedDocumentCount', function (next) {
+    const store = tenantStorage.getStore();
+    if (store?.tenantId) {
+      return next(new Error('Use countDocuments() for tenant-scoped collections.'));
+    }
+    return next();
+  });
 
   schema.pre('aggregate', function (next) {
     const store = tenantStorage.getStore();
@@ -55,9 +85,7 @@ const tenantPlugin = (schema) => {
     const store = tenantStorage.getStore();
     if (!store || !store.tenantId) return next();
 
-    if (!store.isSuperAdmin || !this.institutionId) {
-      this.institutionId = store.tenantId;
-    }
+    this.institutionId = store.tenantId;
     return next();
   };
 
@@ -69,7 +97,7 @@ const tenantPlugin = (schema) => {
     if (!store || !store.tenantId || !Array.isArray(docs)) return next();
 
     for (const doc of docs) {
-      if (doc && (!store.isSuperAdmin || !doc.institutionId)) {
+      if (doc) {
         doc.institutionId = store.tenantId;
       }
     }

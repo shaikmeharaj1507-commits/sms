@@ -271,6 +271,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    try {
+      await API.post('/auth/logout');
+    } catch {
+      // Local sign-out still succeeds when the API is unavailable.
+    }
     await clearSession();
   };
 

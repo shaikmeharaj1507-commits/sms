@@ -237,11 +237,15 @@ exports.collectPayment = async (req, res) => {
     const { invoiceId, studentName, studentRoll, gradeClass, section, amountPaid, paymentMode, transactionReference, remarks, collectedBy } = req.body;
 
     const amount = Number(amountPaid);
-    if (!amount || amount <= 0) {
+    if (!Number.isFinite(amount) || amount < 1) {
       return res.status(400).json({ success: false, message: 'Valid payment amount is required.' });
     }
     if (!studentName || !studentRoll) {
       return res.status(400).json({ success: false, message: 'Student name and roll number are required.' });
+    }
+    const allowedPaymentModes = ['CASH', 'UPI / QR', 'BANK_TRANSFER', 'CHEQUE', 'CARD'];
+    if (paymentMode && !allowedPaymentModes.includes(paymentMode)) {
+      return res.status(400).json({ success: false, message: 'Select a supported payment mode.' });
     }
 
     const currentYear = new Date().getFullYear();
@@ -253,13 +257,21 @@ exports.collectPayment = async (req, res) => {
       receiptNumber = `REC-${currentYear}-${String(seq).padStart(4, '0')}`;
     }
 
-    const validInvoiceId = invoiceId && mongoose.Types.ObjectId.isValid(String(invoiceId)) ? invoiceId : null;
+    if (invoiceId && !mongoose.Types.ObjectId.isValid(String(invoiceId))) {
+      return res.status(400).json({ success: false, message: 'The selected invoice is invalid.' });
+    }
+    const validInvoiceId = invoiceId || null;
     const matchedStudent = await Student.findOne({ rollNo: String(studentRoll).trim() }).lean().catch(() => null);
+    if (!matchedStudent) return res.status(404).json({ success: false, message: 'Student roll number is not enrolled in this institution.' });
 
     // Find existing invoice or auto-create a ledger invoice if none exists for direct collection
     let invoice = null;
     if (validInvoiceId) {
       invoice = await FeeInvoice.findById(validInvoiceId);
+      if (!invoice) return res.status(404).json({ success: false, message: 'Fee invoice was not found in this institution.' });
+      if (String(invoice.studentRoll).trim() !== String(matchedStudent.rollNo).trim()) {
+        return res.status(400).json({ success: false, message: 'The selected invoice does not belong to this student.' });
+      }
     } else {
       invoice = await FeeInvoice.findOne({ studentRoll: String(studentRoll).trim(), dueAmount: { $gt: 0 } }).sort({ dueDate: 1 });
     }
@@ -274,10 +286,10 @@ exports.collectPayment = async (req, res) => {
       invoice = new FeeInvoice({
         invoiceNumber,
         studentId: matchedStudent?._id || null,
-        studentName: String(studentName).trim(),
-        studentRoll: String(studentRoll).trim(),
-        gradeClass: gradeClass || matchedStudent?.gradeClass || '',
-        section: section || matchedStudent?.section || '',
+        studentName: matchedStudent.name,
+        studentRoll: matchedStudent.rollNo,
+        gradeClass: matchedStudent.gradeClass || '',
+        section: matchedStudent.section || '',
         feeStructureName: 'Counter Direct Fee Collection',
         academicYear: `${currentYear}-${currentYear + 1}`,
         totalAmount: amount,
@@ -291,6 +303,9 @@ exports.collectPayment = async (req, res) => {
       });
       await invoice.save();
     } else {
+      if (amount > Number(invoice.dueAmount || 0)) {
+        return res.status(400).json({ success: false, message: 'Payment cannot exceed the remaining invoice balance.' });
+      }
       invoice.paidAmount += amount;
       invoice.dueAmount = Math.max(0, invoice.totalAmount - (invoice.discountAmount || 0) - invoice.paidAmount);
       invoice.status = invoice.dueAmount === 0 ? 'PAID' : 'PARTIALLY_PAID';
@@ -301,9 +316,9 @@ exports.collectPayment = async (req, res) => {
       receiptNumber,
       invoiceId: invoice._id,
       studentId: matchedStudent?._id || null,
-      studentName: String(studentName).trim(),
-      studentRoll: String(studentRoll).trim(),
-      gradeClass: gradeClass || matchedStudent?.gradeClass || 'General',
+      studentName: matchedStudent.name,
+      studentRoll: matchedStudent.rollNo,
+      gradeClass: matchedStudent.gradeClass || 'General',
       amountPaid: amount,
       paymentMode: paymentMode || 'CASH',
       transactionReference: transactionReference || 'Counter Cash Desk',
@@ -743,6 +758,11 @@ exports.createRefundRequest = async (req, res) => {
     if (!Number.isFinite(numericAmount) || numericAmount <= 0 || !String(reason || '').trim()) {
       return res.status(400).json({ success: false, message: 'A positive refund amount and reason are required.' });
     }
+    const allowedTypes = ['Caution Deposit Return', 'Excess Fee Refund', 'Admission Cancellation', 'Hostel Caution Deposit', 'Library Deposit Return'];
+    const allowedModes = ['BANK_TRANSFER', 'CHEQUE', 'CASH', 'UPI'];
+    if ((refundType && !allowedTypes.includes(refundType)) || (paymentMode && !allowedModes.includes(paymentMode))) {
+      return res.status(400).json({ success: false, message: 'Select a supported refund type and payment mode.' });
+    }
     if (req.user?.role === 'STUDENT' || req.user?.role === 'PARENT') {
       const { student, awaitingApproval } = await resolveStudentForUser(req.user);
       if (!student || (req.user.role === 'PARENT' && awaitingApproval)) {
@@ -784,16 +804,33 @@ exports.createRefundRequest = async (req, res) => {
 exports.processRefund = async (req, res) => {
   try {
     const { status, processedBy, remarks } = req.body;
+    if (!['APPROVED', 'DISBURSED', 'REJECTED'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Select a supported refund decision.' });
+    }
+    const existingRefund = await FeeRefund.findById(req.params.id);
+    if (!existingRefund) return res.status(404).json({ success: false, message: 'Refund request was not found.' });
+    const allowedTransitions = {
+      REQUESTED: ['APPROVED', 'REJECTED'],
+      APPROVED: ['DISBURSED', 'REJECTED'],
+    };
+    if (!allowedTransitions[existingRefund.status]?.includes(status)) {
+      return res.status(409).json({ success: false, message: `Refund cannot move from ${existingRefund.status} to ${status}.` });
+    }
     const updateData = {
       status,
-      processedBy: processedBy || 'Accounts Desk',
+      processedBy: req.user?.name || processedBy || 'Accounts Desk',
     };
     if (status === 'DISBURSED') {
       updateData.disbursedDate = new Date().toISOString().split('T')[0];
     }
     if (remarks) updateData.remarks = remarks;
 
-    const refund = await FeeRefund.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    const refund = await FeeRefund.findOneAndUpdate(
+      { _id: existingRefund._id, status: existingRefund.status },
+      updateData,
+      { new: true, runValidators: true }
+    );
+    if (!refund) return res.status(409).json({ success: false, message: 'Refund request changed before this decision was saved.' });
     res.status(200).json({ success: true, message: `Refund marked as ${status}!`, data: refund });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to process refund', error: err.message });

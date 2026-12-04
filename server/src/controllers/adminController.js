@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
@@ -688,22 +689,35 @@ exports.getComplaints = async (req, res) => {
 
 exports.createComplaint = async (req, res) => {
   try {
-    const { complainantName, complainantRole, complainantEmail, category, subject, description, priority, assignedTo } = req.body;
+    const { category, subject, description } = req.body;
+    if (!String(subject || '').trim() || !String(description || '').trim()) {
+      return res.status(400).json({ success: false, message: 'Subject and description are required.' });
+    }
 
-    const count = await AdminComplaint.countDocuments();
-    const ticketId = `CMP-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
+    const ticketId = `CMP-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const allowedCategories = ['Academic', 'Hostel', 'Transport', 'Finance', 'Infrastructure', 'Discipline', 'General'];
+    const normalizedCategory = String(category || 'General').trim();
+    if (!allowedCategories.includes(normalizedCategory)) {
+      return res.status(400).json({ success: false, message: 'Invalid complaint category.' });
+    }
+    const role = String(req.user?.role || '').toUpperCase();
+    const complainantRole = role === 'STUDENT' || role === 'PARENT'
+      ? role
+      : role === 'TEACHER' || role === 'LIBRARIAN' || role === 'WARDEN'
+        ? 'FACULTY'
+        : 'STAFF';
 
     const complaint = new AdminComplaint({
       ticketId,
-      complainantName,
-      complainantRole: complainantRole || 'STUDENT',
-      complainantEmail: complainantEmail || '',
-      category: category || 'General',
-      subject,
-      description,
-      priority: priority || 'MEDIUM',
+      complainantName: req.user.name,
+      complainantRole,
+      complainantEmail: req.user.email,
+      category: normalizedCategory,
+      subject: String(subject).trim().slice(0, 200),
+      description: String(description).trim().slice(0, 5000),
+      priority: 'MEDIUM',
       status: 'OPEN',
-      assignedTo: assignedTo || 'Grievance Committee',
+      assignedTo: 'Grievance Committee',
     });
 
     await complaint.save();
@@ -716,6 +730,10 @@ exports.createComplaint = async (req, res) => {
 exports.resolveComplaint = async (req, res) => {
   try {
     const { status, resolutionNote, assignedTo } = req.body;
+    const allowedStatuses = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid complaint status.' });
+    }
     const updateData = {
       status: status || 'RESOLVED',
       resolutionNote: resolutionNote || 'Resolved and verified by Administration',
@@ -726,6 +744,7 @@ exports.resolveComplaint = async (req, res) => {
     if (assignedTo) updateData.assignedTo = assignedTo;
 
     const complaint = await AdminComplaint.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    if (!complaint) return res.status(404).json({ success: false, message: 'Complaint not found.' });
     res.status(200).json({ success: true, message: `Ticket #${complaint.ticketId} marked as ${status}!`, data: complaint });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to resolve complaint', error: err.message });

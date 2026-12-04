@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const RefreshSession = require('../models/RefreshSession');
 const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
 const Student = require('../models/Student');
@@ -11,20 +13,63 @@ const connectDB = require('../config/db');
 const { getAccessSecret, getRefreshSecret } = require('../config/jwt');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
-const generateTokens = (id, role) => {
+const generateTokens = (id, role, sessionId = crypto.randomUUID()) => {
   const accessToken = jwt.sign(
-    { id, role },
+    { id, role, sid: sessionId },
     getAccessSecret(),
     { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m' }
   );
 
   const refreshToken = jwt.sign(
-    { id, role },
+    { id, role, sid: sessionId },
     getRefreshSecret(),
     { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d' }
   );
 
-  return { accessToken, refreshToken };
+  return { accessToken, refreshToken, sessionId };
+};
+
+const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');
+const isWebClient = (req) => String(req.headers['x-client-type'] || '').toLowerCase() === 'web';
+const getRefreshCookie = (req) => {
+  const cookie = String(req.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith('eduos_refresh_token='));
+  return cookie ? decodeURIComponent(cookie.slice('eduos_refresh_token='.length)) : '';
+};
+const setRefreshCookie = (req, res, token, expiresAt) => {
+  if (!isWebClient(req)) return;
+  res.cookie('eduos_refresh_token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    path: '/',
+    expires: expiresAt,
+  });
+};
+const clearRefreshCookie = (res) => res.clearCookie('eduos_refresh_token', {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  path: '/',
+});
+const createSessionTokens = async (user, role) => {
+  const tokens = generateTokens(user._id, role);
+  const decoded = jwt.decode(tokens.refreshToken);
+  const expiresAt = new Date(decoded.exp * 1000);
+  await RefreshSession.create({
+    sessionId: tokens.sessionId,
+    userId: user._id,
+    institutionId: user.institutionId || null,
+    refreshTokenHash: tokenHash(tokens.refreshToken),
+    expiresAt,
+  });
+  return { ...tokens, expiresAt };
+};
+const sendTokens = (req, res, tokens) => {
+  setRefreshCookie(req, res, tokens.refreshToken, tokens.expiresAt);
+  return {
+    token: tokens.accessToken,
+    ...(!isWebClient(req) ? { refreshToken: tokens.refreshToken } : {}),
+  };
 };
 
 const checkDbConnection = async (res) => {
@@ -208,7 +253,7 @@ exports.register = async (req, res, next) => {
       });
     }
 
-    const tokens = generateTokens(user._id, user.role);
+    const tokens = await createSessionTokens(user, user.role);
     const instSetting = await InstitutionSetting.findOne({ institutionId: instId });
     const branding = buildInstitutionBranding(resolvedInstitution, instSetting);
 
@@ -218,8 +263,7 @@ exports.register = async (req, res, next) => {
         assignedRole === 'PARENT'
           ? 'Parent profile created! Awaiting Principal & Admin approval for portal access.'
           : 'Account created successfully!',
-      token: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      ...sendTokens(req, res, tokens),
       institution: branding,
       user: {
         _id: user._id,
@@ -325,13 +369,12 @@ exports.login = async (req, res, next) => {
       }
     }
 
-    const tokens = generateTokens(user._id, effectiveRole);
+    const tokens = await createSessionTokens(user, effectiveRole);
 
     return res.status(200).json({
       success: true,
       message: 'Login successful',
-      token: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      ...sendTokens(req, res, tokens),
       institution: branding,
       user: {
         _id: user._id,
@@ -355,12 +398,13 @@ exports.login = async (req, res, next) => {
 
 exports.refreshToken = async (req, res, next) => {
   try {
-    const { refreshToken } = req.body;
+    const refreshToken = req.body.refreshToken || getRefreshCookie(req);
     if (!refreshToken) {
       return res.status(400).json({ success: false, message: 'Refresh token is required' });
     }
 
     const decoded = jwt.verify(refreshToken, getRefreshSecret());
+    if (!decoded.sid) return res.status(401).json({ success: false, message: 'Refresh session is invalid or expired.' });
 
     const user = await User.findById(decoded.id);
     if (!user || !user.isActive) {
@@ -378,19 +422,48 @@ exports.refreshToken = async (req, res, next) => {
       }
     }
 
-    const sessionRole =
-      decoded.role === 'PARENT' && (user.role === 'STUDENT' || user.role === 'PARENT')
-        ? 'PARENT'
-        : user.role;
+    const session = await RefreshSession.findOne({
+      sessionId: decoded.sid,
+      userId: user._id,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).select('+refreshTokenHash');
+    if (!session) return res.status(401).json({ success: false, message: 'Refresh session is invalid or expired.' });
+    const presentedHash = tokenHash(refreshToken);
+    if (presentedHash !== session.refreshTokenHash) {
+      return res.status(401).json({ success: false, message: 'Refresh token is invalid or has already been rotated.' });
+    }
 
-    const tokens = generateTokens(user._id, sessionRole);
+    const tokens = generateTokens(user._id, user.role, session.sessionId);
+    const refreshedToken = jwt.decode(tokens.refreshToken);
+    const expiresAt = new Date(refreshedToken.exp * 1000);
+    const rotation = await RefreshSession.updateOne(
+      { _id: session._id, refreshTokenHash: presentedHash, revokedAt: null },
+      { $set: { refreshTokenHash: tokenHash(tokens.refreshToken), expiresAt } }
+    );
+    if (rotation.modifiedCount !== 1) return res.status(401).json({ success: false, message: 'Refresh session has already been rotated.' });
+    const authTokens = { ...tokens, expiresAt };
     res.status(200).json({
       success: true,
-      token: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      ...sendTokens(req, res, authTokens),
     });
   } catch (error) {
     res.status(401).json({ success: false, message: 'Invalid refresh token' });
+  }
+};
+
+exports.logout = async (req, res, next) => {
+  try {
+    if (req.authSessionId) {
+      await RefreshSession.updateOne(
+        { sessionId: req.authSessionId, userId: req.user._id, revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      );
+    }
+    clearRefreshCookie(res);
+    return res.status(200).json({ success: true, message: 'Signed out successfully.' });
+  } catch (error) {
+    next(error);
   }
 };
 
@@ -502,6 +575,7 @@ exports.resetPassword = async (req, res, next) => {
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     await user.save();
+    await RefreshSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
 
     return res.status(200).json({
       success: true,
@@ -539,6 +613,9 @@ exports.updateProfile = async (req, res, next) => {
     }
 
     await user.save();
+    if (newPassword) {
+      await RefreshSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+    }
 
     // Sync student profile if role is STUDENT
     if (user.role === 'STUDENT') {

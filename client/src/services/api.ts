@@ -11,6 +11,39 @@ export function resolveApiBaseUrl(raw = import.meta.env.VITE_API_BASE_URL): stri
 
 export const apiBaseURL = resolveApiBaseUrl();
 
+let accessToken: string | null = null;
+let refreshPromise: Promise<string> | null = null;
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
+export function refreshWebSession(): Promise<string> {
+  if (!refreshPromise) {
+    const pending = axios
+      .post(`${apiBaseURL}/auth/refresh-token`, {}, {
+        withCredentials: true,
+        headers: { 'X-Client-Type': 'web' },
+      })
+      .then((res) => {
+        if (!res.data?.token) throw new Error('Session refresh failed');
+        setAccessToken(res.data.token);
+        return res.data.token as string;
+      });
+    refreshPromise = pending.then(
+      (token) => {
+        refreshPromise = null;
+        return token;
+      },
+      (error) => {
+        refreshPromise = null;
+        throw error;
+      }
+    );
+  }
+  return refreshPromise;
+}
+
 const API = axios.create({
   baseURL: apiBaseURL,
   headers: {
@@ -22,10 +55,10 @@ const API = axios.create({
 // Request interceptor to attach bearer token
 API.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
+    if (accessToken && config.headers) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
     }
+    config.headers['X-Client-Type'] = 'web';
     const selectedTenant = localStorage.getItem('super_admin_institution_id');
     if (selectedTenant && config.headers) {
       config.headers['X-Institution-Id'] = selectedTenant;
@@ -53,16 +86,12 @@ API.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
       originalRequest._retry = true;
       try {
-        const refreshToken = localStorage.getItem('refreshToken');
-        if (refreshToken) {
-          const res = await axios.post(`${apiBaseURL}/auth/refresh-token`, { refreshToken });
-          if (res.data?.token) {
-            localStorage.setItem('token', res.data.token);
-            originalRequest.headers.Authorization = `Bearer ${res.data.token}`;
-            return API(originalRequest);
-          }
-        }
-      } catch (refreshErr) {
+        const nextToken = await refreshWebSession();
+        originalRequest.headers = originalRequest.headers || {};
+        originalRequest.headers.Authorization = `Bearer ${nextToken}`;
+        return API(originalRequest);
+      } catch {
+        setAccessToken(null);
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
@@ -71,6 +100,7 @@ API.interceptors.response.use(
       }
     }
     if (error.response?.status === 403 && error.response?.data?.code === 'INSTITUTION_SUSPENDED' && !isAuthRoute) {
+      setAccessToken(null);
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');

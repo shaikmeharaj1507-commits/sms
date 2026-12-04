@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { InstitutionBranding, User, UserRole } from '../types';
-import API from '../services/api';
+import API, { refreshWebSession, setAccessToken } from '../services/api';
 
 interface RegisterPayload {
   name: string;
@@ -22,7 +22,7 @@ interface AuthContextType {
   registerUser: (data: RegisterPayload) => Promise<void>;
   updateUser: (updatedFields: Partial<User>) => void;
   updateInstitutionBranding: (branding: Partial<InstitutionBranding>) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -39,7 +39,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const parsedUser = savedUser ? JSON.parse(savedUser) : null;
     return parsedUser?.institution || null;
   });
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'));
+  const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const persistBranding = (branding: InstitutionBranding | null | undefined) => {
@@ -61,7 +61,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           localStorage.setItem('user', JSON.stringify(res.data.user));
           persistBranding(res.data.institution || res.data.user?.institution || null);
         } catch (error) {
-          logout();
+          await logout();
+        }
+      } else {
+        try {
+          const refreshedToken = await refreshWebSession();
+          setToken(refreshedToken);
+          const res = await API.get('/auth/me');
+          setUser(res.data.user);
+          localStorage.setItem('user', JSON.stringify(res.data.user));
+          persistBranding(res.data.institution || res.data.user?.institution || null);
+        } catch {
+          setAccessToken(null);
+          setUser(null);
+          localStorage.removeItem('token');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('user');
+          localStorage.removeItem('institution_branding');
         }
       }
       setLoading(false);
@@ -105,8 +121,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(loggedUser);
     persistBranding(branding);
 
-    localStorage.setItem('token', res.data.token);
-    localStorage.setItem('refreshToken', res.data.refreshToken);
+    setAccessToken(res.data.token);
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
     localStorage.setItem('user', JSON.stringify(loggedUser));
   };
 
@@ -120,8 +137,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(registeredUser);
     persistBranding(branding);
 
-    localStorage.setItem('token', res.data.token);
-    localStorage.setItem('refreshToken', res.data.refreshToken);
+    setAccessToken(res.data.token);
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
     localStorage.setItem('user', JSON.stringify(registeredUser));
   };
 
@@ -142,7 +160,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     persistBranding(next);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const currentToken = token;
+    if (currentToken) {
+      await API.post('/auth/logout', {}, {
+        headers: { Authorization: `Bearer ${currentToken}` },
+      }).catch(() => undefined);
+    }
+    setAccessToken(null);
     setUser(null);
     setToken(null);
     persistBranding(null);

@@ -1,6 +1,7 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const RefreshSession = require('../models/RefreshSession');
 const { getAccessSecret } = require('../config/jwt');
 const { realtimeEmitter } = require('../utils/realtimeEvents');
 
@@ -16,6 +17,14 @@ router.get('/stream', async (req, res) => {
     }
 
     const decoded = jwt.verify(String(token), getAccessSecret());
+    if (!decoded.sid || !(await RefreshSession.exists({
+      sessionId: decoded.sid,
+      userId: decoded.id,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    }))) {
+      return res.status(401).json({ success: false, message: 'Session is invalid or has expired.' });
+    }
     const user = await User.findById(decoded.id)
       .select('role email linkedStudentEmail parentApproved isActive institutionId')
       .lean();

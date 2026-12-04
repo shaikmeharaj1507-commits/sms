@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Institution = require('../models/Institution');
+const RefreshSession = require('../models/RefreshSession');
 const { getAccessSecret } = require('../config/jwt');
 const { tenantStorage } = require('../utils/tenantContext');
 
@@ -12,6 +13,7 @@ const protect = async (req, res, next) => {
     try {
       token = req.headers.authorization.split(' ')[1];
       const decoded = jwt.verify(token, getAccessSecret());
+      req.authSessionId = decoded.sid || null;
 
       const user = await User.findById(decoded.id).select('-password');
       if (!user) {
@@ -20,11 +22,16 @@ const protect = async (req, res, next) => {
       if (!user.isActive) {
         return res.status(403).json({ success: false, message: 'Account is deactivated' });
       }
+      if (!decoded.sid || !(await RefreshSession.exists({
+        sessionId: decoded.sid,
+        userId: user._id,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      }))) {
+        return res.status(401).json({ success: false, message: 'Session is invalid or has expired. Please sign in again.' });
+      }
 
       req.user = user;
-      if (decoded.role) {
-        req.user.role = decoded.role;
-      }
       if (req.user.role === 'PARENT') {
         req.user.studentEmail = user.linkedStudentEmail || '';
       }
