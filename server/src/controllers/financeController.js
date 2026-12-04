@@ -88,6 +88,9 @@ exports.getDashboardStats = async (req, res) => {
 // -------------------------------------------------------------
 exports.getStudentFees = async (req, res) => {
   try {
+    if (!['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'].includes(req.user?.role)) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view the institutional fee ledger.' });
+    }
     const { gradeClass, status, search } = req.query;
     let query = {};
 
@@ -344,6 +347,9 @@ exports.collectPayment = async (req, res) => {
 // -------------------------------------------------------------
 exports.getReceipts = async (req, res) => {
   try {
+    if (!['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'].includes(req.user?.role)) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view the receipt register.' });
+    }
     const { paymentMode, search } = req.query;
     let query = {};
 
@@ -713,6 +719,16 @@ exports.getRefunds = async (req, res) => {
       ];
     }
 
+    if (req.user?.role === 'STUDENT' || req.user?.role === 'PARENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (!student || (req.user.role === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({ success: true, data: [] });
+      }
+      query.studentRoll = student.rollNo || '__NO_ROLL__';
+    } else if (!['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'].includes(req.user?.role)) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view refund requests.' });
+    }
+
     const refunds = await FeeRefund.find(query).sort({ createdAt: -1 });
     res.status(200).json({ success: true, data: refunds });
   } catch (err) {
@@ -722,7 +738,23 @@ exports.getRefunds = async (req, res) => {
 
 exports.createRefundRequest = async (req, res) => {
   try {
-    const { studentName, studentRoll, gradeClass, refundType, amount, reason, paymentMode, accountDetails, remarks } = req.body;
+    let { studentName, studentRoll, gradeClass, refundType, amount, reason, paymentMode, accountDetails, remarks } = req.body;
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || !String(reason || '').trim()) {
+      return res.status(400).json({ success: false, message: 'A positive refund amount and reason are required.' });
+    }
+    if (req.user?.role === 'STUDENT' || req.user?.role === 'PARENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (!student || (req.user.role === 'PARENT' && awaitingApproval)) {
+        return res.status(403).json({ success: false, message: 'Your parent account must be approved and linked before requesting a refund.' });
+      }
+      studentName = student.name;
+      studentRoll = student.rollNo;
+      gradeClass = student.gradeClass;
+      accountDetails = '';
+    } else if (!['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'].includes(req.user?.role)) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to request a refund.' });
+    }
 
     const count = await FeeRefund.countDocuments();
     const refundNumber = `REF-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
@@ -733,7 +765,7 @@ exports.createRefundRequest = async (req, res) => {
       studentRoll,
       gradeClass: gradeClass || 'General',
       refundType: refundType || 'Caution Deposit Return',
-      amount: Number(amount) || 0,
+      amount: numericAmount,
       reason,
       paymentMode: paymentMode || 'BANK_TRANSFER',
       accountDetails: accountDetails || '',

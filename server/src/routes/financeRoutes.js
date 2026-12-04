@@ -12,7 +12,7 @@ router.get('/dashboard', authorize(...FINANCE_ROLES), financeController.getDashb
 router.get('/my-invoices', financeController.getMyInvoices);
 
 // 2. Student Fee Management
-router.get('/student-fees', financeController.getStudentFees);
+router.get('/student-fees', authorize(...FINANCE_ROLES), financeController.getStudentFees);
 router.post('/student-fees/assign', authorize(...FINANCE_ROLES), financeController.assignFeePlan);
 
 // 3. Fee Structure
@@ -24,7 +24,7 @@ router.delete('/fee-structures/:id', authorize(...FINANCE_ROLES), financeControl
 router.post('/collect', authorize(...FINANCE_ROLES), financeController.collectPayment);
 
 // 5. Fee Receipts
-router.get('/receipts', financeController.getReceipts);
+router.get('/receipts', authorize(...FINANCE_ROLES), financeController.getReceipts);
 
 // 6. Pending & Due Fees
 router.get('/dues', authorize(...FINANCE_ROLES), financeController.getPendingDues);
