@@ -7,8 +7,10 @@ import API from '../../services/api';
 
 export const TimetablePage: React.FC = () => {
   const { user } = useAuth();
-  const [selectedClass, setSelectedClass] = useState('Grade 10');
-  const [selectedSection, setSelectedSection] = useState('A');
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [classOptions, setClassOptions] = useState<string[]>([]);
+  const [sectionOptions, setSectionOptions] = useState<string[]>([]);
   const [timetable, setTimetable] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -50,25 +52,47 @@ export const TimetablePage: React.FC = () => {
         })
         .catch(() => {});
     }
+
+    if (!isStudent) {
+      Promise.allSettled([API.get('/academics/classes'), API.get('/students')]).then(([clsRes, stuRes]) => {
+        const clsNames =
+          clsRes.status === 'fulfilled'
+            ? (clsRes.value.data?.classes || clsRes.value.data?.data || [])
+                .map((c: any) => String(c.name || c.gradeClass || '').trim())
+                .filter(Boolean)
+            : [];
+        const stuList = stuRes.status === 'fulfilled' ? stuRes.value.data?.students || [] : [];
+        const stuGrades = stuList.map((s: any) => String(s.gradeClass || '').trim()).filter(Boolean);
+        const stuSections = stuList.map((s: any) => String(s.section || '').trim()).filter(Boolean);
+        const mergedClasses = Array.from(new Set([...clsNames, ...stuGrades])) as string[];
+        setClassOptions(mergedClasses);
+        setSectionOptions(Array.from(new Set(stuSections)) as string[]);
+        if (mergedClasses.length > 0) {
+          setSelectedClass((prev) => prev || mergedClasses[0]);
+          setSlotForm((f) => ({ ...f, gradeClass: f.gradeClass || mergedClasses[0] }));
+        }
+      });
+    }
   }, [isStudent, isTeacher, user?.email]);
 
   const [slotForm, setSlotForm] = useState({
     day: 'Monday',
     timeSlot: '09:00 - 09:45 AM',
     periodNumber: 1,
-    subject: 'Mathematics',
-    gradeClass: 'Grade 10',
-    section: 'A',
-    room: 'Room 204',
+    subject: '',
+    gradeClass: '',
+    section: '',
+    room: '',
     teacherName: user?.name || 'Faculty Member',
   });
 
   const fetchTimetable = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/timetable', {
-        params: { gradeClass: selectedClass, section: selectedSection }
-      });
+      const params: Record<string, string> = {};
+      if (selectedClass) params.gradeClass = selectedClass;
+      if (selectedSection) params.section = selectedSection;
+      const res = await API.get('/timetable', { params });
       setTimetable(res.data.timetable || []);
     } catch (err) {
       console.error('Error fetching timetable:', err);
@@ -146,10 +170,10 @@ export const TimetablePage: React.FC = () => {
                 }}
                 className="px-3 py-1.5 text-xs font-bold rounded-full border border-slate-200 bg-white"
               >
-                <option value="Grade 10">Grade 10</option>
-                <option value="Grade 12">Grade 12</option>
-                <option value="Grade 9">Grade 9</option>
-                <option value="Grade 8">Grade 8</option>
+                <option value="">All Classes</option>
+                {classOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
 
               <select
@@ -160,9 +184,10 @@ export const TimetablePage: React.FC = () => {
                 }}
                 className="px-3 py-1.5 text-xs font-bold rounded-full border border-slate-200 bg-white"
               >
-                <option value="A">Section A</option>
-                <option value="B">Section B</option>
-                <option value="C">Section C</option>
+                <option value="">All Sections</option>
+                {sectionOptions.map((sec) => (
+                  <option key={sec} value={sec}>Section {sec}</option>
+                ))}
               </select>
             </div>
           )}
@@ -259,7 +284,7 @@ export const TimetablePage: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. masthan"
+                  placeholder="e.g. Faculty Name"
                   value={slotForm.teacherName}
                   onChange={(e) => setSlotForm({ ...slotForm, teacherName: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"

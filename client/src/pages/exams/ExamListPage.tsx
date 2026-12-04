@@ -19,11 +19,11 @@ export const ExamListPage: React.FC = () => {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const [form, setForm] = useState({
-    term: 'Mid-Term Examinations 2026',
+    term: '',
     subject: '',
-    gradeClass: 'Grade 10-A',
+    gradeClass: '',
     date: new Date().toISOString().split('T')[0],
-    room: 'Hall A',
+    room: '',
     totalMarks: 100,
     status: 'Scheduled' as 'Scheduled' | 'Completed' | 'In-Progress',
   });
@@ -57,11 +57,11 @@ export const ExamListPage: React.FC = () => {
       setFeedback({ type: 'success', message: res.data?.message || `Exam scheduled successfully!` });
       setShowModal(false);
       setForm({
-        term: 'Mid-Term Examinations 2026',
+        term: '',
         subject: '',
-        gradeClass: 'Grade 10-A',
+        gradeClass: '',
         date: new Date().toISOString().split('T')[0],
-        room: 'Hall A',
+        room: '',
         totalMarks: 100,
         status: 'Scheduled',
       });

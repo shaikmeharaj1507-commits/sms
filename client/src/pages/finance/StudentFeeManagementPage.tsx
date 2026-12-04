@@ -19,6 +19,7 @@ import API from '../../services/api';
 export const StudentFeeManagementPage: React.FC = () => {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [classes, setClasses] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [classFilter, setClassFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -33,12 +34,12 @@ export const StudentFeeManagementPage: React.FC = () => {
   const [assignForm, setAssignForm] = useState({
     studentName: '',
     studentRoll: '',
-    gradeClass: 'Grade 10',
-    section: 'A',
-    feeStructureName: 'Annual Standard Tuition Fee',
-    totalAmount: 50000,
+    gradeClass: '',
+    section: '',
+    feeStructureName: '',
+    totalAmount: 0,
     discountAmount: 0,
-    dueDate: '2026-12-31',
+    dueDate: '',
   });
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -49,14 +50,33 @@ export const StudentFeeManagementPage: React.FC = () => {
   const fetchInvoices = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/finance/student-fees');
-      setInvoices(res.data?.data || []);
+      const [feeRes, clsRes] = await Promise.allSettled([
+        API.get('/finance/student-fees'),
+        API.get('/academics/classes'),
+      ]);
+      if (feeRes.status === 'fulfilled') {
+        setInvoices(feeRes.value.data?.data || []);
+      } else {
+        showToast('Failed to fetch student fees', 'error');
+      }
+      if (clsRes.status === 'fulfilled') {
+        const list = clsRes.value.data?.classes || clsRes.value.data?.data || [];
+        setClasses(
+          Array.from(
+            new Set(list.map((c: any) => String(c.name || c.gradeClass || '').trim()).filter(Boolean))
+          )
+        );
+      }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to fetch student fees', 'error');
     } finally {
       setLoading(false);
     }
   };
+
+  const gradeOptions = Array.from(
+    new Set([...classes, ...invoices.map((inv) => inv.gradeClass)].filter(Boolean))
+  );
 
   useEffect(() => {
     fetchInvoices();
@@ -76,12 +96,12 @@ export const StudentFeeManagementPage: React.FC = () => {
       setAssignForm({
         studentName: '',
         studentRoll: '',
-        gradeClass: 'Grade 10',
-        section: 'A',
-        feeStructureName: 'Annual Standard Tuition Fee',
-        totalAmount: 50000,
+        gradeClass: '',
+        section: '',
+        feeStructureName: '',
+        totalAmount: 0,
         discountAmount: 0,
-        dueDate: '2026-12-31',
+        dueDate: '',
       });
       fetchInvoices();
     } catch (err: any) {
@@ -163,8 +183,9 @@ export const StudentFeeManagementPage: React.FC = () => {
               className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
             >
               <option value="ALL">All Grades</option>
-              <option value="Grade 10">Grade 10</option>
-              <option value="Grade 12">Grade 12</option>
+              {gradeOptions.map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
             </select>
 
             <select
@@ -338,14 +359,20 @@ export const StudentFeeManagementPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Class / Grade *</label>
-                  <select
+                  <input
+                    type="text"
+                    required
+                    list="fee-grade-options"
+                    placeholder="Enter or select class"
                     value={assignForm.gradeClass}
                     onChange={(e) => setAssignForm({ ...assignForm, gradeClass: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
-                  >
-                    <option value="Grade 10">Grade 10</option>
-                    <option value="Grade 12">Grade 12</option>
-                  </select>
+                  />
+                  <datalist id="fee-grade-options">
+                    {gradeOptions.map((g) => (
+                      <option key={g} value={g} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Section</label>

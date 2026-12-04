@@ -36,10 +36,11 @@ export const AdminFinanceOverviewPage: React.FC = () => {
   const [showSlabModal, setShowSlabModal] = useState(false);
   const [savingSlab, setSavingSlab] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const currentAcademicYear = `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
   const [slabForm, setSlabForm] = useState({
     name: '',
-    academicYear: '2026-2027',
-    gradeClass: 'Grade 10',
+    academicYear: currentAcademicYear,
+    gradeClass: '',
     frequency: 'ANNUAL',
     dueDate: new Date().toISOString().split('T')[0],
     lateFinePerDay: 50,
@@ -101,8 +102,8 @@ export const AdminFinanceOverviewPage: React.FC = () => {
         setShowSlabModal(false);
         setSlabForm({
           name: '',
-          academicYear: '2026-2027',
-          gradeClass: 'Grade 10',
+          academicYear: currentAcademicYear,
+          gradeClass: '',
           frequency: 'ANNUAL',
           dueDate: new Date().toISOString().split('T')[0],
           lateFinePerDay: 50,

@@ -28,18 +28,35 @@ export const ExamResultsPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const [marksheetData, setMarksheetData] = useState<any[]>([]);
+  const [examTerms, setExamTerms] = useState<string[]>([]);
+  const [classOptions, setClassOptions] = useState<string[]>([]);
 
   const [newResult, setNewResult] = useState({
     rollNo: '',
     studentName: '',
-    examTerm: 'Mid-Term Examinations 2026',
-    gradeClass: 'Grade 10-A',
-    math: 90,
-    science: 85,
-    english: 88,
-    social: 82,
-    cs: 92,
+    examTerm: '',
+    gradeClass: '',
+    math: 0,
+    science: 0,
+    english: 0,
+    social: 0,
+    cs: 0,
   });
+
+  useEffect(() => {
+    Promise.allSettled([API.get('/exams'), API.get('/academics/classes')]).then(([exRes, clsRes]) => {
+      if (exRes.status === 'fulfilled') {
+        const list = exRes.value.data?.exams || exRes.value.data?.data || [];
+        const terms = Array.from(new Set(list.map((e: any) => e.term).filter(Boolean))) as string[];
+        setExamTerms(terms);
+      }
+      if (clsRes.status === 'fulfilled') {
+        const list = clsRes.value.data?.classes || clsRes.value.data?.data || [];
+        const cls = Array.from(new Set(list.map((c: any) => `${c.grade}-${c.section}`))) as string[];
+        setClassOptions(cls);
+      }
+    });
+  }, []);
 
   const fetchResults = async () => {
     setLoading(true);
@@ -256,9 +273,9 @@ export const ExamResultsPage: React.FC = () => {
               className="px-4 py-2 text-xs font-bold rounded-full border border-slate-200 bg-white text-slate-700"
             >
               <option value="ALL">All Examinations</option>
-              <option value="Mid-Term Examinations 2026">Mid-Term Examinations 2026</option>
-              <option value="Pre-Board Exams 2026">Pre-Board Exams 2026</option>
-              <option value="Annual Finals 2026">Annual Finals 2026</option>
+              {Array.from(new Set([...examTerms, ...marksheetData.map((r) => r.examTerm).filter(Boolean)])).map((term) => (
+                <option key={term} value={term}>{term}</option>
+              ))}
             </select>
 
             <select
@@ -267,9 +284,9 @@ export const ExamResultsPage: React.FC = () => {
               className="px-4 py-2 text-xs font-bold rounded-full border border-slate-200 bg-white text-slate-700"
             >
               <option value="ALL">All Classes</option>
-              <option value="Grade 10-A">Grade 10 - Section A</option>
-              <option value="Grade 10-B">Grade 10 - Section B</option>
-              <option value="Grade 12-A">Grade 12 - Section A</option>
+              {Array.from(new Set([...classOptions, ...marksheetData.map((r) => r.gradeClass).filter(Boolean)])).map((cls) => (
+                <option key={cls} value={cls}>{cls}</option>
+              ))}
             </select>
           </div>
 

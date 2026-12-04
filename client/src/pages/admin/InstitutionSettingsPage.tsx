@@ -42,6 +42,7 @@ export const InstitutionSettingsPage: React.FC = () => {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const defaultAcademicYear = `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
   const [settings, setSettings] = useState<SettingsState>({
     institutionName: '',
     institutionCode: '',
@@ -51,7 +52,7 @@ export const InstitutionSettingsPage: React.FC = () => {
     contactPhone: '',
     address: '',
     website: '',
-    academicYear: '2026-2027',
+    academicYear: defaultAcademicYear,
     currencySymbol: '₹',
     attendanceThreshold: 75,
     autoGenerateStudentId: true,
@@ -68,7 +69,7 @@ export const InstitutionSettingsPage: React.FC = () => {
     contactPhone: d.contactPhone || '',
     address: d.address || '',
     website: d.website || '',
-    academicYear: d.academicYear || '2026-2027',
+    academicYear: d.academicYear || defaultAcademicYear,
     currencySymbol: d.currencySymbol || '₹',
     attendanceThreshold: d.attendanceThreshold ?? 75,
     autoGenerateStudentId: d.autoGenerateStudentId !== undefined ? Boolean(d.autoGenerateStudentId) : true,

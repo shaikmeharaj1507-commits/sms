@@ -31,12 +31,12 @@ export const RefundManagementPage: React.FC = () => {
   const [form, setForm] = useState({
     studentName: '',
     studentRoll: '',
-    gradeClass: 'Grade 10',
+    gradeClass: '',
     refundType: 'Caution Deposit Return',
-    amount: 10000,
-    reason: 'Graduation / Course completion NOC cleared',
+    amount: 0,
+    reason: '',
     paymentMode: 'BANK_TRANSFER',
-    accountDetails: 'HDFC Bank - A/C 501004928123',
+    accountDetails: '',
     remarks: '',
   });
 
@@ -75,12 +75,12 @@ export const RefundManagementPage: React.FC = () => {
       setForm({
         studentName: '',
         studentRoll: '',
-        gradeClass: 'Grade 10',
+        gradeClass: '',
         refundType: 'Caution Deposit Return',
-        amount: 10000,
-        reason: 'Graduation / Course completion NOC cleared',
+        amount: 0,
+        reason: '',
         paymentMode: 'BANK_TRANSFER',
-        accountDetails: 'HDFC Bank - A/C 501004928123',
+        accountDetails: '',
         remarks: '',
       });
       fetchRefunds();

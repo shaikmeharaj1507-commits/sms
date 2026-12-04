@@ -27,12 +27,13 @@ export const ProfilePage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   // Student specific fields
-  const [gradeClass, setGradeClass] = useState('Grade 10');
-  const [section, setSection] = useState('A');
+  const [gradeClass, setGradeClass] = useState('');
+  const [section, setSection] = useState('');
   const [rollNo, setRollNo] = useState('');
   const [parentName, setParentName] = useState('');
   const [address, setAddress] = useState('');
   const [studentId, setStudentId] = useState('');
+  const [institutionName, setInstitutionName] = useState('Campus Institution');
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
@@ -42,6 +43,14 @@ export const ProfilePage: React.FC = () => {
   const [passwordError, setPasswordError] = useState('');
 
   useEffect(() => {
+    API.get('/admin/settings')
+      .then((res) => {
+        if (res.data?.data?.institutionName) {
+          setInstitutionName(res.data.data.institutionName);
+        }
+      })
+      .catch(() => {});
+
     if (user?.role === 'STUDENT') {
       API.get('/students/me')
         .then((res) => {
@@ -49,8 +58,8 @@ export const ProfilePage: React.FC = () => {
           if (s) {
             setName(s.name || user.name || '');
             setPhone(s.phone || user.phone || '');
-            setGradeClass(s.gradeClass || 'Grade 10');
-            setSection(s.section || 'A');
+            setGradeClass(s.gradeClass || '');
+            setSection(s.section || '');
             setRollNo(s.rollNo || '');
             setParentName(s.parentName === 'Not specified' ? '' : s.parentName || '');
             setAddress(s.address || '');
@@ -169,7 +178,7 @@ export const ProfilePage: React.FC = () => {
                 <span className="flex items-center gap-2 font-medium">
                   <Building2 className="w-4 h-4 text-emerald-600" /> Institution:
                 </span>
-                <span className="font-bold text-slate-800">Apex International Academy</span>
+                <span className="font-bold text-slate-800">{institutionName}</span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
                 <span className="flex items-center gap-2 font-medium">

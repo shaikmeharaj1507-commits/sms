@@ -109,7 +109,7 @@ export const AssignmentDetailPage: React.FC = () => {
           <div>
             <span className="text-slate-400 font-bold uppercase text-[10px]">Target Class</span>
             <p className="font-extrabold text-slate-800 text-sm mt-0.5">
-              {assignment?.gradeClass || 'Grade 10'}{assignment?.section ? ` - Section ${assignment.section}` : ''}
+              {assignment?.gradeClass || '—'}{assignment?.section ? ` - Section ${assignment.section}` : ''}
             </p>
           </div>
           <div>
