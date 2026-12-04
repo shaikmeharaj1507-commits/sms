@@ -8,7 +8,6 @@ exports.getAdmissions = async (req, res, next) => {
     const stats = {
       total: applications.length,
       accepted: applications.filter((a) => a.status === 'OFFER_ACCEPTED').length,
-      interviews: applications.filter((a) => a.status === 'INTERVIEW_SCHEDULED').length,
       underReview: applications.filter((a) => a.status === 'UNDER_REVIEW').length,
     };
     res.status(200).json({ success: true, count: applications.length, stats, data: applications, applications });
@@ -78,8 +77,8 @@ exports.createAdmission = async (req, res, next) => {
 
 exports.updateAdmissionStatus = async (req, res, next) => {
   try {
-    const { status, interviewDate, interviewTime, interviewMode, interviewNotes } = req.body;
-    const valid = ['UNDER_REVIEW', 'INTERVIEW_SCHEDULED', 'OFFER_ACCEPTED', 'REJECTED'];
+    const { status } = req.body;
+    const valid = ['UNDER_REVIEW', 'OFFER_ACCEPTED', 'REJECTED'];
     if (!valid.includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid admission status.' });
     }
@@ -90,12 +89,6 @@ exports.updateAdmissionStatus = async (req, res, next) => {
     }
 
     existingApp.status = status;
-    if (status === 'INTERVIEW_SCHEDULED') {
-      existingApp.interviewDate = interviewDate || new Date().toISOString().split('T')[0];
-      existingApp.interviewTime = interviewTime || '10:30 AM';
-      existingApp.interviewMode = interviewMode || 'Campus Admissions Office';
-      existingApp.interviewNotes = interviewNotes || 'Admissions assessment & parent interaction';
-    }
 
     let enrolledStudent = null;
     if (status === 'OFFER_ACCEPTED' && !existingApp.enrolledStudentId) {
@@ -141,9 +134,7 @@ exports.updateAdmissionStatus = async (req, res, next) => {
     });
 
     const msg =
-      status === 'INTERVIEW_SCHEDULED'
-        ? `Interview scheduled for ${existingApp.applicantName} on ${existingApp.interviewDate} at ${existingApp.interviewTime}`
-        : status === 'OFFER_ACCEPTED'
+      status === 'OFFER_ACCEPTED'
         ? `${existingApp.applicantName} accepted & enrolled${enrolledStudent ? ` (Roll #${enrolledStudent.rollNo})` : ''}!`
         : `Application status updated to ${status}`;
 

@@ -104,7 +104,7 @@ export const AdmissionsPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Admissions & Intake Portal</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Student applicant registry, entrance test evaluations, interviews, and enrollment offers
+            Student applicant registry, entrance test evaluations, and enrollment offers
           </p>
         </div>
 
@@ -208,18 +208,11 @@ export const AdmissionsPage: React.FC = () => {
                     <td className="px-6 py-4 text-center">
                       <Badge variant={
                         app.status === 'OFFER_ACCEPTED' ? 'green' :
-                        app.status === 'INTERVIEW_SCHEDULED' ? 'blue' :
                         app.status === 'REJECTED' ? 'red' : 'amber'
                       }>
                         {app.status === 'OFFER_ACCEPTED' ? 'Offer Accepted' :
-                         app.status === 'INTERVIEW_SCHEDULED' ? 'Interview Set' :
                          app.status === 'REJECTED' ? 'Rejected' : 'Under Review'}
                       </Badge>
-                      {app.status === 'INTERVIEW_SCHEDULED' && app.interviewDate && (
-                        <p className="text-[10px] font-semibold text-blue-700 mt-1">
-                          {app.interviewDate} • {app.interviewTime || '10:30 AM'}
-                        </p>
-                      )}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">

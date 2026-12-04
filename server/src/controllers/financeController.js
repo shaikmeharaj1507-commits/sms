@@ -988,7 +988,7 @@ exports.sendFinanceNotification = async (req, res) => {
       gradeClass: gradeClass || 'ALL',
       priority: priority || 'NORMAL',
       sentDate: new Date().toISOString().split('T')[0],
-      sentBy: sentBy || 'Accounts Department',
+      sentBy: sentBy || 'Accounts Office',
       status: 'SENT',
     });
 

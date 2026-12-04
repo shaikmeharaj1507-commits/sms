@@ -270,7 +270,7 @@ export const AdminComplaintsPage: React.FC = () => {
       </ElevatedCard>
 
       {/* Complaints Table */}
-      <ElevatedCard title="Grievance Tickets Directory" subtitle="All registered tickets across campus departments">
+      <ElevatedCard title="Grievance Tickets Directory" subtitle="All registered tickets across campus units">
         <div className="overflow-x-auto">
           {loading ? (
             <div className="text-center py-10 text-xs text-slate-500">Loading grievance tickets...</div>
@@ -449,7 +449,7 @@ export const AdminComplaintsPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Assign To Department / Officer</label>
+                <label className="block font-bold text-slate-700 mb-1">Assign To Campus Office / Officer</label>
                 <input
                   type="text"
                   placeholder="e.g. Facilities Officer / Hostel Warden"
@@ -511,7 +511,7 @@ export const AdminComplaintsPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Assigned Department / Staff</label>
+                <label className="block font-bold text-slate-700 mb-1">Assigned Office / Staff</label>
                 <input
                   type="text"
                   value={resolveForm.assignedTo}

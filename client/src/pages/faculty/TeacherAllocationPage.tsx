@@ -826,7 +826,7 @@ export const TeacherAllocationPage: React.FC = () => {
                       <span className="font-bold text-slate-800">{conflictFaculty.teacherId || 'TCH-201'}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block font-semibold">Department</span>
+                      <span className="text-[10px] text-slate-400 block font-semibold">Academic Stream</span>
                       <span className="font-bold text-slate-800">{conflictFaculty.department || 'Academics'}</span>
                     </div>
                   </div>

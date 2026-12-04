@@ -176,10 +176,10 @@ export const PrincipalDashboard: React.FC = () => {
           colorScheme="green"
         />
         <StatCard
-          title="Faculty & Departments"
+          title="Active Faculty"
           value={loading ? '...' : String(stats.activeFaculty || 0)}
           icon={<GraduationCap className="w-6 h-6" />}
-          badgeText={`${stats.totalDepartments || 0} Depts`}
+          badgeText="Teaching Staff"
           colorScheme="blue"
         />
         <StatCard
@@ -433,8 +433,8 @@ export const PrincipalDashboard: React.FC = () => {
               <p className="text-xl font-black text-slate-800 mt-0.5">{admissionsSummary.underReview || 0}</p>
             </div>
             <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
-              <p className="text-[10px] font-bold uppercase text-blue-600">Interviews</p>
-              <p className="text-xl font-black text-blue-800 mt-0.5">{admissionsSummary.interviewScheduled || 0}</p>
+              <p className="text-[10px] font-bold uppercase text-blue-600">Total Applicants</p>
+              <p className="text-xl font-black text-blue-800 mt-0.5">{admissionsSummary.total || 0}</p>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
               <p className="text-[10px] font-bold uppercase text-emerald-700">Enrolled / Accepted</p>

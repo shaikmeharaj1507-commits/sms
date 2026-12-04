@@ -371,7 +371,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
             <ElevatedCard
               hoverable={false}
               title="All-Role Institutional Volume Analytics"
-              subtitle="Live entity counts across every campus role & department"
+              subtitle="Live entity counts across every campus role & module"
             >
               <div className="h-64 mt-3">
                 <ResponsiveContainer width="100%" height="100%">
@@ -396,7 +396,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
                   <tr>
-                    <th className="py-3 px-4">Role / Department</th>
+                    <th className="py-3 px-4">Role / Campus Unit</th>
                     <th className="py-3 px-4">Primary Live Metric</th>
                     <th className="py-3 px-4">Operational Breakdown</th>
                     <th className="py-3 px-4 text-right">Status Summary</th>

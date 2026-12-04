@@ -41,7 +41,7 @@ export const downloadReceiptPdf = (data: ReceiptData) => {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(9);
     pdf.setTextColor(100, 116, 139);
-    pdf.text('DEPARTMENT OF ACCOUNTS, TREASURY & FINANCIAL AUDIT', 105, 29, { align: 'center' });
+    pdf.text('OFFICE OF ACCOUNTS, TREASURY & FINANCIAL AUDIT', 105, 29, { align: 'center' });
     pdf.text('Central Campus Administration • Student Financial Services Desk', 105, 34, { align: 'center' });
 
     // Decorative Divider Line

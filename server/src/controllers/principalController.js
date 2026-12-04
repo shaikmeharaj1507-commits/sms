@@ -130,7 +130,6 @@ exports.getPrincipalDashboard = async (req, res, next) => {
     const admissionsSummary = {
       total: admissions.length,
       underReview: admissions.filter((a) => ['UNDER_REVIEW', 'SUBMITTED', 'Pending'].includes(a.status)).length,
-      interviewScheduled: admissions.filter((a) => a.status === 'INTERVIEW_SCHEDULED').length,
       accepted: admissions.filter((a) => ['OFFER_ACCEPTED', 'Approved', 'ENROLLED'].includes(a.status)).length,
       rejected: admissions.filter((a) => ['REJECTED', 'Rejected'].includes(a.status)).length,
     };
@@ -162,7 +161,7 @@ exports.getPrincipalDashboard = async (req, res, next) => {
           totalDepartments,
           attendanceAverage,
           pendingLeavesCount: pendingLeaves.length,
-          pendingAdmissionsCount: admissionsSummary.underReview + admissionsSummary.interviewScheduled,
+          pendingAdmissionsCount: admissionsSummary.underReview,
           totalAdmissions: admissionsSummary.total,
           activeHostelResidents,
           totalFeeCollected,

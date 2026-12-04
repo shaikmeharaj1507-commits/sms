@@ -72,7 +72,7 @@ export const DepartmentListPage: React.FC = () => {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Academic Departments</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Academic Subject Streams</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
             Faculty divisions and student enrollment distribution
           </p>
@@ -88,14 +88,14 @@ export const DepartmentListPage: React.FC = () => {
       {/* Department Cards Grid */}
       {loading ? (
         <div className="py-16 text-center text-xs font-bold text-slate-500 flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" /> Loading departments from database...
+          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" /> Loading academic streams from database...
         </div>
       ) : departments.length === 0 ? (
         <ElevatedCard hoverable={false} className="py-16 text-center space-y-3">
           <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="text-sm font-bold text-slate-800">No Academic Departments Configured</h3>
+          <h3 className="text-sm font-bold text-slate-800">No Academic Streams Configured</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            {isAdmin ? "Click 'Add Department' to register institutional departments in the database." : 'Departments will appear here once configured by administration.'}
+            {isAdmin ? "Academic subject streams can be configured from curriculum settings." : 'Academic streams will appear here once configured by administration.'}
           </p>
         </ElevatedCard>
       ) : (
@@ -113,7 +113,7 @@ export const DepartmentListPage: React.FC = () => {
                       <button
                         onClick={() => handleDeleteDepartment(dept._id || dept.id)}
                         className="p-1 text-slate-300 hover:text-rose-600 transition-colors"
-                        title="Delete Department"
+                        title="Delete Stream"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -153,59 +153,59 @@ export const DepartmentListPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Add Academic Department</h3>
-              <button onClick={() => setShowModal(false)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddDepartment} className="space-y-4 mt-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Department Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Department of Computer Science"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
+                <h3 className="text-base font-black text-slate-900">Add Academic Stream</h3>
+                <button onClick={() => setShowModal(false)} className="p-1 text-slate-400 hover:text-slate-600">
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Department Code *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. CSE"
-                  value={form.code}
-                  onChange={(e) => setForm({ ...form, code: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Head of Department (HOD)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Dr. Faculty Head"
-                  value={form.hodName}
-                  onChange={(e) => setForm({ ...form, hodName: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Department Email</label>
-                <input
-                  type="email"
-                  placeholder="dept@institution.edu"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <PillButton type="button" variant="outline" size="sm" onClick={() => setShowModal(false)}>Cancel</PillButton>
-                <PillButton type="submit" variant="green" size="sm" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Save Department'}
-                </PillButton>
+              <form onSubmit={handleAddDepartment} className="space-y-4 mt-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Stream Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Science & Computer Applications"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Stream Code *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. CSE"
+                    value={form.code}
+                    onChange={(e) => setForm({ ...form, code: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Stream Lead Faculty</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Dr. Faculty Lead"
+                    value={form.hodName}
+                    onChange={(e) => setForm({ ...form, hodName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Stream Contact Email</label>
+                  <input
+                    type="email"
+                    placeholder="stream@institution.edu"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <PillButton type="button" variant="outline" size="sm" onClick={() => setShowModal(false)}>Cancel</PillButton>
+                  <PillButton type="submit" variant="green" size="sm" disabled={submitting}>
+                    {submitting ? 'Saving...' : 'Save Stream'}
+                  </PillButton>
               </div>
             </form>
           </div>

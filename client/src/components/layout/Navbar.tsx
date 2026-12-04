@@ -179,11 +179,11 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                     <button
                       key={`dp-${d._id}`}
                       type="button"
-                      onClick={() => navigateAndClose('/academics/departments')}
+                      onClick={() => navigateAndClose('/academics/classes')}
                       className="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center justify-between"
                     >
                       <span className="font-bold text-slate-800">{d.name}</span>
-                      <span className="text-[10px] font-semibold text-slate-600">Dept • {d.code || ''}</span>
+                      <span className="text-[10px] font-semibold text-slate-600">Stream • {d.code || ''}</span>
                     </button>
                   ))}
                 </div>

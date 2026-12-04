@@ -64,7 +64,7 @@ export const FinanceNotificationsPage: React.FC = () => {
     try {
       const payload = {
         ...form,
-        sentBy: user?.name || 'Accounts Department',
+        sentBy: user?.name || 'Accounts Office',
       };
       const res = await API.post('/finance/notifications', payload);
       showToast(res.data?.message || 'Notice broadcasted successfully!');
