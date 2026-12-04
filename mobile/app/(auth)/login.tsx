@@ -11,10 +11,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, Link } from 'expo-router';
-import { Building2, KeyRound, Lock, Mail, Server, ShieldCheck } from 'lucide-react-native';
+import { Building2, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { useToast } from '../../src/context/ToastContext';
-import { getActiveApiUrl, setCustomApiUrl } from '../../src/services/api';
 import { PillButton } from '../../src/components/ui/PillButton';
 import { Colors, Radii, Shadows } from '../../src/theme/tokens';
 
@@ -28,16 +27,6 @@ export default function LoginScreen() {
   const [portalMode, setPortalMode] = useState<'STANDARD' | 'PARENT'>('STANDARD');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const [showServerConfig, setShowServerConfig] = useState(false);
-  const [apiUrlInput, setApiUrlInput] = useState(getActiveApiUrl());
-
-  const handleSaveServerUrl = async () => {
-    const resolved = await setCustomApiUrl(apiUrlInput);
-    setApiUrlInput(resolved);
-    setShowServerConfig(false);
-    showToast(`API endpoint set to ${resolved}`, 'info');
-  };
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -57,9 +46,7 @@ export default function LoginScreen() {
       } else if (axiosErr.message && axiosErr.message.includes('Web Dashboard')) {
         setError(axiosErr.message);
       } else if (!axiosErr.response) {
-        setError(
-          `Cannot reach server at ${getActiveApiUrl()}. Check Server URL below or ensure backend is running.`
-        );
+        setError('Unable to reach the server. Please check your internet connection and try again.');
       } else {
         setError('Invalid credentials. Please check your email and password.');
       }
@@ -191,44 +178,6 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          <TouchableOpacity
-            onPress={() => setShowServerConfig(!showServerConfig)}
-            style={styles.serverToggle}
-          >
-            <Server size={14} color={Colors.textSecondary} />
-            <Text style={styles.serverToggleText}>
-              {showServerConfig ? 'Hide API Server Config' : `Server: ${getActiveApiUrl()}`}
-            </Text>
-          </TouchableOpacity>
-
-          {showServerConfig && (
-            <View style={[styles.serverBox, Shadows.soft]}>
-              <Text style={styles.label}>Backend API Base URL (/api/v1)</Text>
-              <TextInput
-                value={apiUrlInput}
-                onChangeText={setApiUrlInput}
-                placeholder="http://192.168.1.10:5000/api/v1"
-                placeholderTextColor={Colors.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.serverInput}
-              />
-              <View style={styles.serverActions}>
-                <PillButton
-                  label="Reset Default"
-                  variant="outline"
-                  size="sm"
-                  onPress={async () => {
-                    const reset = await setCustomApiUrl(null);
-                    setApiUrlInput(reset);
-                    showToast(`Reset to ${reset}`, 'info');
-                  }}
-                />
-                <PillButton label="Save URL" variant="blue" size="sm" onPress={handleSaveServerUrl} />
-              </View>
-            </View>
-          )}
-
           <View style={styles.footerBadge}>
             <ShieldCheck size={15} color={Colors.emeraldBrand} />
             <Text style={styles.footerText}>Encrypted JWT Session • Live MongoDB Atlas</Text>
@@ -344,34 +293,6 @@ const styles = StyleSheet.create({
   },
   registerPrompt: { fontSize: 13, color: Colors.textSecondary },
   registerLink: { fontSize: 13, fontWeight: '800', color: Colors.emeraldBrand },
-  serverToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 16,
-    paddingVertical: 6,
-  },
-  serverToggleText: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary },
-  serverBox: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 14,
-    marginTop: 8,
-    gap: 10,
-  },
-  serverInput: {
-    minHeight: 42,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.md,
-    paddingHorizontal: 12,
-    fontSize: 13,
-    color: Colors.textPrimary,
-  },
-  serverActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
   footerBadge: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,4 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
 import { deleteSecureItem, getSecureItem, setSecureItem } from './storage';
 
 export const TOKEN_KEY = 'eduos_access_token';
@@ -8,6 +6,7 @@ export const REFRESH_TOKEN_KEY = 'eduos_refresh_token';
 export const USER_KEY = 'eduos_user_json';
 export const STUDENT_TYPE_KEY = 'eduos_student_type';
 export const CUSTOM_API_URL_KEY = 'eduos_custom_api_url';
+export const PRODUCTION_API_URL = 'https://sms-backend-api-cxrb.onrender.com/api/v1';
 
 export function normalizeApiUrl(raw: string): string {
   const cleaned = raw.trim().replace(/\/+$/, '');
@@ -19,26 +18,10 @@ export function normalizeApiUrl(raw: string): string {
 
 export function resolveDefaultApiUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
-  if (envUrl && envUrl.trim().length > 0) {
+  if (envUrl && envUrl.trim().length > 0 && !/:5000\b/.test(envUrl)) {
     return normalizeApiUrl(envUrl);
   }
-
-  // Derive LAN host from Expo dev server when running on physical devices
-  const hostUri =
-    Constants.expoConfig?.hostUri ||
-    (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } }).manifest2?.extra?.expoGo?.debuggerHost;
-
-  if (hostUri) {
-    const host = hostUri.split(':')[0];
-    if (host && host !== 'localhost' && host !== '127.0.0.1') {
-      return `http://${host}:5000/api/v1`;
-    }
-  }
-
-  if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:5000/api/v1';
-  }
-  return 'http://127.0.0.1:5000/api/v1';
+  return PRODUCTION_API_URL;
 }
 
 let activeBaseUrl = resolveDefaultApiUrl();
@@ -49,10 +32,19 @@ export function getActiveApiUrl(): string {
 
 export async function hydrateCustomApiUrl(): Promise<string> {
   const custom = await getSecureItem(CUSTOM_API_URL_KEY);
-  if (custom && custom.trim().length > 0) {
+  const isStaleLocalUrl =
+    Boolean(custom) &&
+    (/^http:\/\/(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.)/i.test(custom || '') || /:5000\b/.test(custom || ''));
+
+  if (isStaleLocalUrl) {
+    await deleteSecureItem(CUSTOM_API_URL_KEY);
+    activeBaseUrl = resolveDefaultApiUrl();
+  } else if (custom && custom.trim().length > 0) {
     activeBaseUrl = normalizeApiUrl(custom);
-    API.defaults.baseURL = activeBaseUrl;
+  } else {
+    activeBaseUrl = resolveDefaultApiUrl();
   }
+  API.defaults.baseURL = activeBaseUrl;
   return activeBaseUrl;
 }
 
@@ -85,7 +77,7 @@ function notifySessionExpired() {
 
 const API = axios.create({
   baseURL: activeBaseUrl,
-  timeout: 15000,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -160,7 +152,7 @@ API.interceptors.response.use(
         if (!refreshToken) {
           throw new Error('No refresh token available');
         }
-        const res = await axios.post(`${activeBaseUrl}/auth/refresh-token`, { refreshToken }, { timeout: 10000 });
+        const res = await axios.post(`${activeBaseUrl}/auth/refresh-token`, { refreshToken }, { timeout: 20000 });
         const newToken = res.data?.token;
         const newRefresh = res.data?.refreshToken;
         if (!newToken) {
