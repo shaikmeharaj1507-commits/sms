@@ -21,7 +21,6 @@ import {
   ShieldCheck,
   Settings,
   Building2,
-  FileCheck,
   BarChart3,
   CalendarCheck,
   User,
@@ -53,7 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   });
   const [studentType, setStudentType] = useState<string>(() => {
     if (role === 'PARENT') return 'NONE';
-    return localStorage.getItem('eduos_student_type') || user?.studentType || 'Day Scholar';
+    return '';
   });
   const [pendingParentApprovals, setPendingParentApprovals] = useState<number>(0);
 
@@ -141,9 +140,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
             localStorage.removeItem('eduos_student_type');
             return;
           }
-          const type = res.data?.student?.studentType || 'Day Scholar';
+          const type = res.data?.student?.studentType || '';
           setStudentType(type);
-          localStorage.setItem('eduos_student_type', type);
+          if (type) localStorage.setItem('eduos_student_type', type);
+          else localStorage.removeItem('eduos_student_type');
         } catch {}
       };
       fetchStudentType();
@@ -240,7 +240,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'TEACHER', 'PARENT'] },
     { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN'] },
     { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
-    { label: 'Documents & Vault', path: '/documents', icon: FileCheck, roles: ['SUPER_ADMIN', 'STUDENT'] },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
     { label: 'Settings', path: '/settings', icon: Settings, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
@@ -297,7 +296,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
         // If student/parent chooses Hostel: show Hostel, do NOT show Transport.
         // If student/parent chooses Day Scholar: show Transport, do NOT show Hostel.
         if (isStudentOrParent) {
-          if (studentType === 'NONE') {
+          if (!['Hostel', 'Day Scholar'].includes(studentType)) {
             if (item.label === 'Transport' || item.label === 'Hostel') return false;
           } else if (studentType === 'Hostel') {
             if (item.label === 'Transport') return false;

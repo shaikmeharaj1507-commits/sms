@@ -63,8 +63,8 @@ const studentSchema = new mongoose.Schema({
   },
   studentType: {
     type: String,
-    enum: ['Day Scholar', 'Hostel'],
-    default: 'Day Scholar',
+    enum: ['', 'Day Scholar', 'Hostel'],
+    default: '',
   },
   busRoute: {
     type: String,

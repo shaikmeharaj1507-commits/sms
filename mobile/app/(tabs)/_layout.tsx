@@ -45,7 +45,9 @@ export default function TabsLayout() {
     if (role === 'STUDENT' || role === 'PARENT') {
       return studentType === 'Hostel'
         ? { title: 'Hostel', icon: Home }
-        : { title: 'Bus', icon: Bus };
+        : studentType === 'Day Scholar'
+        ? { title: 'Bus', icon: Bus }
+        : { title: 'Campus', icon: Briefcase };
     }
     switch (role) {
       case 'ACCOUNTANT':

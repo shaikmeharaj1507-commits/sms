@@ -94,6 +94,7 @@ export const LeaveRequestsPage: React.FC = () => {
 
   const isExecutiveApprover = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user.role));
   const isStaffReviewer = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN'].includes(user.role));
+  const isApplicant = Boolean(user && ['STUDENT', 'PARENT'].includes(user.role));
 
   const isOwnLeave = (item: LeaveRequestItem) =>
     Boolean(user?.email && item.applicantEmail?.toLowerCase().trim() === user.email.toLowerCase().trim());
@@ -429,6 +430,46 @@ export const LeaveRequestsPage: React.FC = () => {
                 ? `No leave applications matching status "${statusFilter}".`
                 : "Click 'Apply for Leave' to submit your first leave application."}
             </p>
+          </div>
+        ) : isApplicant ? (
+          <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((item) => (
+              <article key={item._id || item.leaveId} className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">{item.leaveId}</p>
+                    <h3 className="mt-1 text-base font-black text-slate-900">{item.leaveType}</h3>
+                  </div>
+                  <Badge variant={item.status === 'APPROVED' ? 'green' : item.status === 'REJECTED' ? 'red' : item.status === 'CANCELLED' ? 'neutral' : 'amber'}>
+                    {item.status === 'PENDING_APPROVAL' ? 'Pending review' : item.status.charAt(0) + item.status.slice(1).toLowerCase()}
+                  </Badge>
+                </div>
+                <div className="mt-4 flex items-center gap-3 rounded-xl bg-emerald-50/70 p-3 text-xs">
+                  <Calendar className="h-4 w-4 shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="font-bold text-slate-800">{item.fromDate} – {item.toDate}</p>
+                    <p className="mt-0.5 text-[11px] font-medium text-slate-500">{item.days} day(s)</p>
+                  </div>
+                </div>
+                <p className="mt-4 line-clamp-3 min-h-12 text-sm leading-5 text-slate-600">{item.reason}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-slate-500">
+                  {item.targetLabel && <span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">To {item.targetLabel}</span>}
+                  {item.reviewedBy && <span className="rounded-full bg-slate-100 px-2.5 py-1">Reviewed by {item.reviewedBy}</span>}
+                </div>
+                <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                  <PillButton variant="outline" size="sm" icon={<Eye className="h-3.5 w-3.5 text-blue-600" />} onClick={() => { setSelectedLeave(item); setPrincipalRemarks(item.remarks || ''); }}>
+                    View details
+                  </PillButton>
+                  {isOwnLeave(item) && item.status === 'PENDING_APPROVAL' && (
+                    <PillButton variant="outline" size="sm" className="border-rose-200 text-rose-600 hover:bg-rose-50" icon={<XCircle className="h-3.5 w-3.5" />} disabled={statusActionSubmitting} onClick={() => {
+                      if (window.confirm('Cancel and withdraw this leave application?')) handleUpdateStatus(item._id, 'CANCELLED', 'Cancelled by applicant');
+                    }}>
+                      Cancel request
+                    </PillButton>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         ) : (
           <div className="overflow-x-auto">

@@ -42,7 +42,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [studentType, setStudentType] = useState<StudentType>('Day Scholar');
+  const [studentType, setStudentType] = useState<StudentType>('');
   const [institutionName, setInstitutionName] = useState<string>('Campus Institution');
   const [institutionBranding, setInstitutionBranding] = useState<InstitutionBranding | null>(null);
   const [academicYear, setAcademicYear] = useState<string>('');
@@ -102,9 +102,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (role !== 'STUDENT' && role !== 'PARENT') return;
     try {
       const res = await API.get('/students/me');
-      const resolvedType = res.data?.student?.studentType === 'Hostel' ? 'Hostel' : 'Day Scholar';
+      const value = res.data?.student?.studentType;
+      const resolvedType: StudentType = value === 'Hostel' || value === 'Day Scholar' ? value : '';
       setStudentType(resolvedType);
-      await setSecureItem(STUDENT_TYPE_KEY, resolvedType);
+      if (resolvedType) await setSecureItem(STUDENT_TYPE_KEY, resolvedType);
+      else await deleteSecureItem(STUDENT_TYPE_KEY);
     } catch {
       // Keep previously persisted studentType if offline
     }
@@ -116,16 +118,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const bootstrap = async () => {
       try {
         await hydrateCustomApiUrl();
-        const [savedToken, savedUserJson, savedStudentType] = await Promise.all([
+        const [savedToken, savedUserJson] = await Promise.all([
           getSecureItem(TOKEN_KEY),
           getSecureItem(USER_KEY),
-          getSecureItem(STUDENT_TYPE_KEY),
         ]);
 
         if (!mounted) return;
-        if (savedStudentType === 'Hostel' || savedStudentType === 'Day Scholar') {
-          setStudentType(savedStudentType);
-        }
+        setStudentType('');
 
         if (savedToken) {
           if (savedUserJson) {
@@ -251,7 +250,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setStudentTypeMode = async (type: StudentType) => {
     setStudentType(type);
-    await setSecureItem(STUDENT_TYPE_KEY, type);
+    if (type) await setSecureItem(STUDENT_TYPE_KEY, type);
+    else await deleteSecureItem(STUDENT_TYPE_KEY);
   };
 
   const refreshProfile = async () => {

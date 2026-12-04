@@ -17,7 +17,7 @@ export const WEB_ONLY_ROLES: readonly string[] = [
   'ADMIN',
 ];
 
-export type StudentType = 'Day Scholar' | 'Hostel';
+export type StudentType = '' | 'Day Scholar' | 'Hostel';
 
 export interface InstitutionBranding {
   _id?: string | null;

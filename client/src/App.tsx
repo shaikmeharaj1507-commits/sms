@@ -132,6 +132,12 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     ['/dashboard/accountant', ['ACCOUNTANT']],
     ['/dashboard/librarian', ['LIBRARIAN']],
     ['/dashboard/hostel', ['WARDEN']],
+    ['/attendance/report', ['STUDENT', 'PARENT', 'TEACHER', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/attendance/reports', ['STUDENT', 'PARENT', 'TEACHER', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/finance/invoices', ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
+    ['/library/books', ['STUDENT', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN']],
+    ['/transport/routes', ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/hostel/buildings', ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
     ['/admin', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/audit-logs', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/settings', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
@@ -148,7 +154,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     ['/hostel', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
     ['/communication/messages', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']],
     ['/admissions/applications', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/documents', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT', 'PARENT']],
+    ['/documents', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
   ];
   const pathRule = pathRoleRules.find(([prefix]) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));
   if (pathRule && !pathRule[1].includes(user.role)) {

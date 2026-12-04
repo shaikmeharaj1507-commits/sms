@@ -9,7 +9,6 @@ import {
   Calendar,
   CalendarCheck,
   CheckSquare,
-  FileCheck,
   FileSearch,
   FileText,
   GraduationCap,
@@ -141,12 +140,6 @@ export default function MoreTab() {
       route: '/(modules)/leaves',
       roles: ['PRINCIPAL', 'TEACHER', 'STUDENT'],
       icon: <CalendarCheck size={18} color={Colors.amberBrand} />,
-    },
-    {
-      label: 'Documents & Vault',
-      route: '/(modules)/documents',
-      roles: ['PRINCIPAL', 'STUDENT'],
-      icon: <FileCheck size={18} color={Colors.emeraldDeep} />,
     },
     {
       label: 'Academic Calendar',

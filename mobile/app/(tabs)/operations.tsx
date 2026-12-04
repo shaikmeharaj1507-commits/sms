@@ -8,7 +8,6 @@ import {
   CalendarCheck,
   CheckSquare,
   CreditCard,
-  FileCheck,
   FileText,
   Home,
   Library,
@@ -62,6 +61,18 @@ export default function OperationsTab() {
           ],
         };
       }
+      if (studentType !== 'Day Scholar') {
+        return {
+          title: 'Campus Services',
+          subtitle: 'Enrollment type is not available yet',
+          items: [{
+            title: 'Fees & Receipts',
+            subtitle: 'Invoices & shareable PDF receipts',
+            route: '/(modules)/finance',
+            icon: <Receipt size={20} color={Colors.indigoBrand} />,
+          }],
+        };
+      }
       return {
         title: 'Campus Transport',
         subtitle: 'Day Scholar bus routes & timings',
@@ -77,12 +88,6 @@ export default function OperationsTab() {
             subtitle: 'Invoices & shareable PDF receipts',
             route: '/(modules)/finance',
             icon: <Receipt size={20} color={Colors.indigoBrand} />,
-          },
-          {
-            title: 'Document Vault',
-            subtitle: 'Certificates & official PDF downloads',
-            route: '/(modules)/documents',
-            icon: <FileCheck size={20} color={Colors.amberBrand} />,
           },
         ],
       };

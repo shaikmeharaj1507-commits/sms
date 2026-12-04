@@ -27,13 +27,13 @@ export const HostelPage: React.FC = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const promises: any[] = [API.get('/hostel/rooms')];
+        const promises: any[] = [API.get(isStudentOrParent ? '/hostel/residents' : '/hostel/rooms')];
         if (isStudentOrParent) {
           promises.push(API.get('/students/me'));
         }
         const results = await Promise.allSettled(promises);
         if (results[0].status === 'fulfilled') {
-          const rooms: any[] = results[0].value.data?.data || results[0].value.data?.rooms || [];
+          const rooms: any[] = results[0].value.data?.rooms || results[0].value.data?.residents || results[0].value.data?.data || [];
           const blockMap: Record<string, any> = {};
           rooms.forEach((rm) => {
             const bName = rm.blockName || 'Campus Hostel Block';
@@ -50,8 +50,9 @@ export const HostelPage: React.FC = () => {
                 curfew: rm.curfewTime || '09:30 PM',
               };
             }
-            blockMap[bName].totalBeds += rm.capacity || 0;
-            blockMap[bName].occupied += rm.occupied || 0;
+            blockMap[bName].totalBeds += Number(rm.capacity || 0);
+            blockMap[bName].occupied += Number(rm.occupied ?? (rm.status === 'ACTIVE_RESIDENT' ? 1 : 0));
+            if (rm.roomNo) blockMap[bName].roomNo = rm.roomNo;
             blockMap[bName].vacant = Math.max(0, blockMap[bName].totalBeds - blockMap[bName].occupied);
           });
           setHostels(Object.values(blockMap));
@@ -80,7 +81,7 @@ export const HostelPage: React.FC = () => {
   const studentBlockName = student?.hostelBlock || '';
   const matchedHostel = studentBlockName
     ? hostels.find((h) => h.name.toLowerCase().includes(studentBlockName.toLowerCase())) || null
-    : hostels[0] || null;
+    : null;
 
   if (loading) {
     return (
@@ -137,6 +138,18 @@ export const HostelPage: React.FC = () => {
               Update Category in Profile
             </PillButton>
           </div>
+        </ElevatedCard>
+      </div>
+    );
+  }
+
+  if (isStudentOrParent && student && student.studentType !== 'Hostel') {
+    return (
+      <div className="mx-auto max-w-2xl py-10">
+        <ElevatedCard className="border border-amber-200 bg-amber-50/60 p-8 text-center space-y-3">
+          <Home className="mx-auto h-9 w-9 text-amber-700" />
+          <h1 className="text-xl font-black text-slate-900">Residential type not recorded</h1>
+          <p className="text-sm text-slate-600">Your institution has not assigned a day scholar or hostel status yet. Hostel and transport access will appear after the enrollment record is updated.</p>
         </ElevatedCard>
       </div>
     );

@@ -4,7 +4,6 @@ const Student = require('../models/Student');
 const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
 const { buildInstitutionBranding, getTenantId } = require('../utils/tenantScope');
-const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 
 const DOCUMENT_ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
@@ -12,26 +11,13 @@ const DOCUMENT_ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
 exports.getDocuments = async (req, res, next) => {
   try {
     const userRole = req.user?.role;
-    const userEmail = (req.user?.email || '').toLowerCase().trim();
-    if (!DOCUMENT_ADMIN_ROLES.includes(userRole) && !['STUDENT', 'PARENT'].includes(userRole)) {
+    if (!DOCUMENT_ADMIN_ROLES.includes(userRole)) {
       return res.status(403).json({ success: false, message: 'You are not authorized to view student documents.' });
-    }
-
-    let query = {};
-    if (userRole === 'STUDENT' || userRole === 'PARENT') {
-      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
-      if (!student || (userRole === 'PARENT' && awaitingApproval)) {
-        return res.status(200).json({ success: true, awaitingApproval: userRole === 'PARENT', count: 0, data: [], documents: [] });
-      }
-      const studentEmail = String(student.email || userEmail).toLowerCase().trim();
-      const conditions = [{ studentEmail }];
-      if (student.rollNo) conditions.push({ studentRoll: student.rollNo });
-      query = { $or: conditions };
     }
 
     const tenantId = getTenantId(req);
     const [docs, inst, setting] = await Promise.all([
-      VaultDocument.find(query).sort({ createdAt: -1 }),
+      VaultDocument.find({}).sort({ createdAt: -1 }),
       tenantId ? (req.institution ? Promise.resolve(req.institution) : Institution.findById(tenantId)) : Promise.resolve(null),
       tenantId ? InstitutionSetting.findOne({ institutionId: tenantId }) : Promise.resolve(null),
     ]);

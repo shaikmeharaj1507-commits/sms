@@ -74,6 +74,7 @@ export const ParentRoleDashboard: React.FC = () => {
 
   const stu = data?.student;
   const isHostel = stu?.studentType === 'Hostel';
+  const isDayScholar = stu?.studentType === 'Day Scholar';
 
   return (
     <View style={styles.container}>
@@ -84,8 +85,8 @@ export const ParentRoleDashboard: React.FC = () => {
         </Text>
         <View style={{ marginTop: 8 }}>
           <Badge
-            label={isHostel ? 'Hostel Resident' : 'Day Scholar'}
-            tone={isHostel ? 'blue' : 'green'}
+            label={isHostel ? 'Hostel Resident' : isDayScholar ? 'Day Scholar' : 'Enrollment pending'}
+            tone={isHostel ? 'blue' : isDayScholar ? 'green' : 'amber'}
           />
         </View>
       </ElevatedCard>
@@ -111,25 +112,25 @@ export const ParentRoleDashboard: React.FC = () => {
         />
       </View>
 
-      <ElevatedCard title={isHostel ? 'Child Hostel Quarters' : 'Child Bus Route'}>
+      <ElevatedCard title={isHostel ? 'Child Hostel Quarters' : isDayScholar ? 'Child Bus Route' : 'Campus Services'}>
         <View style={styles.row}>
           {isHostel ? (
             <Home size={18} color={Colors.blueBrand} />
-          ) : (
+          ) : isDayScholar ? (
             <Bus size={18} color={Colors.emeraldBrand} />
-          )}
+          ) : null}
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>
               {isHostel
                 ? `${stu?.hostelBlock || 'Block Unassigned'} • ${stu?.hostelRoom || 'Room Unassigned'}`
-                : stu?.busRoute || 'No Bus Route Assigned'}
+                : isDayScholar ? stu?.busRoute || 'No Bus Route Assigned' : 'Residency details have not been assigned.'}
             </Text>
             <Text style={styles.rowSub}>
               {isHostel
                 ? 'View mess menu, curfew & outpass approvals in Hostel tab.'
-                : stu?.busStop
+                : isDayScholar && stu?.busStop
                 ? `Pickup Stop: ${stu.busStop}`
-                : 'View transport routes in Bus tab.'}
+                : isDayScholar ? 'View transport routes in Bus tab.' : 'Contact the school office for enrollment details.'}
             </Text>
           </View>
         </View>

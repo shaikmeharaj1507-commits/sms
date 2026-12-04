@@ -15,6 +15,9 @@ import {
   GraduationCap,
   Table2,
   LayoutGrid,
+  CalendarDays,
+  MapPin,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
@@ -66,6 +69,10 @@ export const TimetablePage: React.FC = () => {
   const [timetable, setTimetable] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'TABLE' | 'CARDS'>('TABLE');
+  const [studentDay, setStudentDay] = useState(() => {
+    const day = DAYS[new Date().getDay() - 1];
+    return day || 'Monday';
+  });
 
   const [showSlotModal, setShowSlotModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -297,6 +304,81 @@ export const TimetablePage: React.FC = () => {
       : existingSlots;
     return merged.sort((a, b) => parseTimeStartMinutes(a) - parseTimeStartMinutes(b));
   }, [timetable, isAdmin]);
+
+  if (isStudent) {
+    const daySlots = timetable
+      .filter((slot) => String(slot.day || '').toLowerCase() === studentDay.toLowerCase())
+      .sort((a, b) => parseTimeStartMinutes(a.timeSlot) - parseTimeStartMinutes(b.timeSlot));
+    const scheduledDays = new Set(timetable.map((slot) => slot.day));
+
+    return (
+      <div className="space-y-6 pb-8">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-slate-900 to-emerald-900 p-6 text-white shadow-xl sm:p-8">
+          <div className="pointer-events-none absolute -right-14 -top-20 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl" />
+          <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+            <div>
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold text-emerald-100 backdrop-blur">
+                <CalendarDays className="h-3.5 w-3.5" /> Your weekly schedule
+              </div>
+              <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Class timetable</h1>
+              <p className="mt-2 text-sm text-emerald-100/80">
+                {selectedClass ? `${selectedClass}${selectedSection ? ` · Section ${selectedSection}` : ''}` : 'Your class details are not assigned yet'}
+              </p>
+            </div>
+            <button type="button" onClick={fetchTimetable} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 active:scale-[0.98]">
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh schedule
+            </button>
+          </div>
+        </section>
+
+        <nav aria-label="Choose a weekday" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {DAYS.map((day) => (
+            <button key={day} type="button" onClick={() => setStudentDay(day)} className={`rounded-2xl border px-3 py-3 text-left transition-all duration-200 active:scale-[0.97] ${studentDay === day ? 'border-emerald-700 bg-emerald-800 text-white shadow-lg shadow-emerald-900/15' : 'border-slate-200 bg-white text-slate-600 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/60'}`}>
+              <span className="block text-[10px] font-bold uppercase tracking-wider opacity-70">{day.slice(0, 3)}</span>
+              <span className="mt-1 block text-sm font-black">{day}</span>
+              {scheduledDays.has(day) && <span className={`mt-2 block h-1 w-7 rounded-full ${studentDay === day ? 'bg-emerald-300' : 'bg-emerald-500'}`} />}
+            </button>
+          ))}
+        </nav>
+
+        {loading ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((item) => <div key={item} className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white" />)}
+          </div>
+        ) : !selectedClass ? (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+            Your class and section are not on your student record yet. Contact your institution to have them assigned before viewing a timetable.
+          </div>
+        ) : daySlots.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center shadow-xs">
+            <CalendarDays className="mx-auto h-9 w-9 text-slate-300" />
+            <h2 className="mt-3 text-base font-black text-slate-800">No classes scheduled for {studentDay}</h2>
+            <p className="mt-1 text-sm text-slate-500">Choose another day to view your classes.</p>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {daySlots.map((slot, index) => (
+              <article key={slot._id || `${slot.day}-${slot.timeSlot}-${slot.subject}`} style={{ animationDelay: `${index * 55}ms` }} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-lg animate-in fade-in slide-in-from-bottom-2">
+                <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-emerald-400 to-teal-700 transition-all group-hover:w-1.5" />
+                <div className="flex items-start justify-between gap-3 pl-2">
+                  <div>
+                    <span className="inline-flex rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-800">Period {slot.periodNumber || index + 1}</span>
+                    <h2 className="mt-3 text-lg font-black text-slate-900">{slot.subject}</h2>
+                  </div>
+                  <Clock className="mt-1 h-5 w-5 text-emerald-700 transition-transform duration-200 group-hover:rotate-12" />
+                </div>
+                <div className="mt-4 space-y-2 border-t border-slate-100 pt-3 pl-2 text-xs">
+                  <p className="font-bold text-slate-700">{slot.timeSlot}</p>
+                  {slot.teacherName && <p className="text-slate-500">Teacher <span className="font-semibold text-slate-700">{slot.teacherName}</span></p>}
+                  {slot.room && <p className="flex items-center gap-1.5 text-slate-500"><MapPin className="h-3.5 w-3.5 text-emerald-700" /> Room {slot.room}</p>}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

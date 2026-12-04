@@ -17,8 +17,12 @@ The following baseline findings have been addressed in the current working tree:
 - Scoped teacher attendance, student roster, assignment and exam access; restricted student/parent document, fee, refund, hostel and leave workflows to their own linked records where applicable.
 - Reconciled the README's unsafe default demo-password guidance with the seed script behavior.
 - Restricted grievance listing to administrative roles and now derive grievance author identity and priority from the signed-in account.
+- Corrected student role routing for attendance, fees, library, transport, and hostel; made student and parent timetable reads use their linked enrollment instead of client-supplied classes.
+- Made student enrollment fields (student ID, class, section, roll number, residency, bus, and hostel allocation) institution-managed, removed default Day Scholar assignment for new/self-created profiles, and hid transport or hostel until the corresponding residency type is known.
+- Reworked the student timetable and leave request views, isolated marksheet printing to the marksheet, and removed Documents & Vault from student navigation while denying student/parent document reads.
+- Updated mobile profile and dashboards to reflect official enrollment as read-only, display pending enrollment without assuming Day Scholar, fix student hostel resident lookup, and remove the student vault entry.
 
-These are source changes only. Runtime behavior against real tenant data, old JWTs, simultaneous browser sessions, and deployed CORS/cookie settings still needs review and verification. Remaining material gaps include:
+These are source changes only. Runtime behavior against real tenant data, old JWTs, simultaneous browser sessions, and deployed CORS/cookie settings still needs review and verification. Expo lint could not run because the repository has no ESLint configuration and auto-configuration could not reach its endpoint. Remaining material gaps include:
 
 | Area | Remaining gap / decision |
 |---|---|

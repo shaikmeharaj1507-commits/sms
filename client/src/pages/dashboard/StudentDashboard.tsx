@@ -23,7 +23,8 @@ import {
   Eye,
   GraduationCap,
   Bus,
-  Home
+  Home,
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -56,12 +57,9 @@ export const StudentDashboard: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    gradeClass: '',
-    section: '',
-    rollNo: '',
+    studentType: '',
     parentName: '',
     address: '',
-    studentType: 'Day Scholar',
     busRoute: '',
     busNumber: '',
     busStop: '',
@@ -76,23 +74,21 @@ export const StudentDashboard: React.FC = () => {
       const s = stuRes.data?.student;
       setStudentData(s);
       if (s) {
-        const type = s.studentType || 'Day Scholar';
+        const type = s.studentType || '';
         setFormData({
           name: s.name || user?.name || '',
           phone: s.phone || user?.phone || '',
-          gradeClass: s.gradeClass || '',
-          section: s.section || '',
-          rollNo: s.rollNo || '',
+          studentType: type,
           parentName: s.parentName === 'Not specified' ? '' : s.parentName || '',
           address: s.address || '',
-          studentType: type,
           busRoute: s.busRoute || '',
           busNumber: s.busNumber || '',
           busStop: s.busStop || s.address || '',
           hostelBlock: s.hostelBlock || '',
           hostelRoom: s.hostelRoom || '',
         });
-        localStorage.setItem('eduos_student_type', type);
+        if (type) localStorage.setItem('eduos_student_type', type);
+        else localStorage.removeItem('eduos_student_type');
       }
 
       const studentClass = s?.gradeClass || '';
@@ -218,32 +214,32 @@ export const StudentDashboard: React.FC = () => {
     setSaveError('');
 
     try {
-      const res = await API.put('/students/me', formData);
+      const res = await API.put('/students/me', {
+        name: formData.name,
+        phone: formData.phone,
+        parentName: formData.parentName,
+        address: formData.address,
+      });
       const updatedStudent = res.data.student;
       if (updatedStudent) {
         setStudentData(updatedStudent);
         updateUser({ name: updatedStudent.name, phone: updatedStudent.phone });
-        const updatedType = updatedStudent.studentType || formData.studentType;
         setFormData((prev) => ({
           ...prev,
           name: updatedStudent.name,
           phone: updatedStudent.phone || '',
-          gradeClass: updatedStudent.gradeClass,
-          section: updatedStudent.section,
-          rollNo: updatedStudent.rollNo,
+          studentType: updatedStudent.studentType || '',
           parentName: updatedStudent.parentName === 'Not specified' ? '' : updatedStudent.parentName || '',
           address: updatedStudent.address || '',
-          studentType: updatedType,
-          busRoute: updatedStudent.busRoute || prev.busRoute,
-          busNumber: updatedStudent.busNumber || prev.busNumber,
-          busStop: updatedStudent.busStop || prev.busStop,
-          hostelBlock: updatedStudent.hostelBlock || prev.hostelBlock,
-          hostelRoom: updatedStudent.hostelRoom || prev.hostelRoom,
+          busRoute: updatedStudent.busRoute || '',
+          busNumber: updatedStudent.busNumber || '',
+          busStop: updatedStudent.busStop || '',
+          hostelBlock: updatedStudent.hostelBlock || '',
+          hostelRoom: updatedStudent.hostelRoom || '',
         }));
-        localStorage.setItem('eduos_student_type', updatedType);
         localStorage.setItem('eduos_student_profile', JSON.stringify(updatedStudent));
         window.dispatchEvent(
-          new CustomEvent('eduos_student_type_changed', { detail: { studentType: updatedType } })
+          new CustomEvent('eduos_student_type_changed', { detail: { studentType: updatedStudent.studentType } })
         );
         window.dispatchEvent(
           new CustomEvent('eduos_student_profile_updated', { detail: { student: updatedStudent } })
@@ -275,7 +271,7 @@ export const StudentDashboard: React.FC = () => {
   };
 
   const studentName = studentData?.name || user?.name || 'Student';
-  const studentClass = studentData?.gradeClass || '-';
+  const studentClass = studentData?.gradeClass || 'Not assigned';
   const studentSection = studentData?.section || '';
   const gradeDisplay = `${studentClass}${studentSection ? `-${studentSection}` : ''}`;
   const rollNo = studentData?.rollNo || '-';
@@ -391,41 +387,19 @@ export const StudentDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Class / Grade</label>
-                <div className="relative">
-                  <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Grade 10"
-                    value={formData.gradeClass}
-                    onChange={(e) => setFormData({ ...formData, gradeClass: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
+              <div className="md:col-span-2 lg:col-span-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
+                <div className="flex items-start gap-3">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="text-xs font-black text-slate-900">Enrollment details are managed by your institution</p>
+                    <p className="mt-1 text-[11px] text-slate-600">
+                      Student ID, roll number, class, section, and residential type stay tied to your official record. Contact the school office to correct them.
+                    </p>
+                    <p className="mt-2 text-[11px] font-bold text-emerald-900">
+                      ID: {studentData?.studentId || 'Pending'} · Roll: {studentData?.rollNo || 'Pending'} · Class: {studentData?.gradeClass || 'Not assigned'}{studentData?.section ? ` / ${studentData.section}` : ''} · {studentData?.studentType || 'Residential type not recorded'}
+                    </p>
+                  </div>
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Section</label>
-                <input
-                  type="text"
-                  placeholder="A, B, C..."
-                  value={formData.section}
-                  onChange={(e) => setFormData({ ...formData, section: e.target.value })}
-                  className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Roll Number</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 1041"
-                  value={formData.rollNo}
-                  onChange={(e) => setFormData({ ...formData, rollNo: e.target.value })}
-                  className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                />
               </div>
 
               <div>
@@ -467,21 +441,21 @@ export const StudentDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Student Residential Category Choice: Hostel vs Day Scholar */}
+              {/* Residential category is managed from the official enrollment record. */}
               <div className="md:col-span-2 lg:col-span-3 p-4 bg-slate-50/90 rounded-2xl border border-slate-200 space-y-3">
                 <div>
                   <label className="block text-xs font-black text-slate-900">
-                    Where do you belong to? (Enrollment Category)
+                    Residential type
                   </label>
                   <p className="text-[11px] text-slate-500">
-                    Select whether you reside on campus or commute from home. Your portal navigation will automatically tailor to your choice.
+                    This is read from your official enrollment. If it is missing or incorrect, contact your institution so your transport or hostel access is set up correctly.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => setFormData({ ...formData, studentType: 'Day Scholar' })}
+                    disabled
                     className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
                       formData.studentType === 'Day Scholar'
                         ? 'bg-amber-50/90 border-amber-300 ring-2 ring-amber-400 shadow-xs'
@@ -507,7 +481,7 @@ export const StudentDashboard: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setFormData({ ...formData, studentType: 'Hostel' })}
+                    disabled
                     className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
                       formData.studentType === 'Hostel'
                         ? 'bg-purple-50/90 border-purple-300 ring-2 ring-purple-400 shadow-xs'
@@ -539,6 +513,7 @@ export const StudentDashboard: React.FC = () => {
                         Allocated Bus Route
                       </label>
                       <select
+                        disabled
                         value={formData.busRoute}
                         onChange={(e) => {
                           const routeName = e.target.value;
@@ -564,6 +539,7 @@ export const StudentDashboard: React.FC = () => {
                         Pickup Point / Landmark Near Address
                       </label>
                       <input
+                        disabled
                         type="text"
                         placeholder="e.g. Near Metro Station / Main Market"
                         value={formData.busStop}
@@ -572,13 +548,14 @@ export const StudentDashboard: React.FC = () => {
                       />
                     </div>
                   </div>
-                ) : (
+                ) : formData.studentType === 'Hostel' ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200/60">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Hostel Residency Block
                       </label>
                       <select
+                        disabled
                         value={formData.hostelBlock}
                         onChange={(e) => setFormData({ ...formData, hostelBlock: e.target.value })}
                         className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
@@ -596,6 +573,7 @@ export const StudentDashboard: React.FC = () => {
                         Allocated Room Number
                       </label>
                       <input
+                        disabled
                         type="text"
                         placeholder="e.g. Room 204"
                         value={formData.hostelRoom}
@@ -604,6 +582,10 @@ export const StudentDashboard: React.FC = () => {
                       />
                     </div>
                   </div>
+                ) : (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+                    Residential type is not recorded yet. Transport and hostel information will appear after your institution updates your enrollment.
+                  </p>
                 )}
               </div>
             </div>
@@ -638,7 +620,7 @@ export const StudentDashboard: React.FC = () => {
             <div className="p-3 bg-slate-50 rounded-xl">
               <span className="text-slate-400 font-bold uppercase text-[10px] block">Class & Section</span>
               <span className="font-bold text-slate-900 mt-0.5 block">
-                {studentData?.gradeClass || 'Grade 10'}{' '}
+                {studentData?.gradeClass || 'Not assigned'}{' '}
                 {studentData?.section ? `- ${studentData.section}` : ''}
               </span>
             </div>
@@ -676,11 +658,13 @@ export const StudentDashboard: React.FC = () => {
                     <Home className="w-3.5 h-3.5 text-purple-600" />
                     <span className="text-purple-800 font-black">Hostel Resident</span>
                   </>
-                ) : (
+                ) : studentData?.studentType === 'Day Scholar' ? (
                   <>
                     <Bus className="w-3.5 h-3.5 text-amber-600" />
                     <span className="text-amber-800 font-black">Day Scholar</span>
                   </>
+                ) : (
+                  <span className="font-semibold text-slate-500">Not recorded</span>
                 )}
               </span>
             </div>
@@ -691,12 +675,17 @@ export const StudentDashboard: React.FC = () => {
                   {studentData?.hostelBlock ? `${studentData.hostelBlock}${studentData.hostelRoom ? ` • ${studentData.hostelRoom}` : ''}` : 'Not assigned'}
                 </span>
               </div>
-            ) : (
+            ) : studentData?.studentType === 'Day Scholar' ? (
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-slate-400 font-bold uppercase text-[10px] block">Allocated Bus Route</span>
                 <span className="font-bold text-amber-700 mt-0.5 block truncate">
                   {studentData?.busRoute || 'Not assigned'}
                 </span>
+              </div>
+            ) : (
+              <div className="p-3 bg-slate-50 rounded-xl">
+                <span className="text-slate-400 font-bold uppercase text-[10px] block">Campus Services</span>
+                <span className="font-semibold text-slate-500 mt-0.5 block">Enrollment details pending</span>
               </div>
             )}
           </div>
@@ -707,7 +696,7 @@ export const StudentDashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Enrolled Class & Section"
-          value={`${studentClass} - ${studentSection}`}
+          value={`${studentClass}${studentSection ? ` - ${studentSection}` : ''}`}
           icon={<GraduationCap className="w-6 h-6" />}
           badgeText={`Roll No: ${rollNo}`}
           colorScheme="green"
@@ -973,7 +962,7 @@ export const StudentDashboard: React.FC = () => {
               </div>
             </div>
           </ElevatedCard>
-        ) : (
+        ) : studentData?.studentType === 'Day Scholar' ? (
           <ElevatedCard
             title="Institutional Bus Transport & Commute Schedule"
             subtitle="Your allocated bus route, vehicle particulars, driver contact, and neighborhood stops"
@@ -1009,6 +998,10 @@ export const StudentDashboard: React.FC = () => {
                 <p className="text-xs font-semibold text-slate-600">Evening Drop: {matchedRoute?.eveningDrop || 'Campus gate'}</p>
               </div>
             </div>
+          </ElevatedCard>
+        ) : (
+          <ElevatedCard title="Campus services" subtitle="Services are shown after your institution completes your enrollment details">
+            <p className="text-sm text-slate-600">Your residential type has not been recorded. Ask your institution to update your student record to enable the right transport or hostel tools.</p>
           </ElevatedCard>
         )}
       </div>

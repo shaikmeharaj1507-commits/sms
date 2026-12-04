@@ -337,7 +337,7 @@ exports.getMyProfile = async (req, res, next) => {
         rollNo: '',
         parentName: '',
         address: '',
-        studentType: 'Day Scholar',
+        studentType: '',
         busRoute: '',
         busNumber: '',
         busStop: '',
@@ -369,30 +369,14 @@ exports.updateMyProfile = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { student: resolved, awaitingApproval } = await resolveStudentForUser(req.user);
-    if (req.user?.role === 'PARENT' && (awaitingApproval || !resolved)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Your parent account must be approved and linked to your child by Administration first.',
-      });
+    if (req.user?.role !== 'STUDENT') {
+      return res.status(403).json({ success: false, message: 'Only the student may edit personal profile details.' });
     }
 
+    const { student: resolved } = await resolveStudentForUser(req.user);
+
     const userEmail = (resolved?.email || req.user?.email || '').toLowerCase().trim();
-    const {
-      name,
-      phone,
-      gradeClass,
-      section,
-      rollNo,
-      parentName,
-      address,
-      studentType,
-      busRoute,
-      busNumber,
-      busStop,
-      hostelBlock,
-      hostelRoom,
-    } = req.body;
+    const { name, phone, parentName, address } = req.body;
 
     let student = resolved;
     if (!student && req.user?.role === 'STUDENT') {
@@ -403,17 +387,17 @@ exports.updateMyProfile = async (req, res, next) => {
         name: name || req.user.name,
         email: userEmail,
         phone: phone || req.user.phone || '',
-        gradeClass: gradeClass || '',
-        section: section || '',
-        rollNo: rollNo || '',
+        gradeClass: '',
+        section: '',
+        rollNo: '',
         parentName: parentName || '',
         address: address || '',
-        studentType: studentType || 'Day Scholar',
-        busRoute: busRoute || '',
-        busNumber: busNumber || '',
-        busStop: busStop || address || '',
-        hostelBlock: hostelBlock || '',
-        hostelRoom: hostelRoom || '',
+        studentType: '',
+        busRoute: '',
+        busNumber: '',
+        busStop: '',
+        hostelBlock: '',
+        hostelRoom: '',
         attendancePercent: null,
         status: 'Active',
         institutionId: req.user.institutionId,
@@ -421,17 +405,8 @@ exports.updateMyProfile = async (req, res, next) => {
     } else if (student) {
       if (name) student.name = name;
       if (phone !== undefined) student.phone = phone;
-      if (gradeClass) student.gradeClass = gradeClass;
-      if (section) student.section = section;
-      if (rollNo) student.rollNo = rollNo;
       if (parentName !== undefined) student.parentName = parentName;
       if (address !== undefined) student.address = address;
-      if (studentType) student.studentType = studentType;
-      if (busRoute !== undefined) student.busRoute = busRoute;
-      if (busNumber !== undefined) student.busNumber = busNumber;
-      if (busStop !== undefined) student.busStop = busStop;
-      if (hostelBlock !== undefined) student.hostelBlock = hostelBlock;
-      if (hostelRoom !== undefined) student.hostelRoom = hostelRoom;
 
       await student.save();
     }

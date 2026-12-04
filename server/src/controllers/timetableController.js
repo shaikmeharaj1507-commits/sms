@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Timetable = require('../models/Timetable');
+const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const checkDbConnection = (res) => {
@@ -20,8 +21,19 @@ exports.getTimetable = async (req, res, next) => {
     const { gradeClass, section, day } = req.query;
     const query = {};
 
-    if (gradeClass && gradeClass !== 'ALL') query.gradeClass = gradeClass;
-    if (section && section !== 'ALL') query.section = section;
+    if (['STUDENT', 'PARENT'].includes(req.user?.role)) {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (!student || (req.user.role === 'PARENT' && awaitingApproval) || !student.gradeClass) {
+        return res.status(200).json({ success: true, count: 0, timetable: [] });
+      }
+      query.gradeClass = student.gradeClass;
+      if (student.section) query.section = { $in: [student.section, ''] };
+    }
+
+    if (!['STUDENT', 'PARENT'].includes(req.user?.role)) {
+      if (gradeClass && gradeClass !== 'ALL') query.gradeClass = gradeClass;
+      if (section && section !== 'ALL') query.section = section;
+    }
     if (day && day !== 'ALL') query.day = day;
 
     const timetable = await Timetable.find(query).sort({ day: 1, periodNumber: 1 });

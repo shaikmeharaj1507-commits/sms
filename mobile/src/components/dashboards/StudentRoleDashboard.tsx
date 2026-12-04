@@ -48,7 +48,7 @@ export const StudentRoleDashboard: React.FC = () => {
         API.get('/assignments'),
         API.get('/assignments/my-submissions'),
         API.get('/notices'),
-        API.get('/hostel/rooms'),
+        API.get('/hostel/residents'),
         API.get('/transport/routes'),
       ]);
 
@@ -61,7 +61,7 @@ export const StudentRoleDashboard: React.FC = () => {
       const notices: NoticeRecord[] =
         notRes.status === 'fulfilled' ? notRes.value.data?.notices || [] : [];
       const rooms: HostelRoomRecord[] =
-        roomRes.status === 'fulfilled' ? roomRes.value.data?.rooms || [] : [];
+        roomRes.status === 'fulfilled' ? roomRes.value.data?.residents || roomRes.value.data?.data || [] : [];
       const routes: TransportRouteRecord[] =
         routeRes.status === 'fulfilled' ? routeRes.value.data?.routes || [] : [];
 
@@ -71,6 +71,7 @@ export const StudentRoleDashboard: React.FC = () => {
 
   const stu = data?.student;
   const isHostel = stu?.studentType === 'Hostel';
+  const isDayScholar = stu?.studentType === 'Day Scholar';
   const todaysSlots = (data?.timetable || []).filter(
     (t) => t.day?.toLowerCase() === today.toLowerCase()
   );
@@ -107,8 +108,8 @@ export const StudentRoleDashboard: React.FC = () => {
             </Text>
             <View style={{ marginTop: 6 }}>
               <Badge
-                label={isHostel ? 'Hostel Resident' : 'Day Scholar'}
-                tone={isHostel ? 'blue' : 'green'}
+                label={isHostel ? 'Hostel Resident' : isDayScholar ? 'Day Scholar' : 'Enrollment pending'}
+                tone={isHostel ? 'blue' : isDayScholar ? 'green' : 'amber'}
               />
             </View>
           </View>
@@ -166,7 +167,7 @@ export const StudentRoleDashboard: React.FC = () => {
             </View>
           </View>
         </ElevatedCard>
-      ) : (
+      ) : isDayScholar ? (
         <ElevatedCard
           title="Campus Bus & Commute"
           subtitle="Day Scholar transport assignment"
@@ -194,6 +195,10 @@ export const StudentRoleDashboard: React.FC = () => {
               </Text>
             </View>
           </View>
+        </ElevatedCard>
+      ) : (
+        <ElevatedCard title="Campus Services" subtitle="Enrollment type is not available yet">
+          <Text style={styles.muted}>Contact the school office to confirm your residency and commute details.</Text>
         </ElevatedCard>
       )}
 
@@ -273,13 +278,6 @@ export const StudentRoleDashboard: React.FC = () => {
           size="sm"
           style={{ flex: 1 }}
           onPress={() => router.push('/(modules)/finance')}
-        />
-        <PillButton
-          label="Document Vault"
-          variant="outline"
-          size="sm"
-          style={{ flex: 1 }}
-          onPress={() => router.push('/(modules)/documents')}
         />
       </View>
     </View>

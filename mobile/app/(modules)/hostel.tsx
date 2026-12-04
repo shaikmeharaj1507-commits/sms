@@ -22,6 +22,7 @@ export default function HostelModuleScreen() {
   const params = useLocalSearchParams<{ tab?: string }>();
 
   const isWarden = ['PRINCIPAL', 'WARDEN'].includes(user?.role || '');
+  const isStudentOrParent = ['STUDENT', 'PARENT'].includes(user?.role || '');
 
   const [tab, setTab] = useState<'rooms' | 'residents' | 'attendance' | 'outpass' | 'mess' | 'reports'>(
     (params.tab as 'rooms' | 'residents' | 'attendance' | 'outpass' | 'mess' | 'reports') || 'rooms'
@@ -51,9 +52,19 @@ export default function HostelModuleScreen() {
 
   const roomsQ = useQuery({
     queryKey: ['hostel-rooms'],
+    enabled: isWarden,
     queryFn: async () => {
       const res = await API.get('/hostel/rooms');
       return (res.data?.rooms || []) as HostelRoomRecord[];
+    },
+  });
+
+  const studentProfileQ = useQuery({
+    queryKey: ['my-student-profile'],
+    enabled: isStudentOrParent && tab === 'rooms',
+    queryFn: async () => {
+      const res = await API.get('/students/me');
+      return res.data?.student || null;
     },
   });
 
@@ -338,7 +349,21 @@ export default function HostelModuleScreen() {
             </ElevatedCard>
           )}
 
-          {(roomsQ.data || []).length === 0 ? (
+          {!isWarden ? (
+            <ElevatedCard title="My Hostel Allocation" subtitle="Official residency details">
+              {studentProfileQ.data?.studentType === 'Hostel' ? (
+                <View style={styles.rowBetween}>
+                  <View>
+                    <Text style={styles.title}>{studentProfileQ.data.hostelBlock || 'Block not assigned'} · Room {studentProfileQ.data.hostelRoom || 'not assigned'}</Text>
+                    <Text style={styles.sub}>Contact your institution or warden to update an allocation.</Text>
+                  </View>
+                  <Badge label="Resident" tone="blue" />
+                </View>
+              ) : (
+                <Text style={styles.sub}>Hostel allocation is not recorded on your student profile.</Text>
+              )}
+            </ElevatedCard>
+          ) : (roomsQ.data || []).length === 0 ? (
             <EmptyState
               icon={<Home size={22} color={Colors.textMuted} />}
               title="No Hostel Rooms"

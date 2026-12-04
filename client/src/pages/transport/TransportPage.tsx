@@ -149,6 +149,18 @@ export const TransportPage: React.FC = () => {
     );
   }
 
+  if (isStudentOrParent && student && student.studentType !== 'Day Scholar' && student.studentType !== 'Hostel') {
+    return (
+      <div className="mx-auto max-w-2xl py-10">
+        <ElevatedCard className="border border-amber-200 bg-amber-50/60 p-8 text-center space-y-3">
+          <Bus className="mx-auto h-9 w-9 text-amber-700" />
+          <h1 className="text-xl font-black text-slate-900">Residential type not recorded</h1>
+          <p className="text-sm text-slate-600">Your institution has not assigned a day scholar or hostel status yet. Transport access will appear after the enrollment record is updated.</p>
+        </ElevatedCard>
+      </div>
+    );
+  }
+
   // If student is Hostel, inform them that transport is tailored for Day Scholars
   if (isStudentOrParent && student?.studentType === 'Hostel') {
     return (
