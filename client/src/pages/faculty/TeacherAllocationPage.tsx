@@ -16,12 +16,14 @@ import {
   Trash2,
   UserCheck,
   PlusCircle,
-  Sparkles,
-  Info
+  ShieldCheck,
+  Info,
+  Users
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 interface AllocatedFaculty {
   id?: string;
@@ -57,13 +59,17 @@ interface AllocationRecord {
 export const TeacherAllocationPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const isPrincipalOrAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
 
   const [classStructure, setClassStructure] = useState<{ [key: string]: string[] }>({});
   const [subjectOptions, setSubjectOptions] = useState<string[]>([]);
+  const [teachersList, setTeachersList] = useState<any[]>([]);
+  const [selectedTeacherEmail, setSelectedTeacherEmail] = useState<string>('');
   const [academicYearOptions, setAcademicYearOptions] = useState<string[]>(() => {
     const y = new Date().getFullYear();
     return [`${y}-${y + 1}`, `${y + 1}-${y + 2}`];
   });
+  const [examTermOptions] = useState<string[]>(['Term 1 Exams', 'Half Yearly Exams', 'Term 2 Exams', 'Annual Exams']);
 
   // Form states
   const [selectedClass, setSelectedClass] = useState<string>('');
@@ -82,7 +88,7 @@ export const TeacherAllocationPage: React.FC = () => {
     const y = new Date().getFullYear();
     return `${y}-${y + 1}`;
   });
-  const [semester, setSemester] = useState<string>('Semester 1');
+  const [semester, setSemester] = useState<string>('Term 1 Exams');
   const [roomNumber, setRoomNumber] = useState<string>('');
   const [periodsPerWeek, setPeriodsPerWeek] = useState<number>(5);
   const [notes, setNotes] = useState<string>('');
@@ -103,40 +109,63 @@ export const TeacherAllocationPage: React.FC = () => {
   const currentSectionVal = isCustomSection ? customSection.trim() : selectedSection;
   const currentSubjectVal = isCustomSubject ? customSubject.trim() : selectedSubject;
 
+  const targetFacultyObj = isPrincipalOrAdmin
+    ? teachersList.find((t) => String(t.email || '').toLowerCase() === selectedTeacherEmail.toLowerCase())
+    : null;
+  const targetTeacherEmail = isPrincipalOrAdmin
+    ? (targetFacultyObj?.email || selectedTeacherEmail || '')
+    : (user?.email || '');
+  const targetTeacherName = isPrincipalOrAdmin
+    ? (targetFacultyObj?.name || '')
+    : (user?.name || '');
+
   // Available sections for chosen class
-  const availableSections = classStructure[selectedClass] || ['Section A', 'Section B'];
+  const availableSections = classStructure[selectedClass] || ['Section A', 'Section B', 'Section C'];
 
   useEffect(() => {
-    API.get('/allocations/meta')
-      .then((res) => {
-        const meta = res.data?.metadata;
-        if (!meta) return;
-        const map: { [key: string]: string[] } = {};
-        (meta.classes || []).forEach((c: any) => {
-          if (c.className) map[c.className] = c.sections || ['Section A'];
-        });
-        setClassStructure(map);
-        const classNames = Object.keys(map);
-        if (classNames.length > 0) {
-          setSelectedClass(classNames[0]);
-          setSelectedSection(map[classNames[0]][0] || 'Section A');
-        } else {
-          setIsCustomClass(true);
-          setIsCustomSection(true);
+    Promise.allSettled([
+      API.get('/allocations/meta'),
+      API.get('/teachers'),
+    ]).then(([metaRes, tchRes]) => {
+      if (metaRes.status === 'fulfilled') {
+        const meta = metaRes.value.data?.metadata;
+        if (meta) {
+          const map: { [key: string]: string[] } = {};
+          (meta.classes || []).forEach((c: any) => {
+            if (c.className && !/grade\s*-?\s*11|class\s*-?\s*11|^11$/i.test(c.className)) {
+              map[c.className] = c.sections || ['Section A', 'Section B', 'Section C'];
+            }
+          });
+          setClassStructure(map);
+          const classNames = Object.keys(map);
+          if (classNames.length > 0) {
+            setSelectedClass(classNames[0]);
+            setSelectedSection(map[classNames[0]][0] || 'Section A');
+          } else {
+            setIsCustomClass(true);
+            setIsCustomSection(true);
+          }
+          const subs = meta.standardSubjects || [];
+          setSubjectOptions(subs);
+          if (subs.length > 0) {
+            setSelectedSubject(subs[0]);
+          } else {
+            setIsCustomSubject(true);
+          }
+          if (Array.isArray(meta.academicYears) && meta.academicYears.length > 0) {
+            setAcademicYearOptions(meta.academicYears);
+            setAcademicYear(meta.academicYears[0]);
+          }
         }
-        const subs = meta.standardSubjects || [];
-        setSubjectOptions(subs);
-        if (subs.length > 0) {
-          setSelectedSubject(subs[0]);
-        } else {
-          setIsCustomSubject(true);
+      }
+      if (tchRes.status === 'fulfilled') {
+        const list = tchRes.value.data?.teachers || [];
+        setTeachersList(list);
+        if (list.length > 0) {
+          setSelectedTeacherEmail((prev) => prev || list[0].email || '');
         }
-        if (Array.isArray(meta.academicYears) && meta.academicYears.length > 0) {
-          setAcademicYearOptions(meta.academicYears);
-          setAcademicYear(meta.academicYears[0]);
-        }
-      })
-      .catch(() => {});
+      }
+    });
   }, []);
 
   // Check conflict whenever class, section, or subject changes
@@ -162,8 +191,8 @@ export const TeacherAllocationPage: React.FC = () => {
         const allocated = res.data.allocatedFaculty;
         setConflictFaculty(allocated);
 
-        // Check if allocated to the current user
-        const isMe = user?.email && allocated.email?.toLowerCase() === user.email.toLowerCase();
+        // Check if allocated to the target teacher
+        const isMe = targetTeacherEmail && allocated.email?.toLowerCase() === targetTeacherEmail.toLowerCase();
         setIsAllocatedToMe(Boolean(isMe));
       } else {
         setConflictFaculty(null);
@@ -174,7 +203,7 @@ export const TeacherAllocationPage: React.FC = () => {
     } finally {
       setCheckingConflict(false);
     }
-  }, [user?.email]);
+  }, [targetTeacherEmail]);
 
   // Trigger conflict check when selections change
   useEffect(() => {
@@ -211,6 +240,10 @@ export const TeacherAllocationPage: React.FC = () => {
     fetchAllocations();
   }, [fetchAllocations]);
 
+  useRealtimeSync(['allocation_updated', 'academics_updated'], () => {
+    fetchAllocations();
+  });
+
   // When class changes, reset section to first valid section if not custom
   const handleClassChange = (newClass: string) => {
     setSelectedClass(newClass);
@@ -236,10 +269,15 @@ export const TeacherAllocationPage: React.FC = () => {
       return;
     }
 
+    if (isPrincipalOrAdmin && !targetTeacherEmail) {
+      setStatusMessage({ type: 'error', text: 'Please select a faculty member to allocate.' });
+      return;
+    }
+
     if (isAllocatedToMe) {
       setStatusMessage({
         type: 'error',
-        text: `You are already allocated to ${currentClassVal} (${currentSectionVal}) for ${currentSubjectVal}.`,
+        text: `${targetTeacherName || 'This faculty member'} is already allocated to ${currentClassVal} (${currentSectionVal}) for ${currentSubjectVal}.`,
       });
       return;
     }
@@ -257,9 +295,10 @@ export const TeacherAllocationPage: React.FC = () => {
         semester,
         periodsPerWeek,
         notes,
-        teacherEmail: user?.email,
-        teacherName: user?.name,
-        teacherId: user?._id,
+        teacherEmail: targetTeacherEmail,
+        teacherName: targetTeacherName,
+        teacherId: targetFacultyObj?.teacherId || user?._id,
+        department: targetFacultyObj?.department,
       });
 
       setStatusMessage({
@@ -302,30 +341,41 @@ export const TeacherAllocationPage: React.FC = () => {
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 rounded-3xl p-6 md:p-8 text-white shadow-xl shadow-emerald-900/10 relative overflow-hidden">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-bold tracking-wide">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-200" /> Faculty Setup & Class Allocation Desk
+      {/* Clean Edu Sync AI Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Class & Subject Allocation</h1>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{isPrincipalOrAdmin ? 'Executive Faculty Assignment' : 'Faculty Setup Desk'}</span>
+            </span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-black tracking-tight">Class & Subject Allocation</h1>
-          <p className="text-xs md:text-sm text-emerald-50 max-w-2xl font-medium">
-            Welcome, <span className="font-bold underline decoration-white/50">{user?.name || 'Faculty Member'}</span> ({user?.email}).
-            Allocate your teaching classes, sections, and subjects. The system verifies real-time assignments and prevents faculty conflicts.
+          <p className="text-xs font-semibold text-slate-500 mt-1">
+            {isPrincipalOrAdmin
+              ? 'Assign faculty members to classes, sections, subjects, and exam cycles with live conflict detection.'
+              : `Logged in as ${user?.name || 'Faculty Member'} (${user?.email}) — manage your class & subject allocations.`}
           </p>
         </div>
 
-        <div className="relative z-10 flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          {isPrincipalOrAdmin && (
+            <PillButton
+              variant="outline"
+              size="sm"
+              icon={<Users className="w-4 h-4" />}
+              onClick={() => navigate('/faculty')}
+            >
+              Faculty Directory
+            </PillButton>
+          )}
           <PillButton
-            variant="outline"
-            size="md"
-            className="bg-white/10 text-white hover:bg-white hover:text-slate-900 border-white/30 backdrop-blur-md font-bold"
+            variant="green"
+            size="sm"
             icon={<ArrowRight className="w-4 h-4" />}
-            onClick={() => navigate('/dashboard/teacher')}
+            onClick={() => navigate(user?.role === 'PRINCIPAL' ? '/dashboard/principal' : isPrincipalOrAdmin ? '/dashboard/admin' : '/dashboard/teacher')}
           >
-            Go to Teacher Dashboard
+            Back to Dashboard
           </PillButton>
         </div>
       </div>
@@ -378,6 +428,32 @@ export const TeacherAllocationPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleAllocate} className="space-y-6">
+              {isPrincipalOrAdmin && (
+                <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 space-y-2">
+                  <label className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-emerald-600" /> Select Faculty / Teacher to Allocate *
+                  </label>
+                  {teachersList.length === 0 ? (
+                    <p className="text-xs text-amber-700 font-semibold">
+                      No faculty records found yet. Register teachers in Faculty Directory first.
+                    </p>
+                  ) : (
+                    <select
+                      value={selectedTeacherEmail}
+                      onChange={(e) => setSelectedTeacherEmail(e.target.value)}
+                      required
+                      className="w-full px-4 py-2.5 text-xs font-bold rounded-2xl border border-slate-300 focus:outline-none focus:border-emerald-500 bg-white"
+                    >
+                      {teachersList.map((t) => (
+                        <option key={t._id || t.email} value={t.email}>
+                          {t.name} ({t.email}) {t.department ? `— ${t.department}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+
               {/* Step 1: Class Selection */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -580,14 +656,15 @@ export const TeacherAllocationPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Semester / Term</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Exam Term / Cycle</label>
                     <select
                       value={semester}
                       onChange={(e) => setSemester(e.target.value)}
                       className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                     >
-                      <option value="Semester 1">Semester 1</option>
-                      <option value="Semester 2">Semester 2</option>
+                      {examTermOptions.map((term) => (
+                        <option key={term} value={term}>{term}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -650,8 +727,8 @@ export const TeacherAllocationPage: React.FC = () => {
                     : conflictFaculty && !isAllocatedToMe
                     ? `Cannot Allocate (Assigned to ${conflictFaculty.name})`
                     : isAllocatedToMe
-                    ? 'Already Allocated to You'
-                    : `Confirm Allocation for ${user?.name || 'Faculty'}`}
+                    ? `Already Allocated to ${targetTeacherName || 'Selected Faculty'}`
+                    : `Confirm Allocation for ${targetTeacherName || user?.name || 'Faculty'}`}
                 </PillButton>
               </div>
             </form>
@@ -792,16 +869,16 @@ export const TeacherAllocationPage: React.FC = () => {
           </ElevatedCard>
 
           {/* Quick Stats / Info Card */}
-          <ElevatedCard hoverable={false} className="p-5 space-y-3 text-xs bg-gradient-to-br from-slate-900 to-slate-800 text-white">
-            <div className="flex items-center gap-2 text-emerald-400 font-bold">
+          <ElevatedCard hoverable={false} className="p-5 space-y-3 text-xs bg-slate-50 border border-slate-200">
+            <div className="flex items-center gap-2 text-emerald-700 font-bold">
               <Database className="w-4 h-4" /> Live Allocation Sync
             </div>
-            <p className="text-slate-300 text-[11px]">
-              When you confirm an allocation, your teacher record in the database is automatically tagged with this class and section, granting you rights to upload attendance and publish coursework.
+            <p className="text-slate-600 text-[11px]">
+              Confirming an allocation tags the selected faculty member with that class and section in MongoDB, enabling attendance marking, coursework posting, and student leave routing.
             </p>
-            <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px] font-semibold text-slate-400">
-              <span>My Active Allocations:</span>
-              <span className="font-black text-emerald-400 text-sm">{myAllocations.length}</span>
+            <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-500">
+              <span>{isPrincipalOrAdmin ? 'Total Institution Allocations:' : 'My Active Allocations:'}</span>
+              <span className="font-black text-emerald-700 text-sm">{isPrincipalOrAdmin ? allAllocations.length : myAllocations.length}</span>
             </div>
           </ElevatedCard>
         </div>
@@ -904,7 +981,9 @@ export const TeacherAllocationPage: React.FC = () => {
                     <th className="py-2.5 px-4">Assigned Faculty</th>
                     <th className="py-2.5 px-4">Email</th>
                     <th className="py-2.5 px-4">Room</th>
+                    <th className="py-2.5 px-4">Term</th>
                     <th className="py-2.5 px-4">Status</th>
+                    {isPrincipalOrAdmin && <th className="py-2.5 px-4 text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -914,12 +993,24 @@ export const TeacherAllocationPage: React.FC = () => {
                       <td className="py-2.5 px-4"><Badge variant="blue" size="sm">{a.subject}</Badge></td>
                       <td className="py-2.5 px-4 font-semibold text-slate-800">{a.teacherName}</td>
                       <td className="py-2.5 px-4 text-slate-500 font-mono text-[11px]">{a.teacherEmail}</td>
-                      <td className="py-2.5 px-4 text-slate-600">{a.roomNumber}</td>
+                      <td className="py-2.5 px-4 text-slate-600">{a.roomNumber || '-'}</td>
+                      <td className="py-2.5 px-4 text-slate-600">{a.semester || 'Term 1 Exams'}</td>
                       <td className="py-2.5 px-4">
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Allocated
                         </span>
                       </td>
+                      {isPrincipalOrAdmin && (
+                        <td className="py-2.5 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAllocation(a._id, `${a.className} ${a.section} (${a.subject})`)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-800 px-2 py-1 rounded-md hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Release
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

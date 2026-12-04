@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const AttendanceReportPage: React.FC = () => {
   const { user } = useAuth();
@@ -29,7 +30,11 @@ export const AttendanceReportPage: React.FC = () => {
     try {
       if (isStaff) {
         const res = await API.get('/attendance/dates');
-        setDailySessions(res.data?.sessions || []);
+        const sessions = res.data?.sessions || [];
+        setDailySessions(sessions);
+        if (sessions.length > 0) {
+          setExpandedId((prev) => (prev && sessions.some((s: any) => s.id === prev) ? prev : sessions[0].id));
+        }
       } else {
         const res = await API.get('/attendance/my-attendance');
         setMyAttendance(res.data);
@@ -40,6 +45,10 @@ export const AttendanceReportPage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useRealtimeSync(['attendance_updated', 'student_updated'], () => {
+    fetchAttendance();
+  });
 
   useEffect(() => {
     fetchAttendance();
@@ -64,6 +73,7 @@ export const AttendanceReportPage: React.FC = () => {
   const percentage = totalDays > 0 && myAttendance?.percentage != null ? myAttendance.percentage : null;
   const records = myAttendance?.records || [];
 
+  const recordedDates = Array.from(new Set(dailySessions.map((s) => s.date).filter(Boolean)));
   const filteredSessions = dateFilter
     ? dailySessions.filter((s) => s.date === dateFilter)
     : dailySessions;
@@ -80,11 +90,21 @@ export const AttendanceReportPage: React.FC = () => {
               </span>
             </div>
             <p className="text-xs font-semibold text-slate-500 mt-1">
-              Date-by-date completed class attendance records stored in MongoDB
+              Student-wise attendance records displayed by selected date from MongoDB
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs font-bold rounded-full border border-slate-200 bg-white"
+            >
+              <option value="">All Recorded Dates ({recordedDates.length})</option>
+              {recordedDates.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
             <input
               type="date"
               value={dateFilter}
@@ -95,18 +115,38 @@ export const AttendanceReportPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDateFilter('')}
-                className="text-xs font-bold text-emerald-700 hover:underline px-2"
+                className="text-xs font-bold text-emerald-700 hover:underline px-2 cursor-pointer"
               >
-                Clear
+                Show All Dates
               </button>
             )}
           </div>
         </div>
 
+        {recordedDates.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Jump to Date:</span>
+            {recordedDates.slice(0, 8).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDateFilter((prev) => (prev === d ? '' : d))}
+                className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                  dateFilter === d
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        )}
+
         <ElevatedCard
           hoverable={false}
-          title="Completed Daily Attendance by Date"
-          subtitle={`Showing ${filteredSessions.length} completed date session(s)`}
+          title={dateFilter ? `Student Attendance on ${dateFilter}` : 'Completed Daily Attendance by Date'}
+          subtitle={`Showing ${filteredSessions.length} completed class session(s)`}
         >
           {loading ? (
             <div className="py-12 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
@@ -115,12 +155,14 @@ export const AttendanceReportPage: React.FC = () => {
           ) : filteredSessions.length === 0 ? (
             <div className="py-12 text-center space-y-2 text-slate-500">
               <Calendar className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-xs font-semibold text-slate-600">No daily attendance sessions recorded yet.</p>
+              <p className="text-xs font-semibold text-slate-600">
+                {dateFilter ? `No student attendance recorded for ${dateFilter}.` : 'No daily attendance sessions recorded yet.'}
+              </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {filteredSessions.map((session) => {
-                const isExpanded = expandedId === session.id;
+                const isExpanded = Boolean(dateFilter) || expandedId === session.id;
                 return (
                   <div key={session.id} className="rounded-2xl border border-slate-200 overflow-hidden bg-white">
                     <button

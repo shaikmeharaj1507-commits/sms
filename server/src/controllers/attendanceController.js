@@ -3,6 +3,7 @@ const Attendance = require('../models/Attendance');
 const Student = require('../models/Student');
 const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -72,6 +73,12 @@ exports.markClassAttendance = async (req, res, next) => {
       req,
     });
 
+    emitRealtimeEvent({
+      event: 'attendance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
+      data: { date, gradeClass, section },
+    });
+
     res.status(200).json({
       success: true,
       message: `Successfully saved ${savedRecords.length} attendance record(s)!`,
@@ -97,6 +104,12 @@ exports.getClassAttendance = async (req, res, next) => {
     if (studentEmail) query.studentEmail = studentEmail.toLowerCase().trim();
 
     const records = await Attendance.find(query).sort({ date: -1, rollNo: 1, studentName: 1 });
+    emitRealtimeEvent({
+      event: 'attendance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
+      data: { date, gradeClass, section },
+    });
+
     res.status(200).json({ success: true, count: records.length, records });
   } catch (error) {
     next(error);
@@ -162,6 +175,12 @@ exports.getAttendanceDatesSummary = async (req, res, next) => {
       }))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
+    emitRealtimeEvent({
+      event: 'attendance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
+      data: { date, gradeClass, section },
+    });
+
     res.status(200).json({
       success: true,
       count: dailySessions.length,
@@ -211,6 +230,12 @@ exports.getMyAttendance = async (req, res, next) => {
     const absentCount = records.filter(r => r.status === 'Absent').length;
 
     const percentage = totalDays > 0 ? Number((((presentCount + lateCount) / totalDays) * 100).toFixed(1)) : null;
+
+    emitRealtimeEvent({
+      event: 'attendance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
+      data: { date, gradeClass, section },
+    });
 
     res.status(200).json({
       success: true,

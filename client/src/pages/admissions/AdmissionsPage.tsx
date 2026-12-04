@@ -9,10 +9,8 @@ import {
   Loader2,
   UserPlus,
   Trash2,
-  Calendar,
   CheckCircle2,
-  AlertCircle,
-  X
+  AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
 
@@ -21,19 +19,10 @@ export const AdmissionsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [applications, setApplications] = useState<any[]>([]);
-  const [stats, setStats] = useState({ total: 0, accepted: 0, interviews: 0, underReview: 0 });
+  const [stats, setStats] = useState({ total: 0, accepted: 0, underReview: 0 });
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
-  // Schedule Interview Modal state
-  const [interviewApp, setInterviewApp] = useState<any | null>(null);
-  const [interviewForm, setInterviewForm] = useState({
-    interviewDate: new Date().toISOString().split('T')[0],
-    interviewTime: '10:30 AM',
-    interviewMode: 'In-Person (Campus Admissions Office)',
-    interviewNotes: '',
-  });
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setFeedback({ type, message });
@@ -58,35 +47,6 @@ export const AdmissionsPage: React.FC = () => {
   useEffect(() => {
     fetchAdmissions();
   }, []);
-
-  const handleOpenInterviewModal = (app: any) => {
-    setInterviewApp(app);
-    setInterviewForm({
-      interviewDate: app.interviewDate || new Date().toISOString().split('T')[0],
-      interviewTime: app.interviewTime || '10:30 AM',
-      interviewMode: app.interviewMode || 'In-Person (Campus Admissions Office)',
-      interviewNotes: app.interviewNotes || '',
-    });
-  };
-
-  const handleConfirmInterview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!interviewApp) return;
-    setUpdatingId(interviewApp._id);
-    try {
-      const res = await API.put(`/admissions/${interviewApp._id}/status`, {
-        status: 'INTERVIEW_SCHEDULED',
-        ...interviewForm,
-      });
-      showToast(res.data?.message || 'Interview scheduled successfully!');
-      setInterviewApp(null);
-      await fetchAdmissions();
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to schedule interview.', 'error');
-    } finally {
-      setUpdatingId(null);
-    }
-  };
 
   const handleAcceptAndEnroll = async (app: any) => {
     setUpdatingId(app._id);
@@ -161,7 +121,7 @@ export const AdmissionsPage: React.FC = () => {
       </div>
 
       {/* Live KPI Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">Total Applications</span>
           <p className="text-2xl font-black text-slate-900 mt-1">{stats.total} Received</p>
@@ -172,12 +132,6 @@ export const AdmissionsPage: React.FC = () => {
           <span className="text-xs font-bold text-slate-500 uppercase">Offers Accepted</span>
           <p className="text-2xl font-black text-emerald-600 mt-1">{stats.accepted} Students</p>
           <span className="text-[11px] font-semibold text-slate-400 mt-0.5 block">Enrollment confirmed</span>
-        </ElevatedCard>
-
-        <ElevatedCard hoverable={false} className="p-5">
-          <span className="text-xs font-bold text-slate-500 uppercase">Interviews Scheduled</span>
-          <p className="text-2xl font-black text-blue-600 mt-1">{stats.interviews} Applicants</p>
-          <span className="text-[11px] font-semibold text-blue-600 mt-0.5 block">Scheduled evaluations</span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
@@ -208,7 +162,6 @@ export const AdmissionsPage: React.FC = () => {
           >
             <option value="ALL">All Application Statuses</option>
             <option value="UNDER_REVIEW">Under Review</option>
-            <option value="INTERVIEW_SCHEDULED">Interview Scheduled</option>
             <option value="OFFER_ACCEPTED">Offer Accepted</option>
             <option value="REJECTED">Rejected</option>
           </select>
@@ -270,18 +223,6 @@ export const AdmissionsPage: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        {app.status === 'UNDER_REVIEW' && (
-                          <PillButton
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={updatingId === app._id}
-                            icon={<Calendar className="w-3 h-3" />}
-                            onClick={() => handleOpenInterviewModal(app)}
-                          >
-                            Schedule Interview
-                          </PillButton>
-                        )}
                         {app.status !== 'OFFER_ACCEPTED' ? (
                           <PillButton
                             type="button"
@@ -312,88 +253,6 @@ export const AdmissionsPage: React.FC = () => {
           </div>
         )}
       </ElevatedCard>
-
-      {/* Schedule Interview Modal */}
-      {interviewApp && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-black text-slate-900">Schedule Admission Interview</h3>
-                <p className="text-xs text-slate-500">
-                  Applicant: <strong>{interviewApp.applicantName}</strong> ({interviewApp.applicationId})
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setInterviewApp(null)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmInterview} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Interview Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={interviewForm.interviewDate}
-                    onChange={(e) => setInterviewForm({ ...interviewForm, interviewDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Time Slot *</label>
-                  <input
-                    type="text"
-                    required
-                    value={interviewForm.interviewTime}
-                    onChange={(e) => setInterviewForm({ ...interviewForm, interviewTime: e.target.value })}
-                    placeholder="e.g. 10:30 AM"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Mode / Venue</label>
-                <select
-                  value={interviewForm.interviewMode}
-                  onChange={(e) => setInterviewForm({ ...interviewForm, interviewMode: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
-                >
-                  <option value="In-Person (Campus Admissions Office)">In-Person (Campus Admissions Office)</option>
-                  <option value="Video Conference (Online)">Video Conference (Online)</option>
-                  <option value="Principal Interaction Desk">Principal Interaction Desk</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Instructions / Notes</label>
-                <textarea
-                  rows={2}
-                  value={interviewForm.interviewNotes}
-                  onChange={(e) => setInterviewForm({ ...interviewForm, interviewNotes: e.target.value })}
-                  placeholder="Carry original marksheets and parent ID proof..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <PillButton type="button" variant="outline" size="sm" onClick={() => setInterviewApp(null)}>
-                  Cancel
-                </PillButton>
-                <PillButton type="submit" variant="green" size="sm" disabled={updatingId === interviewApp._id}>
-                  {updatingId === interviewApp._id ? 'Saving...' : 'Confirm Schedule'}
-                </PillButton>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

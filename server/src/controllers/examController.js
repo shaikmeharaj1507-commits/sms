@@ -1,6 +1,7 @@
 const Exam = require('../models/Exam');
 const ExamResult = require('../models/ExamResult');
 const { logAudit } = require('../utils/auditLogger');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 exports.getExams = async (req, res, next) => {
   try {
@@ -13,7 +14,38 @@ exports.getExams = async (req, res, next) => {
 
 exports.createExam = async (req, res, next) => {
   try {
-    const { term, subject, gradeClass, date, room, totalMarks, status } = req.body;
+    const { term, subject, gradeClass, date, room, totalMarks, status, entries } = req.body;
+
+    if (Array.isArray(entries) && entries.length > 0) {
+      if (!term || !gradeClass) {
+        return res.status(400).json({ success: false, message: 'Exam term and class/section are required.' });
+      }
+      const validDocs = entries
+        .filter((e) => e && String(e.subject || '').trim() && String(e.date || '').trim())
+        .map((e) => ({
+          term: String(term).trim(),
+          subject: String(e.subject).trim(),
+          gradeClass: String(gradeClass).trim(),
+          date: String(e.date).trim(),
+          room: String(e.room !== undefined ? e.room : (room || 'Hall A')).trim(),
+          totalMarks: Number(e.totalMarks !== undefined ? e.totalMarks : totalMarks) || 100,
+          status: status || 'Scheduled',
+        }));
+
+      if (validDocs.length === 0) {
+        return res.status(400).json({ success: false, message: 'Please provide at least one subject with an exam date.' });
+      }
+
+      const createdExams = await Exam.insertMany(validDocs);
+      emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { term, gradeClass, count: createdExams.length } });
+      return res.status(201).json({
+        success: true,
+        message: `Scheduled ${createdExams.length} subject examination(s) for ${term} (${gradeClass})!`,
+        count: createdExams.length,
+        data: createdExams,
+      });
+    }
+
     if (!term || !subject || !gradeClass || !date) {
       return res.status(400).json({ success: false, message: 'Exam term, subject, class, and date are required.' });
     }
@@ -26,7 +58,30 @@ exports.createExam = async (req, res, next) => {
       totalMarks: Number(totalMarks) || 100,
       status: status || 'Scheduled',
     });
+    emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { examId: exam._id } });
     res.status(201).json({ success: true, message: `Exam for "${exam.subject}" scheduled successfully!`, data: exam });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateExam = async (req, res, next) => {
+  try {
+    const { term, subject, gradeClass, date, room, totalMarks, status } = req.body;
+    const exam = await Exam.findById(req.params.id);
+    if (!exam) return res.status(404).json({ success: false, message: 'Exam not found.' });
+
+    if (term !== undefined) exam.term = String(term).trim();
+    if (subject !== undefined) exam.subject = String(subject).trim();
+    if (gradeClass !== undefined) exam.gradeClass = String(gradeClass).trim();
+    if (date !== undefined) exam.date = String(date).trim();
+    if (room !== undefined) exam.room = String(room).trim();
+    if (totalMarks !== undefined) exam.totalMarks = Number(totalMarks) || 100;
+    if (status !== undefined) exam.status = status;
+
+    await exam.save();
+    emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { examId: exam._id } });
+    res.status(200).json({ success: true, message: `Exam "${exam.subject}" updated successfully!`, data: exam });
   } catch (err) {
     next(err);
   }
@@ -36,6 +91,7 @@ exports.deleteExam = async (req, res, next) => {
   try {
     const exam = await Exam.findByIdAndDelete(req.params.id);
     if (!exam) return res.status(404).json({ success: false, message: 'Exam not found.' });
+    emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { examId: exam._id, deleted: true } });
     res.status(200).json({ success: true, message: 'Exam removed successfully.' });
   } catch (err) {
     next(err);

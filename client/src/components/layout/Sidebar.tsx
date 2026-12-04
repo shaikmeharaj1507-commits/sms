@@ -219,7 +219,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Students Directory', path: '/students', icon: Users },
     { label: 'Faculty Directory', path: '/faculty', icon: GraduationCap },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: UserCheck },
-    { label: 'Academic Oversight', path: '/academics/classes', icon: BookOpen },
     { label: 'Daily Attendance Logs', path: '/attendance/report', icon: CheckSquare },
     { label: 'Timetable Matrix', path: '/timetable/class', icon: Calendar },
     { label: 'Examinations & Results', path: '/exams', icon: FileSearch },

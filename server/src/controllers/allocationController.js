@@ -39,17 +39,18 @@ exports.getMetadata = async (req, res) => {
     const classMap = new Map();
     dbClasses.forEach((cls) => {
       const grade = String(cls.grade || '').trim();
-      if (!grade || /grade\s*11|class\s*11/i.test(grade)) return;
+      if (!grade || /^(grade|class)\s*-?\s*11\b|^11$/i.test(grade) || /grade\s*-?\s*11|class\s*-?\s*11/i.test(grade)) return;
       if (!classMap.has(grade)) classMap.set(grade, new Set());
-      const sec = String(cls.section || 'A').trim();
-      const formattedSec = /^section\s+/i.test(sec) ? sec : `Section ${sec}`;
+      const rawSec = String(cls.section || 'A').trim();
+      const cleanedSec = rawSec.replace(/^section\s*/i, '').trim().toUpperCase() || 'A';
+      const formattedSec = `Section ${cleanedSec}`;
       classMap.get(grade).add(formattedSec);
     });
 
     const classes = Array.from(classMap.entries()).map(([className, secSet]) => ({
       className,
       totalSections: secSet.size,
-      sections: Array.from(secSet),
+      sections: Array.from(secSet).sort(),
     }));
 
     const standardSubjects = Array.from(
@@ -62,7 +63,7 @@ exports.getMetadata = async (req, res) => {
         classes,
         standardSubjects,
         academicYears,
-        semesters: ['Semester 1', 'Semester 2'],
+        semesters: ['Term 1 Exams', 'Half Yearly Exams', 'Term 2 Exams', 'Annual Exams'],
       },
     });
   } catch (err) {
@@ -155,11 +156,14 @@ exports.createAllocation = async (req, res, next) => {
       });
     }
 
-    // Determine teacher details from authenticated user or body
-    let teacherEmail = req.user?.email || reqEmail;
+    // Determine teacher details: Principal/Admin can allocate any selected teacher; Teacher allocates self
+    const isPrincipalOrAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'].includes(
+      String(req.user?.role || '').toUpperCase()
+    );
+    let teacherEmail = isPrincipalOrAdmin && reqEmail ? reqEmail : (reqEmail || req.user?.email);
     let teacherName = reqName;
     let teacherId = reqTeacherId;
-    let department = reqDept || 'Science & Mathematics';
+    let department = reqDept || 'General Academics';
 
     if (!teacherEmail) {
       return res.status(400).json({
@@ -173,9 +177,9 @@ exports.createAllocation = async (req, res, next) => {
     if (teacherDoc) {
       teacherName = teacherName || teacherDoc.name;
       teacherId = teacherId || teacherDoc.teacherId;
-      department = department || teacherDoc.department;
+      department = teacherDoc.department || department;
     } else {
-      teacherName = teacherName || req.user?.firstName ? `${req.user.firstName} ${req.user.lastName || ''}`.trim() : 'Faculty Member';
+      teacherName = teacherName || req.user?.name || 'Faculty Member';
       teacherId = teacherId || `TCH-${Date.now().toString().slice(-4)}`;
     }
 
