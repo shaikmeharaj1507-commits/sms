@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const transportController = require('../controllers/transportController');
 const { protect, authorize } = require('../middleware/authMiddleware');
-router.use(protect);
+const { requireFeature } = require('../middleware/featureMiddleware');
+router.use(protect, requireFeature('TRANSPORT'));
 
 router.get('/dashboard', transportController.getTransportDashboard);
 router.get('/routes', transportController.getRoutes);

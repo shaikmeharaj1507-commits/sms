@@ -4,13 +4,19 @@ import { PillButton } from '../../components/ui/PillButton';
 import { ArrowLeft, CheckCircle2, User, Mail, Phone, BookOpen, MapPin, Bus, Home, Save, AlertCircle, Lock, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
 
 export const StudentRegisterPage: React.FC = () => {
   const navigate = useNavigate();
+  const { institution } = useAuth();
+  const gradeRangeMeta = getGradeRangeMeta(institution?.gradeRange);
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [studentPassword, setStudentPassword] = useState('');
-  const [gradeClass, setGradeClass] = useState('');
+  const [gradeClass, setGradeClass] = useState(allowedGrades[0] || 'Grade 1');
   const [section, setSection] = useState('A');
   const [rollNo, setRollNo] = useState('');
   const [parentName, setParentName] = useState('');
@@ -25,17 +31,26 @@ export const StudentRegisterPage: React.FC = () => {
   const [hostelRoom, setHostelRoom] = useState('');
   const [transportRoutes, setTransportRoutes] = useState<any[]>([]);
   const [hostelBlocks, setHostelBlocks] = useState<string[]>([]);
-  const [classGrades, setClassGrades] = useState<string[]>([]);
+  const [classGrades, setClassGrades] = useState<string[]>(allowedGrades);
+  const [quotaReached, setQuotaReached] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setClassGrades(allowedGrades);
+    if (!gradeClass && allowedGrades.length > 0) {
+      setGradeClass(allowedGrades[0]);
+    }
+  }, [institution?.gradeRange]);
 
   useEffect(() => {
     Promise.allSettled([
       API.get('/transport/routes'),
       API.get('/hostel/rooms'),
       API.get('/academics/classes'),
-    ]).then(([rRes, hRes, cRes]) => {
+      API.get('/students'),
+    ]).then(([rRes, hRes, cRes, sRes]) => {
       if (rRes.status === 'fulfilled') {
         setTransportRoutes(rRes.value.data?.routes || []);
       }
@@ -44,9 +59,17 @@ export const StudentRegisterPage: React.FC = () => {
         setHostelBlocks(Array.from(new Set(rooms.map((rm: any) => rm.blockName).filter(Boolean))));
       }
       if (cRes.status === 'fulfilled') {
-        const cls = cRes.value.data?.data || cRes.value.data?.classes || [];
-        const grades = Array.from(new Set(cls.map((c: any) => c.grade).filter(Boolean))) as string[];
-        if (grades.length > 0) setClassGrades(grades);
+        const apiAllowed = cRes.value.data?.allowedGrades;
+        if (Array.isArray(apiAllowed) && apiAllowed.length > 0) {
+          setClassGrades(apiAllowed);
+        }
+      }
+      if (sRes.status === 'fulfilled' && sRes.value.data?.quota) {
+        const q = sRes.value.data.quota;
+        if (q.currentStudents >= q.studentLimit) {
+          setQuotaReached(true);
+          setError(`Student plan limit reached (${q.currentStudents}/${q.studentLimit} under ${q.planName}). Request a seat extension from Super Admin.`);
+        }
       }
     });
   }, []);
@@ -163,24 +186,29 @@ export const StudentRegisterPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Class / Grade</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Class / Grade ({gradeRangeMeta.shortLabel})</label>
               <div className="relative">
                 <BookOpen className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
+                <select
                   required
-                  list="grade-options"
-                  placeholder="e.g. Grade 10"
                   value={gradeClass}
                   onChange={(e) => setGradeClass(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white"
-                />
-                <datalist id="grade-options">
-                  {classGrades.filter((c) => !/grade\s*11|class\s*11/i.test(c)).map((g) => (
-                    <option key={g} value={g} />
+                  className="w-full pl-10 pr-4 py-2.5 text-xs font-bold rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white"
+                >
+                  {classGrades.map((g) => (
+                    <option key={g} value={g}>{g}</option>
                   ))}
-                </datalist>
+                </select>
               </div>
+              {quotaReached && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/communication/platform-notices')}
+                  className="mt-1.5 text-[11px] font-bold text-rose-700 hover:underline cursor-pointer"
+                >
+                  Request Student Limit Extension from Super Admin →
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">

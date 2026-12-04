@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/adminController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requireFeature } = require('../middleware/featureMiddleware');
 
 const ADMIN_ROLES = ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'];
 
@@ -16,6 +17,7 @@ router.get('/search', adminController.globalSearch);
 // 3. Role & User Management
 router.get('/users', authorize(...ADMIN_ROLES), adminController.getUsers);
 router.post('/users', authorize(...ADMIN_ROLES), adminController.createUser);
+router.put('/users/:id/account-approval', authorize('INSTITUTION_ADMIN'), adminController.reviewUserAccount);
 router.put('/users/:id/role', authorize(...ADMIN_ROLES), adminController.updateUserRole);
 router.put('/users/:id/status', authorize(...ADMIN_ROLES), adminController.toggleUserStatus);
 router.put('/users/:id/reset-password', authorize(...ADMIN_ROLES), adminController.resetUserPassword);
@@ -41,7 +43,7 @@ router.put('/settings', authorize('INSTITUTION_ADMIN', 'ADMIN'), adminController
 router.get('/academics', authorize(...ADMIN_ROLES, 'TEACHER'), adminController.getAcademicOverview);
 
 // 8. System Audit Logs & Analytics Studio
-router.get('/audit-logs', authorize(...ADMIN_ROLES), adminController.getAuditLogs);
-router.get('/analytics', authorize(...ADMIN_ROLES, 'ACCOUNTANT'), adminController.getAnalytics);
+router.get('/audit-logs', requireFeature('AUDIT_LOGS'), authorize(...ADMIN_ROLES), adminController.getAuditLogs);
+router.get('/analytics', requireFeature('REPORTS_ANALYTICS'), authorize(...ADMIN_ROLES, 'ACCOUNTANT'), adminController.getAnalytics);
 
 module.exports = router;

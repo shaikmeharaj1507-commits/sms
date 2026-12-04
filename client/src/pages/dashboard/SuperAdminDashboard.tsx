@@ -21,9 +21,12 @@ import {
   IndianRupee,
   Eye,
   Lock,
+  SlidersHorizontal,
 } from 'lucide-react';
 import API from '../../services/api';
 import { compressLogoFileToDataUrl } from '../../utils/imageUpload';
+import { FEATURE_CATALOG, type FeatureKey } from '../../utils/planEntitlements';
+import { GRADE_RANGE_OPTIONS, getGradeRangeMeta, type GradeRangeCode } from '../../utils/gradeConfig';
 
 interface PlanRow {
   _id: string;
@@ -48,6 +51,7 @@ interface InstitutionRow {
   name: string;
   code: string;
   type: 'SCHOOL' | 'COLLEGE';
+  gradeRange?: GradeRangeCode;
   address?: string;
   phone?: string;
   email?: string;
@@ -77,6 +81,22 @@ interface InstitutionRow {
     logo?: string;
     academicYear?: string;
     currencySymbol?: string;
+    gradeRange?: GradeRangeCode;
+  };
+  entitlements?: {
+    planCode: string;
+    planName: string;
+    baseStudentLimit: number;
+    extraStudentQuota: number;
+    customStudentLimit?: number | null;
+    studentLimit: number;
+    baseStaffLimit: number;
+    extraStaffQuota: number;
+    customStaffLimit?: number | null;
+    staffLimit: number;
+    planFeatures: string[];
+    unlockedFeatures: string[];
+    enabledFeatures: string[];
   };
 }
 
@@ -100,6 +120,7 @@ export const SuperAdminDashboard: React.FC = () => {
     name: '',
     code: '',
     type: 'SCHOOL' as 'SCHOOL' | 'COLLEGE',
+    gradeRange: '1-10' as GradeRangeCode,
     email: '',
     phone: '',
     address: '',
@@ -110,6 +131,16 @@ export const SuperAdminDashboard: React.FC = () => {
     amountPaid: '',
     paymentReference: '',
   });
+
+  // Institution Quota & Feature Entitlements modal
+  const [entitlementModalInst, setEntitlementModalInst] = useState<InstitutionRow | null>(null);
+  const [entitlementForm, setEntitlementForm] = useState({
+    extraStudentQuota: '0',
+    customStudentLimit: '',
+    extraStaffQuota: '0',
+    unlockedFeatures: [] as FeatureKey[],
+  });
+  const [savingEntitlements, setSavingEntitlements] = useState(false);
 
   // Record Subscription Payment modal
   const [payModalInst, setPayModalInst] = useState<InstitutionRow | null>(null);
@@ -200,6 +231,7 @@ export const SuperAdminDashboard: React.FC = () => {
       name: '',
       code: '',
       type: 'SCHOOL',
+      gradeRange: '1-10',
       email: '',
       phone: '',
       address: '',
@@ -308,6 +340,51 @@ export const SuperAdminDashboard: React.FC = () => {
       showToast(err.response?.data?.message || 'Failed to record payment.', 'error');
     } finally {
       setSubmittingPay(false);
+    }
+  };
+
+  const openEntitlementModal = (inst: InstitutionRow) => {
+    setEntitlementModalInst(inst);
+    setEntitlementForm({
+      extraStudentQuota: String(inst.entitlements?.extraStudentQuota ?? 0),
+      customStudentLimit:
+        inst.entitlements?.customStudentLimit !== null && inst.entitlements?.customStudentLimit !== undefined
+          ? String(inst.entitlements.customStudentLimit)
+          : '',
+      extraStaffQuota: String(inst.entitlements?.extraStaffQuota ?? 0),
+      unlockedFeatures: (inst.entitlements?.unlockedFeatures || []) as FeatureKey[],
+    });
+  };
+
+  const handleToggleUnlockedFeature = (key: FeatureKey) => {
+    setEntitlementForm((prev) => ({
+      ...prev,
+      unlockedFeatures: prev.unlockedFeatures.includes(key)
+        ? prev.unlockedFeatures.filter((f) => f !== key)
+        : [...prev.unlockedFeatures, key],
+    }));
+  };
+
+  const handleSaveEntitlements = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!entitlementModalInst) return;
+    setSavingEntitlements(true);
+    try {
+      const res = await API.patch(`/institutions/${entitlementModalInst._id}/entitlements`, {
+        extraStudentQuota: Number(entitlementForm.extraStudentQuota) || 0,
+        customStudentLimit: entitlementForm.customStudentLimit.trim()
+          ? Number(entitlementForm.customStudentLimit)
+          : null,
+        extraStaffQuota: Number(entitlementForm.extraStaffQuota) || 0,
+        unlockedFeatures: entitlementForm.unlockedFeatures,
+      });
+      showToast(res.data?.message || 'Institution limits & features updated!');
+      setEntitlementModalInst(null);
+      await fetchPlatformData();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to update institution entitlements.', 'error');
+    } finally {
+      setSavingEntitlements(false);
     }
   };
 
@@ -542,7 +619,8 @@ export const SuperAdminDashboard: React.FC = () => {
                             <div className="min-w-0">
                               <p className="font-bold text-slate-900 truncate">{inst.name}</p>
                               <p className="text-[11px] text-slate-500 truncate">
-                                {inst.studentCount ?? 0} students • {inst.teacherCount ?? 0} faculty
+                                {inst.studentCount ?? 0} / {inst.entitlements?.studentLimit ?? 300} students •{' '}
+                                {inst.teacherCount ?? 0} faculty • {getGradeRangeMeta(inst.gradeRange).shortLabel}
                               </p>
                             </div>
                           </div>
@@ -592,6 +670,13 @@ export const SuperAdminDashboard: React.FC = () => {
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] cursor-pointer"
                             >
                               <CreditCard className="w-3.5 h-3.5" /> Pay/Plan
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEntitlementModal(inst)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px] cursor-pointer"
+                            >
+                              <SlidersHorizontal className="w-3.5 h-3.5" /> Limits
                             </button>
                             <button
                               type="button"
@@ -1066,7 +1151,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Institution Type</label>
                   <select
@@ -1076,6 +1161,20 @@ export const SuperAdminDashboard: React.FC = () => {
                   >
                     <option value="SCHOOL">School</option>
                     <option value="COLLEGE">College</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">School Grade Range</label>
+                  <select
+                    value={instForm.gradeRange}
+                    onChange={(e) => setInstForm({ ...instForm, gradeRange: e.target.value as GradeRangeCode })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                  >
+                    {GRADE_RANGE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.shortLabel}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -1155,6 +1254,116 @@ export const SuperAdminDashboard: React.FC = () => {
                 </button>
                 <PillButton type="submit" variant="green" size="sm" disabled={submittingInst}>
                   {submittingInst ? 'Saving...' : editingInst ? 'Save Institution Changes' : 'Create Institution'}
+                </PillButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Institution Limits & Feature Access Modal */}
+      {entitlementModalInst && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 my-8 border border-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div>
+                <h2 className="text-base font-black text-slate-900">
+                  Extend Limits &amp; Features — {entitlementModalInst.name}
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Plan: {entitlementModalInst.entitlements?.planName || 'Starter'} • Current Students:{' '}
+                  {entitlementModalInst.studentCount ?? 0} / {entitlementModalInst.entitlements?.studentLimit ?? 300}
+                </p>
+              </div>
+              <button type="button" onClick={() => setEntitlementModalInst(null)} className="p-2 rounded-full hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEntitlements} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Extra Student Seats (+)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={entitlementForm.extraStudentQuota}
+                    onChange={(e) => setEntitlementForm({ ...entitlementForm, extraStudentQuota: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    Base: {entitlementModalInst.entitlements?.baseStudentLimit ?? 300}
+                  </p>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Custom Limit Override</label>
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="Auto (Base + Extra)"
+                    value={entitlementForm.customStudentLimit}
+                    onChange={(e) => setEntitlementForm({ ...entitlementForm, customStudentLimit: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Extra Staff Seats (+)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={entitlementForm.extraStaffQuota}
+                    onChange={(e) => setEntitlementForm({ ...entitlementForm, extraStaffQuota: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <p className="font-bold text-slate-800">
+                  Unlock Extra Modules for This School Only
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {FEATURE_CATALOG.map((feat) => {
+                    const includedInPlan = entitlementModalInst.entitlements?.planFeatures?.includes(feat.key);
+                    const checked = includedInPlan || entitlementForm.unlockedFeatures.includes(feat.key);
+                    return (
+                      <label
+                        key={feat.key}
+                        className={`flex items-start gap-2 p-2.5 rounded-xl border text-[11px] ${
+                          includedInPlan
+                            ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900 cursor-default'
+                            : 'bg-slate-50 border-slate-200 text-slate-800 cursor-pointer hover:bg-slate-100'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={Boolean(includedInPlan)}
+                          checked={Boolean(checked)}
+                          onChange={() => handleToggleUnlockedFeature(feat.key)}
+                          className="mt-0.5 rounded"
+                        />
+                        <span>
+                          <strong className="block">{feat.label}</strong>
+                          <span className="text-[10px] text-slate-500">
+                            {includedInPlan ? 'Included in active plan' : feat.description}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEntitlementModalInst(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <PillButton type="submit" variant="green" size="sm" disabled={savingEntitlements}>
+                  {savingEntitlements ? 'Saving...' : 'Apply to This School'}
                 </PillButton>
               </div>
             </form>

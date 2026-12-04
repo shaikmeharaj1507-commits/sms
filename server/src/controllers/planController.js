@@ -1,6 +1,7 @@
 const SubscriptionPlan = require('../models/SubscriptionPlan');
 const { realtimeEmitter } = require('../utils/realtimeEvents');
 const { logAudit } = require('../utils/auditLogger');
+const { getDefaultFeaturesForPlanCode, ALL_FEATURE_KEYS } = require('../utils/planEntitlements');
 
 const DEFAULT_PLANS = [
   {
@@ -14,12 +15,12 @@ const DEFAULT_PLANS = [
     includedStudents: 300,
     includedStaff: 35,
     extraPerStudentMonthly: 12,
+    allowedFeatures: getDefaultFeaturesForPlanCode('STARTER'),
     features: [
       'Up to 300 Students & 35 Staff included',
-      'All 9 Role Portals (Web & Mobile)',
-      'Attendance, Timetable & Report Cards',
-      'Custom School Logo on Fee Receipts',
-      'Parent & Student Live Alerts',
+      'Core Academics, Attendance, Timetable & Exams',
+      'Fee Invoicing & Custom School Logo Receipts',
+      'Parent Approvals & Live Notice Board',
     ],
     badgeText: 'For New Schools',
     isPopular: false,
@@ -30,16 +31,17 @@ const DEFAULT_PLANS = [
     name: 'Growth Campus',
     code: 'GROWTH',
     tagline: 'Complete ERP suite with Finance, Library & Hostel',
-    description: 'Full campus automation with library circulation, hostel management, transport routes, and analytics.',
+    description: 'Full campus automation with library circulation, hostel management, transport routes, and document vault.',
     monthlyPrice: 6999,
     yearlyPrice: 67190,
     currencySymbol: '₹',
     includedStudents: 1200,
     includedStaff: 120,
     extraPerStudentMonthly: 9,
+    allowedFeatures: getDefaultFeaturesForPlanCode('GROWTH'),
     features: [
       'Up to 1,200 Students & 120 Staff included',
-      'Full Fee Ledger, Scholarships & Expense Audit',
+      'Everything in Starter + Expenses & Scholarships',
       'Library Circulation, Hostel & Mess Management',
       'Transport Fleet & Route Tracking',
       'Verified Document Vault & Certificates',
@@ -53,17 +55,18 @@ const DEFAULT_PLANS = [
     name: 'Enterprise Multi-Campus',
     code: 'ENTERPRISE',
     tagline: 'High-scale institutions & multi-school trusts',
-    description: 'Unlimited module automation, priority cloud SLA, custom branding, and dedicated onboarding support.',
+    description: 'All modules unlocked with Executive MIS Analytics, Audit Logs, priority cloud SLA, and dedicated onboarding.',
     monthlyPrice: 14999,
     yearlyPrice: 143990,
     currencySymbol: '₹',
     includedStudents: 5000,
     includedStaff: 450,
     extraPerStudentMonthly: 6,
+    allowedFeatures: [...ALL_FEATURE_KEYS],
     features: [
       'Up to 5,000 Students & 450 Staff included',
+      'All Modules Unlocked (MIS Reports & Audit Logs)',
       'Dedicated Multi-Tenant Data Isolation',
-      'Real-Time Financial & Academic MIS Reports',
       'Priority Support & Custom Domain Ready',
       'Full Export & Automated Cloud Backups',
     ],
@@ -186,6 +189,9 @@ exports.createPlan = async (req, res, next) => {
         : typeof features === 'string'
         ? features.split('\n').map((f) => f.trim()).filter(Boolean)
         : [],
+      allowedFeatures: Array.isArray(req.body.allowedFeatures) && req.body.allowedFeatures.length > 0
+        ? req.body.allowedFeatures.map((f) => String(f).trim().toUpperCase())
+        : getDefaultFeaturesForPlanCode(code),
       badgeText: badgeText ? String(badgeText).trim() : '',
       isPopular: Boolean(isPopular),
       isActive: isActive !== false,
@@ -257,6 +263,10 @@ exports.updatePlan = async (req, res, next) => {
             .split('\n')
             .map((f) => f.trim())
             .filter(Boolean);
+    }
+
+    if (Array.isArray(req.body.allowedFeatures)) {
+      plan.allowedFeatures = req.body.allowedFeatures.map((f) => String(f).trim().toUpperCase());
     }
 
     await plan.save();

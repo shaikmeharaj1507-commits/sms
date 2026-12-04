@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/layout/Layout';
+import { FeatureGate } from './components/ui/FeatureGate';
 
 // Module 1: Auth Views
 import { LoginPage } from './pages/auth/LoginPage';
@@ -174,7 +175,11 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     return <Navigate to="/" replace />;
   }
 
-  return <Layout user={user} onLogout={logout}>{children}</Layout>;
+  return (
+    <Layout user={user} onLogout={logout}>
+      <FeatureGate>{children}</FeatureGate>
+    </Layout>
+  );
 };
 
 export const AppContent: React.FC = () => {

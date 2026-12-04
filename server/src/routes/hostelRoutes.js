@@ -1,5 +1,6 @@
 const express = require('express');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requireFeature } = require('../middleware/featureMiddleware');
 const {
   getDashboardStats,
   getResidents,
@@ -34,7 +35,7 @@ const {
 const router = express.Router();
 const WARDEN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'];
 
-router.use(protect);
+router.use(protect, requireFeature('HOSTEL'));
 
 // 1. Dashboard
 router.get('/dashboard', authorize(...WARDEN_ROLES), getDashboardStats);

@@ -23,16 +23,25 @@ import {
 import API from '../../services/api';
 import { compressLogoFileToDataUrl } from '../../utils/imageUpload';
 import { useAuth } from '../../context/AuthContext';
+import { getGradeRangeMeta } from '../../utils/gradeConfig';
 
 interface SettingsState {
   institutionName: string;
   institutionCode: string;
+  gradeRange: string;
   logo: string;
   affiliation: string;
+  establishedYear: string;
+  about: string;
   principalName: string;
+  principalEmail: string;
+  principalPhone: string;
   contactEmail: string;
   contactPhone: string;
   address: string;
+  city: string;
+  state: string;
+  pincode: string;
   website: string;
   academicYear: string;
   currencySymbol: string;
@@ -45,7 +54,7 @@ interface SettingsState {
 }
 
 export const InstitutionSettingsPage: React.FC = () => {
-  const { updateInstitutionBranding } = useAuth();
+  const { institution, updateInstitutionBranding } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -55,12 +64,20 @@ export const InstitutionSettingsPage: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>({
     institutionName: '',
     institutionCode: '',
+    gradeRange: institution?.gradeRange || '1-10',
     logo: '',
     affiliation: '',
+    establishedYear: '',
+    about: '',
     principalName: '',
+    principalEmail: '',
+    principalPhone: '',
     contactEmail: '',
     contactPhone: '',
     address: '',
+    city: '',
+    state: '',
+    pincode: '',
     website: '',
     academicYear: defaultAcademicYear,
     currencySymbol: '₹',
@@ -75,12 +92,20 @@ export const InstitutionSettingsPage: React.FC = () => {
   const mapServerData = (d: any): SettingsState => ({
     institutionName: d.institutionName || '',
     institutionCode: d.institutionCode || '',
+    gradeRange: d.gradeRange || institution?.gradeRange || '1-10',
     logo: d.logo || '',
     affiliation: d.affiliation || '',
+    establishedYear: d.establishedYear || '',
+    about: d.about || '',
     principalName: d.principalName || '',
+    principalEmail: d.principalEmail || '',
+    principalPhone: d.principalPhone || '',
     contactEmail: d.contactEmail || '',
     contactPhone: d.contactPhone || '',
     address: d.address || '',
+    city: d.city || '',
+    state: d.state || '',
+    pincode: d.pincode || '',
     website: d.website || '',
     academicYear: d.academicYear || defaultAcademicYear,
     currencySymbol: d.currencySymbol || '₹',
@@ -306,10 +331,10 @@ export const InstitutionSettingsPage: React.FC = () => {
               </div>
             </div>
           </ElevatedCard>
-          {/* Card 1: Identity & Campus Profile */}
+          {/* Card 1: Identity, Address & Principal Details */}
           <ElevatedCard
-            title="Institutional Identity & Campus Profile"
-            subtitle="Official institutional naming, codes, principal particulars, and contact details"
+            title="School Identity, Address &amp; Principal Details"
+            subtitle="Complete school profile, postal address, and Principal contact particulars"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs mt-2">
               <div>
@@ -326,26 +351,24 @@ export const InstitutionSettingsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Institution Identifier Code</label>
-                <input
-                  type="text"
-                  required
-                  value={settings.institutionCode}
-                  onChange={(e) => setSettings({ ...settings, institutionCode: e.target.value })}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Principal / Head Name</label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">School Code</label>
                   <input
                     type="text"
-                    value={settings.principalName}
-                    onChange={(e) => setSettings({ ...settings, principalName: e.target.value })}
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                    required
+                    value={settings.institutionCode}
+                    onChange={(e) => setSettings({ ...settings, institutionCode: e.target.value })}
+                    className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Grade Scope (Locked)</label>
+                  <input
+                    type="text"
+                    disabled
+                    value={getGradeRangeMeta(settings.gradeRange).shortLabel}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 font-bold"
                   />
                 </div>
               </div>
@@ -356,9 +379,58 @@ export const InstitutionSettingsPage: React.FC = () => {
                   <Award className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="text"
+                    placeholder="e.g. CBSE / ICSE / State Board"
                     value={settings.affiliation}
                     onChange={(e) => setSettings({ ...settings, affiliation: e.target.value })}
                     className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Established Year</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 2005"
+                  value={settings.establishedYear}
+                  onChange={(e) => setSettings({ ...settings, establishedYear: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Principal Full Name *</label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="e.g. Dr. Meenakshi Rao"
+                    value={settings.principalName}
+                    onChange={(e) => setSettings({ ...settings, principalName: e.target.value })}
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Principal Email</label>
+                  <input
+                    type="email"
+                    placeholder="principal@school.edu"
+                    value={settings.principalEmail}
+                    onChange={(e) => setSettings({ ...settings, principalEmail: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Principal Phone</label>
+                  <input
+                    type="tel"
+                    placeholder="+91 98765 00001"
+                    value={settings.principalPhone}
+                    onChange={(e) => setSettings({ ...settings, principalPhone: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
@@ -405,7 +477,7 @@ export const InstitutionSettingsPage: React.FC = () => {
               </div>
 
               <div className="md:col-span-2">
-                <label className="block font-bold text-slate-700 mb-1">Registered Campus Address</label>
+                <label className="block font-bold text-slate-700 mb-1">Registered Campus Street Address *</label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
                   <textarea
@@ -416,6 +488,50 @@ export const InstitutionSettingsPage: React.FC = () => {
                     className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
+              </div>
+
+              <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">City</label>
+                  <input
+                    type="text"
+                    placeholder="City"
+                    value={settings.city}
+                    onChange={(e) => setSettings({ ...settings, city: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">State</label>
+                  <input
+                    type="text"
+                    placeholder="State"
+                    value={settings.state}
+                    onChange={(e) => setSettings({ ...settings, state: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">PIN Code</label>
+                  <input
+                    type="text"
+                    placeholder="PIN Code"
+                    value={settings.pincode}
+                    onChange={(e) => setSettings({ ...settings, pincode: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">School Overview / Vision Information</label>
+                <textarea
+                  rows={2}
+                  placeholder="Brief school overview, motto, or statutory notes..."
+                  value={settings.about}
+                  onChange={(e) => setSettings({ ...settings, about: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                />
               </div>
             </div>
           </ElevatedCard>

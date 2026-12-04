@@ -14,42 +14,61 @@ import {
   AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
 
 export const FacultyRegisterPage: React.FC = () => {
   const navigate = useNavigate();
+  const { institution } = useAuth();
+  const gradeRangeMeta = getGradeRangeMeta(institution?.gradeRange);
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
+  const defaultClassSample = `${allowedGrades[0] || 'Grade 1'}-A`;
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [department, setDepartment] = useState('Computer Science');
-  const [designation, setDesignation] = useState('Senior Faculty');
+  const [department, setDepartment] = useState('Mathematics');
+  const [designation, setDesignation] = useState('Subject Teacher');
   const [status, setStatus] = useState('Active');
-  const [assignedClassesInput, setAssignedClassesInput] = useState('Grade 10-A, Grade 12-A');
+  const [assignedClassesInput, setAssignedClassesInput] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  const departments = [
+  const subjectAreas = [
     'Mathematics',
+    'Science',
+    'English',
+    'Social Studies',
     'Computer Science',
-    'Physics',
-    'Chemistry',
-    'Biology',
-    'English Literature',
-    'Social Sciences',
-    'Commerce & Economics',
+    'Hindi / Languages',
+    'Environmental Studies',
     'Physical Education',
+    'Arts & Music',
   ];
 
   const designations = [
-    'Senior Professor',
-    'Professor',
-    'Associate Professor',
-    'Assistant Professor',
-    'Senior Faculty',
-    'Lecturer',
+    'Subject Teacher',
+    'Class Teacher',
+    'Senior Teacher',
+    'TGT (Trained Graduate Teacher)',
+    'PRT (Primary Teacher)',
     'Lab Instructor',
+    'Sports Coach',
   ];
+
+  const toggleSuggestedClass = (label: string) => {
+    const existing = assignedClassesInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (existing.includes(label)) {
+      setAssignedClassesInput(existing.filter((x) => x !== label).join(', '));
+    } else {
+      setAssignedClassesInput([...existing, label].join(', '));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +115,7 @@ export const FacultyRegisterPage: React.FC = () => {
           </button>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Onboard Faculty Member</h1>
           <p className="text-xs font-semibold text-slate-500 mt-0.5">
-            Register teacher identity, academic stream, and assigned class loads
+            Register teacher identity, primary teaching subject, and assigned classes ({gradeRangeMeta.shortLabel})
           </p>
         </div>
       </div>
@@ -149,7 +168,7 @@ export const FacultyRegisterPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Academic Stream</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Primary Teaching Subject</label>
               <div className="relative">
                 <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <select
@@ -157,7 +176,7 @@ export const FacultyRegisterPage: React.FC = () => {
                   onChange={(e) => setDepartment(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white"
                 >
-                  {departments.map((d) => (
+                  {subjectAreas.map((d) => (
                     <option key={d} value={d}>{d}</option>
                   ))}
                 </select>
@@ -210,16 +229,41 @@ export const FacultyRegisterPage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Assigned Classes / Batches (Comma Separated)
+              Assigned Classes / Sections ({gradeRangeMeta.shortLabel}, Comma Separated)
             </label>
             <input
               type="text"
               value={assignedClassesInput}
               onChange={(e) => setAssignedClassesInput(e.target.value)}
-              placeholder="Grade 10-A, Grade 12-A"
+              placeholder={`e.g. ${defaultClassSample}`}
               className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white"
             />
-            <p className="text-[11px] text-slate-400 mt-1">Specify which sections this faculty member instructs.</p>
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {allowedGrades.map((g) => {
+                const label = `${g}-A`;
+                const active = assignedClassesInput
+                  .split(',')
+                  .map((s) => s.trim())
+                  .includes(label);
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => toggleSuggestedClass(label)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    + {label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Click classes within your school&apos;s configured {gradeRangeMeta.shortLabel} range or enter sections like {defaultClassSample}.
+            </p>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">

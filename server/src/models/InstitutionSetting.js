@@ -25,7 +25,20 @@ const institutionSettingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    gradeRange: {
+      type: String,
+      enum: ['1-10', '1-5', '5-10'],
+      default: '1-10',
+    },
     principalName: {
+      type: String,
+      default: '',
+    },
+    principalEmail: {
+      type: String,
+      default: '',
+    },
+    principalPhone: {
       type: String,
       default: '',
     },
@@ -38,6 +51,26 @@ const institutionSettingSchema = new mongoose.Schema(
       default: '',
     },
     address: {
+      type: String,
+      default: '',
+    },
+    city: {
+      type: String,
+      default: '',
+    },
+    state: {
+      type: String,
+      default: '',
+    },
+    pincode: {
+      type: String,
+      default: '',
+    },
+    establishedYear: {
+      type: String,
+      default: '',
+    },
+    about: {
       type: String,
       default: '',
     },

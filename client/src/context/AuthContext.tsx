@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { InstitutionBranding, User, UserRole } from '../types';
-import API, { refreshWebSession, setAccessToken } from '../services/api';
+import API, { apiBaseURL, refreshWebSession, setAccessToken } from '../services/api';
 
 interface RegisterPayload {
   name: string;
@@ -11,6 +11,7 @@ interface RegisterPayload {
   institutionCode?: string;
   institutionId?: string;
   institutionName?: string;
+  gradeRange?: '1-10' | '1-5' | '5-10';
   planCode?: string;
   billingCycle?: 'MONTHLY' | 'YEARLY';
   setupKey?: string;
@@ -18,6 +19,7 @@ interface RegisterPayload {
 
 interface RegisterResult {
   pendingActivation?: boolean;
+  pendingApproval?: boolean;
   message?: string;
 }
 
@@ -31,6 +33,7 @@ interface AuthContextType {
   registerUser: (data: RegisterPayload) => Promise<RegisterResult>;
   updateUser: (updatedFields: Partial<User>) => void;
   updateInstitutionBranding: (branding: Partial<InstitutionBranding>) => void;
+  refreshInstitutionProfile: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -120,6 +123,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('eduos_institution_settings_updated', onSettingsUpdated);
   }, [institution]);
 
+  const refreshInstitutionProfile = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await API.get('/auth/me');
+      if (res.data?.user) {
+        setUser(res.data.user);
+        localStorage.setItem('user', JSON.stringify(res.data.user));
+      }
+      if (res.data?.institution || res.data?.user?.institution) {
+        persistBranding(res.data.institution || res.data.user?.institution || null);
+      }
+    } catch {
+      // Ignore silent refresh error
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || !user || user.role === 'SUPER_ADMIN') return;
+    const streamUrl = `${apiBaseURL.replace(/\/+$/, '')}/realtime/stream?token=${encodeURIComponent(token)}`;
+    const es = new EventSource(streamUrl);
+    es.onmessage = (evt) => {
+      try {
+        const parsed = JSON.parse(evt.data);
+        if (parsed?.event === 'entitlements_updated') {
+          if (!parsed.institutionId || String(parsed.institutionId) === String(user.institutionId || '')) {
+            void refreshInstitutionProfile();
+          }
+        }
+      } catch {
+        // Ignore keepalive chunks
+      }
+    };
+    const onFocus = () => void refreshInstitutionProfile();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      es.close();
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [token, user?.institutionId, user?.role, refreshInstitutionProfile]);
+
   const login = async (email: string, password: string, portal?: string) => {
     localStorage.removeItem('super_admin_institution_id');
     const res = await API.post('/auth/login', { email, password, portal });
@@ -139,10 +182,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const registerUser = async (data: RegisterPayload): Promise<RegisterResult> => {
     localStorage.removeItem('super_admin_institution_id');
     const res = await API.post('/auth/register', data);
-    if (res.data?.pendingActivation || !res.data?.token) {
+    if (res.data?.pendingActivation || res.data?.pendingApproval || !res.data?.token) {
       return {
-        pendingActivation: true,
-        message: res.data?.message || 'Registration submitted. Pending Super Admin activation.',
+        pendingActivation: Boolean(res.data?.pendingActivation),
+        pendingApproval: Boolean(res.data?.pendingApproval),
+        message: res.data?.message || 'Registration submitted for institution approval.',
       };
     }
 
@@ -206,6 +250,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         registerUser,
         updateUser,
         updateInstitutionBranding,
+        refreshInstitutionProfile,
         logout,
       }}
     >

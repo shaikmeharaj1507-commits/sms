@@ -9,16 +9,40 @@ export type UserRole =
   | 'LIBRARIAN'
   | 'WARDEN';
 
+export interface InstitutionEntitlements {
+  planCode: string;
+  planName: string;
+  baseStudentLimit: number;
+  extraStudentQuota: number;
+  customStudentLimit?: number | null;
+  studentLimit: number;
+  baseStaffLimit: number;
+  extraStaffQuota: number;
+  customStaffLimit?: number | null;
+  staffLimit: number;
+  planFeatures: string[];
+  unlockedFeatures: string[];
+  enabledFeatures: string[];
+}
+
 export interface InstitutionBranding {
   _id?: string | null;
   institutionId?: string | null;
   name: string;
   code: string;
   type?: 'SCHOOL' | 'COLLEGE';
+  gradeRange?: '1-10' | '1-5' | '5-10';
   logo?: string;
   affiliation?: string;
   principalName?: string;
+  principalEmail?: string;
+  principalPhone?: string;
   address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  establishedYear?: string;
+  about?: string;
   phone?: string;
   email?: string;
   website?: string;
@@ -27,6 +51,7 @@ export interface InstitutionBranding {
   receiptFooterNote?: string;
   signatureLabel?: string;
   isActive?: boolean;
+  entitlements?: InstitutionEntitlements | null;
 }
 
 export interface User {
@@ -41,6 +66,7 @@ export interface User {
   studentEmail?: string;
   studentType?: 'Day Scholar' | 'Hostel';
   isActive: boolean;
+  accountApprovalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
   createdAt?: string;
 }
 

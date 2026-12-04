@@ -60,6 +60,10 @@ const subscriptionPlanSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    allowedFeatures: {
+      type: [String],
+      default: [],
+    },
     badgeText: {
       type: String,
       default: '',

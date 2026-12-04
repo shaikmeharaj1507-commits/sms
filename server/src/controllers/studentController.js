@@ -8,6 +8,9 @@ const HostelAllocation = require('../models/HostelAllocation');
 const HostelRoom = require('../models/HostelRoom');
 const TeacherAllocation = require('../models/TeacherAllocation');
 const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
+const { checkStudentQuota } = require('../middleware/featureMiddleware');
+const { isGradeWithinRange, getBoundsForGradeRange } = require('../utils/gradeScope');
+const { getTenantId } = require('../utils/tenantScope');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
@@ -267,10 +270,12 @@ exports.getStudents = async (req, res, next) => {
       };
     });
 
+    const quota = await checkStudentQuota(getTenantId(req) || req.user?.institutionId);
     const response = {
       success: true,
       count: enrichedStudents.length,
       students: enrichedStudents,
+      quota,
     };
     if (usePagination) {
       response.pagination = {
@@ -325,6 +330,15 @@ exports.getMyProfile = async (req, res, next) => {
     let student = resolved;
     const userEmail = (req.user?.email || '').toLowerCase().trim();
     if (!student && req.user?.role === 'STUDENT') {
+      const quota = await checkStudentQuota(req.tenantId || req.user.institutionId);
+      if (!quota.allowed) {
+        return res.status(403).json({
+          success: false,
+          code: 'STUDENT_LIMIT_REACHED',
+          quota,
+          message: `Student capacity reached (${quota.currentStudents}/${quota.studentLimit}). Contact your institution admin to request a limit extension.`,
+        });
+      }
       const count = await Student.countDocuments();
       const uniqueSuffix = Date.now().toString().slice(-4);
       student = await Student.create({
@@ -380,6 +394,15 @@ exports.updateMyProfile = async (req, res, next) => {
 
     let student = resolved;
     if (!student && req.user?.role === 'STUDENT') {
+      const quota = await checkStudentQuota(req.tenantId || req.user.institutionId);
+      if (!quota.allowed) {
+        return res.status(403).json({
+          success: false,
+          code: 'STUDENT_LIMIT_REACHED',
+          quota,
+          message: `Student capacity reached (${quota.currentStudents}/${quota.studentLimit}). Contact your institution admin to request a limit extension.`,
+        });
+      }
       const count = await Student.countDocuments();
       const uniqueSuffix = Date.now().toString().slice(-4);
       student = await Student.create({
@@ -666,6 +689,25 @@ exports.createStudent = async (req, res, next) => {
       if (clashPar && clashPar.institutionId && req.tenantId && String(clashPar.institutionId) !== String(req.tenantId)) {
         return res.status(400).json({ success: false, message: `Parent email ${normalizedParentEmail} is already registered with another institution.` });
       }
+    }
+
+    const targetInstId = getTenantId(req) || req.user?.institutionId;
+    const quota = await checkStudentQuota(targetInstId);
+    if (!quota.allowed) {
+      return res.status(403).json({
+        success: false,
+        code: 'STUDENT_LIMIT_REACHED',
+        quota,
+        message: `Student enrollment limit reached (${quota.currentStudents}/${quota.studentLimit} under ${quota.planName}). Please send a limit extension request to Platform Super Admin.`,
+      });
+    }
+
+    if (gradeClass && req.institution?.gradeRange && !isGradeWithinRange(gradeClass, req.institution.gradeRange)) {
+      const bounds = getBoundsForGradeRange(req.institution.gradeRange);
+      return res.status(400).json({
+        success: false,
+        message: `Grade '${gradeClass}' is outside your institution's configured ${bounds.label} (${bounds.min} to ${bounds.max}).`,
+      });
     }
 
     const count = await Student.countDocuments();

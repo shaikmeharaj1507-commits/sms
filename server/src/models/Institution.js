@@ -18,11 +18,21 @@ const institutionSchema = new mongoose.Schema({
     enum: ['SCHOOL', 'COLLEGE'],
     default: 'SCHOOL',
   },
+  gradeRange: {
+    type: String,
+    enum: ['1-10', '1-5', '5-10'],
+    default: '1-10',
+  },
   address: { type: String, default: '' },
   phone: { type: String, default: '' },
   email: { type: String, default: '' },
   website: { type: String, default: '' },
   affiliation: { type: String, default: '' },
+  principalName: { type: String, default: '' },
+  principalEmail: { type: String, default: '' },
+  principalPhone: { type: String, default: '' },
+  establishedYear: { type: String, default: '' },
+  about: { type: String, default: '' },
   logo: { type: String, default: '' },
   isActive: {
     type: Boolean,
@@ -77,6 +87,28 @@ const institutionSchema = new mongoose.Schema({
   subscriptionEndDate: {
     type: Date,
     default: null,
+  },
+  extraStudentQuota: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  customStudentLimit: {
+    type: Number,
+    default: null,
+  },
+  extraStaffQuota: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  customStaffLimit: {
+    type: Number,
+    default: null,
+  },
+  unlockedFeatures: {
+    type: [String],
+    default: [],
   },
 }, { timestamps: true });
 

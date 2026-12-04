@@ -18,8 +18,8 @@ import { Badge } from '../../components/ui/Badge';
 import { PillButton } from '../../components/ui/PillButton';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
 
-const ELIGIBLE_GRADES = ['Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'];
 const MAX_SECTION_CAPACITY = 50;
 
 const indexToAlphabet = (index: number): string => {
@@ -44,10 +44,12 @@ interface SectionDraftRow {
 }
 
 export const ClassListPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, institution } = useAuth();
   const canManageSections = ['TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'].includes(
     user?.role || ''
   );
+  const gradeRangeMeta = getGradeRangeMeta(institution?.gradeRange);
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
 
   const [classes, setClasses] = useState<any[]>([]);
   const [allocations, setAllocations] = useState<any[]>([]);
@@ -55,9 +57,9 @@ export const ClassListPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [gradeFilter, setGradeFilter] = useState<string>('ALL');
 
-  // Strength-based Section Builder state (exclusively Class 5 to Class 10, max 50 seats/section)
+  // Strength-based Section Builder state (locked to institution grade range, max 50 seats/section)
   const [showBuilder, setShowBuilder] = useState(false);
-  const [selectedGrade, setSelectedGrade] = useState<string>('Grade 5');
+  const [selectedGrade, setSelectedGrade] = useState<string>(() => allowedGrades[0] || 'Grade 1');
   const [strength, setStrength] = useState<string>('120');
   const [sectionDrafts, setSectionDrafts] = useState<SectionDraftRow[]>([]);
   const [savingSections, setSavingSections] = useState(false);
@@ -89,7 +91,7 @@ export const ClassListPage: React.FC = () => {
       ]);
       if (clsRes.status === 'fulfilled') {
         const clsList = clsRes.value.data?.data || clsRes.value.data?.classes || [];
-        setClasses(clsList.filter((c: any) => !/(11|XI)/i.test(String(c.grade || ''))));
+        setClasses(clsList);
       }
       if (allocRes.status === 'fulfilled') {
         setAllocations(allocRes.value.data?.data || []);
@@ -128,7 +130,7 @@ export const ClassListPage: React.FC = () => {
 
   const generateDraftRows = useCallback(
     (gradeLabel: string, count: number) => {
-      const gradeNum = extractGradeNumber(gradeLabel) || 5;
+      const gradeNum = extractGradeNumber(gradeLabel) || gradeRangeMeta.min;
       const used = new Set(
         classes
           .filter((c) => extractGradeNumber(c.grade) === gradeNum)
@@ -162,7 +164,7 @@ export const ClassListPage: React.FC = () => {
   }, [showBuilder, selectedGrade, requiredSectionsCount, generateDraftRows]);
 
   const handleAddExtraDraftSection = () => {
-    const gradeNum = extractGradeNumber(selectedGrade) || 5;
+    const gradeNum = extractGradeNumber(selectedGrade) || gradeRangeMeta.min;
     const used = new Set([
       ...existingAlphaSet,
       ...sectionDrafts.map((d) => String(d.section || '').trim().toUpperCase()),
@@ -205,8 +207,8 @@ export const ClassListPage: React.FC = () => {
 
   const handleCreateSectionsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ELIGIBLE_GRADES.includes(selectedGrade)) {
-      notify('error', 'Sections can only be generated for Class 5 to Class 10 students.');
+    if (!allowedGrades.includes(selectedGrade)) {
+      notify('error', `Sections can only be generated for ${gradeRangeMeta.label} in this institution.`);
       return;
     }
     if (numericStrength < 1) {
@@ -313,10 +315,10 @@ export const ClassListPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Class Sections (5th–10th) & Academic Allocations
+            Class Sections &amp; Academic Allocations
           </h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Create alphabet-named sections by student strength (50 students max per section for Classes 5 to 10)
+            Create alphabet-named sections by student strength (50 seats max per section for {gradeRangeMeta.shortLabel})
           </p>
         </div>
 
@@ -332,7 +334,7 @@ export const ClassListPage: React.FC = () => {
         )}
       </div>
 
-      {/* Strength-Based Alphabet Section Builder (Classes 5-10 Only, Capacity 50 per Section) */}
+      {/* Strength-Based Alphabet Section Builder */}
       {canManageSections && showBuilder && (
         <ElevatedCard
           hoverable={false}
@@ -346,7 +348,7 @@ export const ClassListPage: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="text-sm font-black text-slate-900">
-                    Class 5th–10th Strength-Based Section Creator
+                    Strength-Based Class Section Creator ({gradeRangeMeta.shortLabel})
                   </h2>
                   <p className="text-[11px] font-semibold text-slate-500">
                     Strict cap: 50 students per section • Custom Alphabet naming (A, B, C…)
@@ -359,14 +361,14 @@ export const ClassListPage: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Target Class (5th to 10th Only)
+                  Target Class ({gradeRangeMeta.shortLabel})
                 </label>
                 <select
                   value={selectedGrade}
                   onChange={(e) => setSelectedGrade(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-800 focus:outline-none focus:border-emerald-500"
                 >
-                  {ELIGIBLE_GRADES.map((g) => (
+                  {allowedGrades.map((g) => (
                     <option key={g} value={g}>
                       {g}
                     </option>
@@ -519,7 +521,7 @@ export const ClassListPage: React.FC = () => {
       {/* Institutional Classes & Sections Grid */}
       <ElevatedCard
         title="Active Class Sections"
-        subtitle="Real-time seat utilization (maximum 50 students per section in Grades 5–10)"
+        subtitle={`Real-time seat utilization (maximum 50 students per section for ${gradeRangeMeta.shortLabel})`}
         action={
           <select
             value={gradeFilter}
@@ -527,7 +529,7 @@ export const ClassListPage: React.FC = () => {
             className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:border-emerald-500"
           >
             <option value="ALL">All Classes ({classes.length})</option>
-            {ELIGIBLE_GRADES.map((g) => (
+            {allowedGrades.map((g) => (
               <option key={g} value={g}>
                 {g}
               </option>
@@ -543,7 +545,7 @@ export const ClassListPage: React.FC = () => {
           <div className="py-12 text-center space-y-2">
             <Building2 className="w-10 h-10 text-slate-300 mx-auto" />
             <p className="text-xs font-bold text-slate-500">
-              No class sections found. Click &quot;Create Sections by Strength&quot; to set up sections for Class 5 to 10.
+              No class sections found. Click &quot;Create Sections by Strength&quot; to set up sections for {gradeRangeMeta.shortLabel}.
             </p>
           </div>
         ) : (

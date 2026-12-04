@@ -64,6 +64,7 @@ export const RegisterPage: React.FC = () => {
   );
   const [institutionCode, setInstitutionCode] = useState('');
   const [newSchoolName, setNewSchoolName] = useState('');
+  const [gradeRange, setGradeRange] = useState<'1-10' | '1-5' | '5-10'>('1-10');
   const [planCode, setPlanCode] = useState(initialPlanParam || 'GROWTH');
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'YEARLY'>(initialCycleParam);
   const [setupKey, setSetupKey] = useState('');
@@ -175,15 +176,16 @@ export const RegisterPage: React.FC = () => {
         phone: phone.trim(),
         institutionCode: role === 'SUPER_ADMIN' ? undefined : institutionCode.trim().toUpperCase(),
         institutionName: role === 'INSTITUTION_ADMIN' ? newSchoolName.trim() : undefined,
+        gradeRange: role === 'INSTITUTION_ADMIN' ? gradeRange : undefined,
         planCode: role === 'INSTITUTION_ADMIN' ? planCode : undefined,
         billingCycle: role === 'INSTITUTION_ADMIN' ? billingCycle : undefined,
         setupKey: setupKey.trim() || undefined,
       });
 
-      if (result?.pendingActivation) {
+      if (result?.pendingActivation || result?.pendingApproval) {
         setPendingNotice(
           result.message ||
-            'School & Admin account registered! Pending Super Admin payment verification & access activation.'
+            'Your account request was submitted. You can sign in after your Institution Administrator approves it.'
         );
         return;
       }
@@ -252,12 +254,18 @@ export const RegisterPage: React.FC = () => {
           <div className="flex items-center justify-between mb-6 pb-3 border-b border-slate-100">
             <div>
               <h2 className="text-base font-bold text-slate-800">Account Registration</h2>
-              <p className="text-xs text-slate-500">Select your role and institution particulars</p>
+              <p className="text-xs text-slate-500">Choose a role and select the institution you are joining</p>
             </div>
             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">
               <UserPlus className="w-3 h-3 text-blue-600" /> 9 Roles
             </span>
           </div>
+
+          {isCampusRole && (
+            <div className="mb-5 p-3 rounded-xl bg-blue-50 border border-blue-100 text-[11px] leading-relaxed text-blue-900">
+              Request an account here for review by your selected institution, or ask your Institution Administrator to create it directly.
+            </div>
+          )}
 
           {error && (
             <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
@@ -268,7 +276,9 @@ export const RegisterPage: React.FC = () => {
           {pendingNotice ? (
             <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
               <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-              <h3 className="text-sm font-black text-emerald-900">School Registration Submitted</h3>
+              <h3 className="text-sm font-black text-emerald-900">
+                {role === 'INSTITUTION_ADMIN' ? 'School Registration Submitted' : 'Account Request Submitted'}
+              </h3>
               <p className="text-xs text-emerald-800 leading-relaxed font-medium">{pendingNotice}</p>
               <div className="pt-2 flex justify-center gap-2">
                 <Link
@@ -364,6 +374,21 @@ export const RegisterPage: React.FC = () => {
                       onChange={(e) => handleCodeChange(e.target.value)}
                       className="w-full px-3.5 py-2 text-xs font-bold font-mono uppercase rounded-full border border-emerald-200 bg-white focus:outline-none focus:border-emerald-500"
                     />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-emerald-900">
+                      School Class / Grade Scope (Constant Across All Roles)
+                    </label>
+                    <select
+                      value={gradeRange}
+                      onChange={(e) => setGradeRange(e.target.value as '1-10' | '1-5' | '5-10')}
+                      className="w-full px-3.5 py-2 text-xs font-bold rounded-full border border-emerald-200 bg-white focus:outline-none focus:border-emerald-500"
+                    >
+                      <option value="1-10">Grades 1st to 10th (Complete School)</option>
+                      <option value="1-5">Grades 1st to 5th (Primary School)</option>
+                      <option value="5-10">Grades 5th to 10th (Secondary School)</option>
+                    </select>
                   </div>
 
                   {publicPlans.length > 0 && (

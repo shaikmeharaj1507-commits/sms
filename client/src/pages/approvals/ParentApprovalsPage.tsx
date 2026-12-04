@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { AnimatedKpiContainer } from '../../components/ui/AnimatedKpiContainer';
+import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { Badge } from '../../components/ui/Badge';
 import { PillButton } from '../../components/ui/PillButton';
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
+import { useAuth } from '../../context/AuthContext';
 
 interface ParentRequestItem {
   _id: string;
@@ -63,6 +64,7 @@ interface StudentOption {
 }
 
 export const ParentApprovalsPage: React.FC = () => {
+  const { institution } = useAuth();
   const [parents, setParents] = useState<ParentRequestItem[]>([]);
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [summary, setSummary] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 });
@@ -183,7 +185,7 @@ export const ParentApprovalsPage: React.FC = () => {
             )}
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Review newly registered parent profiles, verify child link, and approve or reject portal visit access in real time
+            {institution?.name ? `${institution.name} (${institution.code})` : 'Your Institution'} — Review registered parents for your school only and link them to verified students
           </p>
         </div>
 
@@ -214,56 +216,44 @@ export const ParentApprovalsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Animated KPI Summary Row */}
+      {/* Consistent KPI Stat Cards matching project design */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <AnimatedKpiContainer
-          title="Pending Parent Requests"
-          numericValue={summary.pending}
-          icon={<Clock className="w-6 h-6" />}
-          subtitle="Waiting for Principal / Admin"
-          badgeText={summary.pending > 0 ? 'Notification Active' : 'All Clear'}
-          theme="amber"
-          loading={loading}
-          delayIndex={0}
-          progressPercent={summary.total > 0 ? Math.round((summary.pending / summary.total) * 100) : 0}
-          onClick={() => setStatusFilter('PENDING')}
-        />
-        <AnimatedKpiContainer
-          title="Approved Parent Access"
-          numericValue={summary.approved}
-          icon={<UserCheck className="w-6 h-6" />}
-          subtitle="Linked to verified child"
-          badgeText="Active Portal"
-          theme="emerald"
-          loading={loading}
-          delayIndex={1}
-          progressPercent={summary.total > 0 ? Math.round((summary.approved / summary.total) * 100) : 0}
-          onClick={() => setStatusFilter('APPROVED')}
-        />
-        <AnimatedKpiContainer
-          title="Rejected Requests"
-          numericValue={summary.rejected}
-          icon={<UserX className="w-6 h-6" />}
-          subtitle="Declined website visits"
-          badgeText="Restricted"
-          theme="rose"
-          loading={loading}
-          delayIndex={2}
-          progressPercent={summary.total > 0 ? Math.round((summary.rejected / summary.total) * 100) : 0}
-          onClick={() => setStatusFilter('REJECTED')}
-        />
-        <AnimatedKpiContainer
-          title="Total Parent Profiles"
-          numericValue={summary.total}
-          icon={<Users className="w-6 h-6" />}
-          subtitle="Registered guardian accounts"
-          badgeText="Live Registry"
-          theme="blue"
-          loading={loading}
-          delayIndex={3}
-          progressPercent={100}
-          onClick={() => setStatusFilter('ALL')}
-        />
+        <div onClick={() => setStatusFilter('PENDING')} className="cursor-pointer">
+          <StatCard
+            title="Pending Requests"
+            value={loading ? '...' : String(summary.pending)}
+            icon={<Clock className="w-6 h-6" />}
+            badgeText={summary.pending > 0 ? 'Action Needed' : 'Clear'}
+            colorScheme="amber"
+          />
+        </div>
+        <div onClick={() => setStatusFilter('APPROVED')} className="cursor-pointer">
+          <StatCard
+            title="Approved Parents"
+            value={loading ? '...' : String(summary.approved)}
+            icon={<UserCheck className="w-6 h-6" />}
+            badgeText="Verified Link"
+            colorScheme="green"
+          />
+        </div>
+        <div onClick={() => setStatusFilter('REJECTED')} className="cursor-pointer">
+          <StatCard
+            title="Rejected Requests"
+            value={loading ? '...' : String(summary.rejected)}
+            icon={<UserX className="w-6 h-6" />}
+            badgeText="Restricted"
+            colorScheme="indigo"
+          />
+        </div>
+        <div onClick={() => setStatusFilter('ALL')} className="cursor-pointer">
+          <StatCard
+            title="Total Parents"
+            value={loading ? '...' : String(summary.total)}
+            icon={<Users className="w-6 h-6" />}
+            badgeText="School Registry"
+            colorScheme="blue"
+          />
+        </div>
       </div>
 
       {/* Live Pending Notification Banner */}
@@ -342,7 +332,7 @@ export const ParentApprovalsPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
             {filteredParents.map((parent) => {
               const isBusy = processingId === parent._id;
               const selectedStudentId =
@@ -354,12 +344,25 @@ export const ParentApprovalsPage: React.FC = () => {
               return (
                 <div
                   key={parent._id}
-                  className="p-5 hover:bg-slate-50/70 transition-colors flex flex-col xl:flex-row xl:items-center justify-between gap-4"
+                  className="p-5 rounded-2xl border border-slate-200/80 bg-white hover:border-emerald-300 shadow-xs transition-all flex flex-col justify-between gap-4"
                 >
-                  {/* Parent Profile Info */}
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-black text-slate-900">{parent.name}</h3>
+                  {/* Card Header: Parent Profile & Status */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 font-black flex items-center justify-center shrink-0 text-sm">
+                          {parent.name?.charAt(0)?.toUpperCase() || 'P'}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-black text-slate-900 truncate">{parent.name}</h3>
+                          {parent.createdAt && (
+                            <p className="text-[10px] font-semibold text-slate-400">
+                              Registered {new Date(parent.createdAt).toLocaleDateString()}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
                       <Badge
                         variant={
                           parent.approvalStatus === 'APPROVED'
@@ -371,35 +374,32 @@ export const ParentApprovalsPage: React.FC = () => {
                         size="sm"
                       >
                         {parent.approvalStatus === 'APPROVED'
-                          ? 'Approved Visit'
+                          ? 'Approved'
                           : parent.approvalStatus === 'REJECTED'
                           ? 'Rejected'
                           : 'Waiting Approval'}
                       </Badge>
-                      {parent.createdAt && (
-                        <span className="text-[10px] font-semibold text-slate-400">
-                          Registered {new Date(parent.createdAt).toLocaleDateString()}
-                        </span>
-                      )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-                      <span className="inline-flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 pt-1">
+                      <span className="inline-flex items-center gap-1.5">
                         <Mail className="w-3.5 h-3.5 text-slate-400" /> {parent.email}
                       </span>
                       {parent.phone && (
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1.5">
                           <Phone className="w-3.5 h-3.5 text-slate-400" /> {parent.phone}
                         </span>
                       )}
                     </div>
 
                     {parent.linkedStudentId && (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
-                        <GraduationCap className="w-3.5 h-3.5" />
-                        Linked Child: {parent.linkedStudentId.name} ({parent.linkedStudentId.gradeClass}
-                        {parent.linkedStudentId.section ? `-${parent.linkedStudentId.section}` : ''}, Roll #
-                        {parent.linkedStudentId.rollNo || 'N/A'})
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
+                        <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Linked Child: {parent.linkedStudentId.name} ({parent.linkedStudentId.gradeClass}
+                          {parent.linkedStudentId.section ? `-${parent.linkedStudentId.section}` : ''}, Roll #
+                          {parent.linkedStudentId.rollNo || 'N/A'})
+                        </span>
                       </div>
                     )}
 
@@ -411,47 +411,49 @@ export const ParentApprovalsPage: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Child Verification Selector + Decision Controls */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
-                    <select
-                      value={selectedStudentId}
-                      onChange={(e) =>
-                        setSelectedStudents((prev) => ({ ...prev, [parent._id]: e.target.value }))
-                      }
-                      className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 min-w-[230px] focus:outline-none focus:border-emerald-500"
-                    >
-                      <option value="">Select Child to Link...</option>
-                      {students.map((s) => (
-                        <option key={s._id} value={s._id}>
-                          {s.name} ({s.gradeClass || 'Class'}{s.section ? `-${s.section}` : ''}, Roll #{s.rollNo || 'N/A'})
-                        </option>
-                      ))}
-                    </select>
+                  {/* Card Footer: Child Verification & Action Controls */}
+                  <div className="pt-3 border-t border-slate-100 space-y-2.5 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <select
+                        value={selectedStudentId}
+                        onChange={(e) =>
+                          setSelectedStudents((prev) => ({ ...prev, [parent._id]: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 font-bold text-slate-700 focus:outline-none focus:border-emerald-500"
+                      >
+                        <option value="">Select Child to Link...</option>
+                        {students.map((s) => (
+                          <option key={s._id} value={s._id}>
+                            {s.name} ({s.gradeClass || 'Class'}{s.section ? `-${s.section}` : ''}, Roll #{s.rollNo || 'N/A'})
+                          </option>
+                        ))}
+                      </select>
 
-                    <input
-                      type="text"
-                      placeholder="Optional remark..."
-                      value={remarksMap[parent._id] ?? ''}
-                      onChange={(e) =>
-                        setRemarksMap((prev) => ({ ...prev, [parent._id]: e.target.value }))
-                      }
-                      className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 w-full sm:w-44 focus:outline-none focus:border-blue-500"
-                    />
+                      <input
+                        type="text"
+                        placeholder="Optional approval remark..."
+                        value={remarksMap[parent._id] ?? ''}
+                        onChange={(e) =>
+                          setRemarksMap((prev) => ({ ...prev, [parent._id]: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-end gap-2">
                       {parent.approvalStatus !== 'APPROVED' && (
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleDecision(parent, 'APPROVE')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           {isBusy ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           )}
-                          Approve
+                          Approve Parent
                         </button>
                       )}
 
@@ -460,7 +462,7 @@ export const ParentApprovalsPage: React.FC = () => {
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleDecision(parent, 'REJECT')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           Reject

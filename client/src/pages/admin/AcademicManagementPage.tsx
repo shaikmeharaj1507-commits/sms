@@ -14,13 +14,18 @@ import {
   Loader2
 } from 'lucide-react';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
 
 export const AcademicManagementPage: React.FC = () => {
+  const { institution } = useAuth();
+  const gradeRangeMeta = getGradeRangeMeta(institution?.gradeRange);
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
+
   const [activeTab, setActiveTab] = useState<'CLASSES' | 'SUBJECTS'>('CLASSES');
   const [loading, setLoading] = useState(true);
 
   // Real Academics state from MongoDB
-  const [departments, setDepartments] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [subjects, setSubjects] = useState<any[]>([]);
   const [academicYear, setAcademicYear] = useState<string>('');
@@ -28,8 +33,8 @@ export const AcademicManagementPage: React.FC = () => {
   // Modals
   const [modalType, setModalType] = useState<'CLASS' | 'SUBJECT' | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [newClass, setNewClass] = useState({ grade: '', section: '', room: '', classTeacher: '', capacity: '40' });
-  const [newSubject, setNewSubject] = useState({ name: '', code: '', department: '', credits: '4', type: 'Core' });
+  const [newClass, setNewClass] = useState({ grade: allowedGrades[0] || 'Grade 1', section: '', room: '', classTeacher: '', capacity: '50' });
+  const [newSubject, setNewSubject] = useState({ name: '', code: '', grade: allowedGrades[0] || 'Grade 1', hoursPerWeek: '5', type: 'Core' });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const broadcastAcademicsSync = () => {
@@ -40,21 +45,13 @@ export const AcademicManagementPage: React.FC = () => {
   const fetchAllAcademics = async () => {
     setLoading(true);
     try {
-      const [deptRes, clsRes, subRes, setRes] = await Promise.allSettled([
-        API.get('/academics/departments'),
+      const [clsRes, subRes, setRes] = await Promise.allSettled([
         API.get('/academics/classes'),
         API.get('/academics/subjects'),
         API.get('/admin/settings'),
       ]);
       if (setRes.status === 'fulfilled' && setRes.value.data?.data?.academicYear) {
         setAcademicYear(setRes.value.data.data.academicYear);
-      }
-      if (deptRes.status === 'fulfilled') {
-        const list = deptRes.value.data?.data || deptRes.value.data?.departments || [];
-        setDepartments(list);
-        if (list.length > 0 && !newSubject.department) {
-          setNewSubject((s) => ({ ...s, department: list[0].name }));
-        }
       }
       if (clsRes.status === 'fulfilled') {
         const clsList = clsRes.value.data?.data || clsRes.value.data?.classes || [];
@@ -123,29 +120,31 @@ export const AcademicManagementPage: React.FC = () => {
     setSubmitting(true);
     try {
       const res = await API.post('/academics/subjects', {
-        ...newSubject,
         name: newSubject.name.trim(),
         code: newSubject.code.trim().toUpperCase(),
-        department: (newSubject.department || departments[0]?.name || 'General Academics').trim(),
+        grade: newSubject.grade,
+        department: 'School Curriculum',
+        hoursPerWeek: Number(newSubject.hoursPerWeek) || 5,
+        type: newSubject.type,
       });
       const created = res.data?.data;
       if (created) {
         setSubjects((prev) => [created, ...prev]);
       }
-      setNewSubject({ name: '', code: '', department: departments[0]?.name || '', credits: '4', type: 'Core' });
+      setNewSubject({ name: '', code: '', grade: allowedGrades[0] || 'Grade 1', hoursPerWeek: '5', type: 'Core' });
       setModalType(null);
       setActiveTab('SUBJECTS');
-      triggerToast(`Course "${newSubject.name}" added & synced across portals!`);
+      triggerToast(`Subject "${newSubject.name}" added & synced across portals!`);
       broadcastAcademicsSync();
       await fetchAllAcademics();
     } catch (err: any) {
-      triggerToast(err.response?.data?.message || 'Failed to add course');
+      triggerToast(err.response?.data?.message || 'Failed to add subject');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = async (type: 'departments' | 'classes' | 'subjects', id: string) => {
+  const handleDelete = async (type: 'classes' | 'subjects', id: string) => {
     if (!window.confirm('Remove this academic entry from database?')) return;
     try {
       await API.delete(`/academics/${type}/${id}`);
@@ -160,8 +159,8 @@ export const AcademicManagementPage: React.FC = () => {
   const exportCurriculumCSV = () => {
     const csvContent =
       'data:text/csv;charset=utf-8,' +
-      'Subject Code,Course Name,Academic Stream,Credits,Type\n' +
-      subjects.map((s) => `"${s.code}","${s.name}","${s.department}",${s.credits},"${s.type}"`).join('\n');
+      'Subject Code,Subject Name,Target Grade,Weekly Periods,Type\n' +
+      subjects.map((s) => `"${s.code}","${s.name}","${s.grade || '-'}",${s.hoursPerWeek || 5},"${s.type}"`).join('\n');
     const encoded = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encoded);
@@ -185,9 +184,9 @@ export const AcademicManagementPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Academic Management</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Academic Management ({gradeRangeMeta.shortLabel})</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Classes, sections, course structures, and faculty allocations
+            Classes, sections, and school subjects ({gradeRangeMeta.label})
           </p>
         </div>
 
@@ -321,7 +320,7 @@ export const AcademicManagementPage: React.FC = () => {
 
       {/* Tab 3: Subjects */}
       {activeTab === 'SUBJECTS' && (
-        <ElevatedCard title="Instructional Course Catalog" subtitle="Master list of approved academic modules and credit weighting">
+        <ElevatedCard title="School Subjects Catalog" subtitle="Subjects, target grade levels, and weekly periods">
           {subjects.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-400">No subjects added yet. Click &quot;Add Subject&quot; above.</div>
           ) : (
@@ -329,10 +328,10 @@ export const AcademicManagementPage: React.FC = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
-                    <th className="py-3 px-4 rounded-l-xl">Course Code</th>
+                    <th className="py-3 px-4 rounded-l-xl">Subject Code</th>
                     <th className="py-3 px-4">Subject Name</th>
-                    <th className="py-3 px-4">Academic Stream</th>
-                    <th className="py-3 px-4 text-center">Credit Hours</th>
+                    <th className="py-3 px-4">Target Grade</th>
+                    <th className="py-3 px-4 text-center">Periods / Week</th>
                     <th className="py-3 px-4 text-right rounded-r-xl">Actions</th>
                   </tr>
                 </thead>
@@ -341,8 +340,8 @@ export const AcademicManagementPage: React.FC = () => {
                     <tr key={sub._id || sub.id} className="hover:bg-slate-50/80 transition-all">
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{sub.code}</td>
                       <td className="py-3.5 px-4 font-semibold text-slate-800">{sub.name}</td>
-                      <td className="py-3.5 px-4 text-slate-600">{sub.department}</td>
-                      <td className="py-3.5 px-4 text-center font-bold text-slate-800">{sub.credits} Credits</td>
+                      <td className="py-3.5 px-4 text-slate-600">{sub.grade || gradeRangeMeta.shortLabel}</td>
+                      <td className="py-3.5 px-4 text-center font-bold text-slate-800">{sub.hoursPerWeek || 5} periods</td>
                       <td className="py-3.5 px-4 text-right flex items-center justify-end gap-2">
                         <Badge variant={sub.type === 'Core' ? 'green' : 'blue'}>{sub.type}</Badge>
                         <button onClick={() => handleDelete('subjects', sub._id || sub.id)} className="p-1 text-slate-400 hover:text-rose-600" title="Delete">
@@ -363,22 +362,24 @@ export const AcademicManagementPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Add Class / Cohort Section</h3>
+              <h3 className="text-base font-black text-slate-900">Add Class Section ({gradeRangeMeta.shortLabel})</h3>
               <button onClick={() => setModalType(null)} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleAddClass} className="space-y-4 mt-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Class / Grade</label>
-                <input
-                  type="text"
+                <label className="block font-bold text-slate-700 mb-1">Class / Grade ({gradeRangeMeta.shortLabel})</label>
+                <select
                   required
-                  placeholder="e.g. Grade 12"
                   value={newClass.grade}
                   onChange={(e) => setNewClass({ ...newClass, grade: e.target.value })}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
+                  className="w-full px-4 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500 font-bold"
+                >
+                  {allowedGrades.map((g) => (
+                    <option key={g} value={g}>{g}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Section</label>
@@ -429,7 +430,7 @@ export const AcademicManagementPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Add Curriculum Course / Subject</h3>
+              <h3 className="text-base font-black text-slate-900">Add School Subject</h3>
               <button onClick={() => setModalType(null)} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full">
                 <X className="w-5 h-5" />
               </button>
@@ -440,54 +441,49 @@ export const AcademicManagementPage: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Environmental Biotechnology"
+                  placeholder="e.g. Mathematics"
                   value={newSubject.name}
                   onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })}
                   className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Course Code</label>
+                <label className="block font-bold text-slate-700 mb-1">Subject Code</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. BIO-201"
+                  placeholder="e.g. MATH-101"
                   value={newSubject.code}
                   onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value })}
                   className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Academic Stream</label>
-                <input
-                  type="text"
-                  required
-                  list="admin-subject-dept-list"
-                  placeholder="e.g. Science & Mathematics"
-                  value={newSubject.department}
-                  onChange={(e) => setNewSubject({ ...newSubject, department: e.target.value })}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-                <datalist id="admin-subject-dept-list">
-                  {departments.map((d) => (
-                    <option key={d._id || d.id || d.name} value={d.name} />
+                <label className="block font-bold text-slate-700 mb-1">Target Grade ({gradeRangeMeta.shortLabel})</label>
+                <select
+                  value={newSubject.grade}
+                  onChange={(e) => setNewSubject({ ...newSubject, grade: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500 font-bold"
+                >
+                  {allowedGrades.map((g) => (
+                    <option key={g} value={g}>{g}</option>
                   ))}
-                </datalist>
+                </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Credit Weight</label>
+                  <label className="block font-bold text-slate-700 mb-1">Periods / Week</label>
                   <input
                     type="number"
                     min="1"
-                    max="6"
-                    value={newSubject.credits}
-                    onChange={(e) => setNewSubject({ ...newSubject, credits: e.target.value })}
+                    max="20"
+                    value={newSubject.hoursPerWeek}
+                    onChange={(e) => setNewSubject({ ...newSubject, hoursPerWeek: e.target.value })}
                     className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Curriculum Type</label>
+                  <label className="block font-bold text-slate-700 mb-1">Subject Type</label>
                   <select
                     value={newSubject.type}
                     onChange={(e) => setNewSubject({ ...newSubject, type: e.target.value })}
@@ -495,7 +491,7 @@ export const AcademicManagementPage: React.FC = () => {
                   >
                     <option value="Core">Core</option>
                     <option value="Elective">Elective</option>
-                    <option value="Lab / Practical">Lab / Practical</option>
+                    <option value="Lab / Activity">Lab / Activity</option>
                   </select>
                 </div>
               </div>

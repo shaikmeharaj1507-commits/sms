@@ -1,20 +1,33 @@
 const mongoose = require('mongoose');
+const { resolveInstitutionEntitlements } = require('./planEntitlements');
+const { normalizeGradeRange } = require('./gradeScope');
 
-const buildInstitutionBranding = (institution, setting) => {
+const buildInstitutionBranding = (institution, setting, plan = null) => {
   const currentYear = new Date().getFullYear();
+  const entitlements = institution ? resolveInstitutionEntitlements(institution, plan) : null;
+  const gradeRange = normalizeGradeRange(institution?.gradeRange || setting?.gradeRange || '1-10');
+
   return {
     _id: institution?._id || setting?.institutionId || null,
     institutionId: institution?._id || setting?.institutionId || null,
     name: setting?.institutionName || institution?.name || 'Campus Institution',
     code: setting?.institutionCode || institution?.code || '',
     type: institution?.type || 'SCHOOL',
+    gradeRange,
     logo: setting?.logo || institution?.logo || '',
-    affiliation: setting?.affiliation || '',
-    principalName: setting?.principalName || '',
+    affiliation: setting?.affiliation || institution?.affiliation || '',
+    principalName: setting?.principalName || institution?.principalName || '',
+    principalEmail: setting?.principalEmail || institution?.principalEmail || '',
+    principalPhone: setting?.principalPhone || institution?.principalPhone || '',
     address: setting?.address || institution?.address || '',
+    city: setting?.city || '',
+    state: setting?.state || '',
+    pincode: setting?.pincode || '',
+    establishedYear: setting?.establishedYear || institution?.establishedYear || '',
+    about: setting?.about || institution?.about || '',
     phone: setting?.contactPhone || institution?.phone || '',
     email: setting?.contactEmail || institution?.email || '',
-    website: setting?.website || '',
+    website: setting?.website || institution?.website || '',
     academicYear: setting?.academicYear || `${currentYear}-${currentYear + 1}`,
     currencySymbol: setting?.currencySymbol || '₹',
     receiptFooterNote:
@@ -22,6 +35,7 @@ const buildInstitutionBranding = (institution, setting) => {
       'This is a computer-generated institutional receipt valid for all statutory & academic audits.',
     signatureLabel: setting?.signatureLabel || 'Authorized Signatory / Accounts Office',
     isActive: institution ? institution.isActive !== false : true,
+    entitlements,
   };
 };
 

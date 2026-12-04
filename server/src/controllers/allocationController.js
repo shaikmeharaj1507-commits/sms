@@ -5,6 +5,9 @@ const AcademicClass = require('../models/AcademicClass');
 const Subject = require('../models/Subject');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 const InstitutionSetting = require('../models/InstitutionSetting');
+const Institution = require('../models/Institution');
+const { getBoundsForGradeRange, getAllowedGradesForRange, extractGradeNumber, normalizeGradeRange } = require('../utils/gradeScope');
+const { getTenantId } = require('../utils/tenantScope');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -27,9 +30,15 @@ const getDynamicAcademicYears = async () => {
   return defaults;
 };
 
-// Get academic metadata strictly from MongoDB collections
+// Get academic metadata strictly from MongoDB collections & institution grade range
 exports.getMetadata = async (req, res) => {
   try {
+    const tenantId = getTenantId(req) || req.user?.institutionId;
+    const inst = req.institution || (tenantId ? await Institution.findById(tenantId).select('gradeRange').lean().catch(() => null) : null);
+    const gradeRange = normalizeGradeRange(inst?.gradeRange);
+    const bounds = getBoundsForGradeRange(gradeRange);
+    const allowedGrades = getAllowedGradesForRange(gradeRange);
+
     const [dbClasses, dbSubjects, academicYears] = await Promise.all([
       AcademicClass.find().lean().catch(() => []),
       Subject.find().lean().catch(() => []),
@@ -38,14 +47,21 @@ exports.getMetadata = async (req, res) => {
 
     const classMap = new Map();
     dbClasses.forEach((cls) => {
-      const grade = String(cls.grade || '').trim();
-      if (!grade || /^(grade|class)\s*-?\s*11\b|^11$/i.test(grade) || /grade\s*-?\s*11|class\s*-?\s*11/i.test(grade)) return;
+      const num = extractGradeNumber(cls.grade);
+      if (num !== null && (num < bounds.min || num > bounds.max)) return;
+      const grade = num !== null ? `Grade ${num}` : String(cls.grade || '').trim();
+      if (!grade) return;
       if (!classMap.has(grade)) classMap.set(grade, new Set());
       const rawSec = String(cls.section || 'A').trim();
       const cleanedSec = rawSec.replace(/^section\s*/i, '').trim().toUpperCase() || 'A';
-      const formattedSec = `Section ${cleanedSec}`;
-      classMap.get(grade).add(formattedSec);
+      classMap.get(grade).add(`Section ${cleanedSec}`);
     });
+
+    if (classMap.size === 0) {
+      allowedGrades.forEach((g) => {
+        classMap.set(g, new Set(['Section A', 'Section B']));
+      });
+    }
 
     const classes = Array.from(classMap.entries()).map(([className, secSet]) => ({
       className,
@@ -60,6 +76,8 @@ exports.getMetadata = async (req, res) => {
     res.status(200).json({
       success: true,
       metadata: {
+        gradeRange,
+        allowedGrades,
         classes,
         standardSubjects,
         academicYears,

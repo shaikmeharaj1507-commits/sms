@@ -35,9 +35,11 @@ import {
   Wallet,
   RotateCcw,
   Folders,
-  Clock
+  Clock,
+  Lock
 } from 'lucide-react';
 import type { UserRole } from '../../types';
+import { getFeatureForPath, isFeatureEnabledForInstitution } from '../../utils/planEntitlements';
 
 interface SidebarProps {
   role?: UserRole;
@@ -216,7 +218,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Students', path: '/students', icon: Users, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
-    { label: 'Class Sections (5th–10th)', path: '/academics/classes', icon: BookOpen, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Class Sections', path: '/academics/classes', icon: BookOpen, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'Mark Attendance', path: '/attendance/mark', icon: CheckSquare, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'My Attendance', path: '/attendance/report', icon: CheckSquare, roles: ['STUDENT', 'PARENT', 'TEACHER'] },
     { label: 'Timetable', path: '/timetable/class', icon: Calendar, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
@@ -270,7 +272,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Student Management', path: '/admin/students', icon: Users },
     { label: 'Faculty & Staff', path: '/admin/faculty', icon: GraduationCap },
     { label: 'Academic Management', path: '/admin/academics', icon: BookOpen },
-    { label: 'Class Sections (5th–10th)', path: '/academics/classes', icon: GraduationCap },
+    { label: 'Class Sections', path: '/academics/classes', icon: GraduationCap },
     { label: 'Timetable Matrix', path: '/timetable/class', icon: Calendar },
     { label: 'Admissions', path: '/admin/admissions', icon: UserPlus },
     { label: 'Fees & Financial Overview', path: '/admin/finance', icon: IndianRupee },
@@ -293,7 +295,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Students Directory', path: '/students', icon: Users },
     { label: 'Faculty Directory', path: '/faculty', icon: GraduationCap },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: UserCheck },
-    { label: 'Class Sections (5th–10th)', path: '/academics/classes', icon: BookOpen },
+    { label: 'Class Sections', path: '/academics/classes', icon: BookOpen },
     { label: 'Daily Attendance Logs', path: '/attendance/report', icon: CheckSquare },
     { label: 'Timetable Matrix', path: '/timetable/class', icon: Calendar },
     { label: 'Examinations & Results', path: '/exams', icon: FileSearch },
@@ -303,6 +305,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Super Admin Alerts', path: '/communication/platform-notices', icon: ShieldCheck },
     { label: 'Academic Calendar', path: '/events', icon: Calendar },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3 },
+    { label: 'Institution Settings', path: '/settings', icon: Settings },
   ];
 
   const isStudentOrParent = role === 'STUDENT' || role === 'PARENT';
@@ -353,6 +356,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
         <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-8.5rem)]">
           {filteredNavItems.map((item) => {
             const Icon = item.icon;
+            const requiredFeature = role !== 'SUPER_ADMIN' ? getFeatureForPath(item.path) : null;
+            const isLocked =
+              role !== 'SUPER_ADMIN' &&
+              !isFeatureEnabledForInstitution(institution?.entitlements?.enabledFeatures, requiredFeature);
             return (
               <NavLink
                 key={item.path}
@@ -362,13 +369,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
                   `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 ${
                     isActive
                       ? 'bg-gradient-to-r from-emerald-50 to-blue-50 text-emerald-700 shadow-xs border border-emerald-200/60 font-bold'
+                      : isLocked
+                      ? 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`
                 }
               >
-                <Icon className="w-4 h-4 text-emerald-600 shrink-0" />
+                <Icon className={`w-4 h-4 shrink-0 ${isLocked ? 'text-slate-400' : 'text-emerald-600'}`} />
                 <span className="truncate flex-1">{item.label}</span>
-                {item.path === '/approvals/parents' && pendingParentApprovals > 0 && (
+                {isLocked && (
+                  <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-label="Locked in current package" />
+                )}
+                {!isLocked && item.path === '/approvals/parents' && pendingParentApprovals > 0 && (
                   <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-amber-500 text-white shadow-xs animate-pulse">
                     {pendingParentApprovals}
                   </span>

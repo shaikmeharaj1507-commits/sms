@@ -14,13 +14,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { getAllowedGradesForRange } from '../../utils/gradeConfig';
 
 export const SubjectListPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, institution } = useAuth();
   const isAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
 
   const [subjects, setSubjects] = useState<any[]>([]);
-  const [departments, setDepartments] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -30,30 +31,21 @@ export const SubjectListPage: React.FC = () => {
   const [form, setForm] = useState({
     name: '',
     code: '',
-    department: '',
-    credits: 4,
+    department: 'General',
     hoursPerWeek: 5,
     faculty: '',
-    grade: '',
+    grade: allowedGrades[0] || 'Grade 1',
     type: 'Core',
   });
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [subRes, deptRes, tchRes] = await Promise.allSettled([
+      const [subRes, tchRes] = await Promise.allSettled([
         API.get('/academics/subjects'),
-        API.get('/academics/departments'),
         API.get('/teachers'),
       ]);
       if (subRes.status === 'fulfilled') setSubjects(subRes.value.data?.data || []);
-      if (deptRes.status === 'fulfilled') {
-        const depts = deptRes.value.data?.data || [];
-        setDepartments(depts);
-        if (depts.length > 0 && !form.department) {
-          setForm((f) => ({ ...f, department: depts[0].name }));
-        }
-      }
       if (tchRes.status === 'fulfilled') setTeachers(tchRes.value.data?.teachers || []);
     } catch (err) {
       console.error('Failed to load subjects:', err);
@@ -85,17 +77,16 @@ export const SubjectListPage: React.FC = () => {
     try {
       await API.post('/academics/subjects', {
         ...form,
-        department: form.department || 'General Academics',
-        faculty: form.faculty || 'Assigned Faculty',
+        department: form.department || 'School Curriculum',
+        faculty: form.faculty || 'Assigned Teacher',
       });
       setForm({
         name: '',
         code: '',
-        department: departments[0]?.name || '',
-        credits: 4,
+        department: 'General',
         hoursPerWeek: 5,
         faculty: '',
-        grade: '',
+        grade: allowedGrades[0] || 'Grade 1',
         type: 'Core',
       });
       setShowModal(false);
@@ -117,10 +108,9 @@ export const SubjectListPage: React.FC = () => {
     }
   };
 
-  const deptNames = Array.from(new Set([
-    ...departments.map((d) => d.name),
-    ...subjects.map((s) => s.department),
-  ].filter(Boolean)));
+  const deptNames = Array.from(
+    new Set(subjects.map((s) => s.department).filter(Boolean))
+  );
 
   const filtered = subjects.filter((s) =>
     ((s.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -135,7 +125,7 @@ export const SubjectListPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Curriculum & Subject Catalog</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Course syllabus credits, weekly instructional hours, and faculty assignments
+            School subjects, weekly teaching periods, target grades, and assigned teachers
           </p>
         </div>
 
@@ -166,7 +156,7 @@ export const SubjectListPage: React.FC = () => {
               onChange={(e) => setSelectedDept(e.target.value)}
               className="px-4 py-2 text-xs font-bold rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white text-slate-700"
             >
-              <option value="ALL">All Academic Streams</option>
+              <option value="ALL">All Subject Types</option>
               {deptNames.map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
@@ -185,7 +175,7 @@ export const SubjectListPage: React.FC = () => {
           <BookOpen className="w-12 h-12 text-slate-300 mx-auto" />
           <h3 className="text-sm font-bold text-slate-800">No Subjects Found in Catalog</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            {isAdmin ? "Click 'Add New Subject' to publish courses and curriculum credits." : 'Curriculum subjects will appear here once added by administration.'}
+            {isAdmin ? "Click 'Add New Subject' to publish school subjects and weekly teaching periods." : 'Curriculum subjects will appear here once added by administration.'}
           </p>
         </ElevatedCard>
       ) : (
@@ -198,7 +188,7 @@ export const SubjectListPage: React.FC = () => {
                     {sub.code}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <Badge variant="blue" size="sm">{sub.credits} Credits</Badge>
+                    <Badge variant="blue" size="sm">{sub.type || 'Core'}</Badge>
                     {isAdmin && (
                       <button
                         onClick={() => handleDeleteSubject(sub._id || sub.id)}
@@ -272,39 +262,34 @@ export const SubjectListPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Target Grade</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Grade 10"
+                  <label className="block font-bold text-slate-700 mb-1">Target Class / Grade</label>
+                  <select
                     value={form.grade}
                     onChange={(e) => setForm({ ...form, grade: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                  />
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
+                  >
+                    {allowedGrades.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Academic Stream</label>
+                <label className="block font-bold text-slate-700 mb-1">Subject Category / Group</label>
                 <input
                   type="text"
-                  required
-                  list="subject-dept-list"
-                  placeholder="e.g. Mathematics"
+                  placeholder="e.g. Languages / Mathematics / Science"
                   value={form.department}
                   onChange={(e) => setForm({ ...form, department: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                 />
-                <datalist id="subject-dept-list">
-                  {departments.map((d) => (
-                    <option key={d._id} value={d.name} />
-                  ))}
-                </datalist>
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Assigned Faculty</label>
+                <label className="block font-bold text-slate-700 mb-1">Assigned Teacher</label>
                 <input
                   type="text"
                   list="subject-teacher-list"
-                  placeholder="Instructor Name"
+                  placeholder="Teacher Name"
                   value={form.faculty}
                   onChange={(e) => setForm({ ...form, faculty: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
@@ -317,18 +302,19 @@ export const SubjectListPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Credits</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={form.credits}
-                    onChange={(e) => setForm({ ...form, credits: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
+                  <label className="block font-bold text-slate-700 mb-1">Subject Type</label>
+                  <select
+                    value={form.type}
+                    onChange={(e) => setForm({ ...form, type: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="Core">Core</option>
+                    <option value="Elective">Elective</option>
+                    <option value="Lab / Activity">Lab / Activity</option>
+                  </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Hours / Week</label>
+                  <label className="block font-bold text-slate-700 mb-1">Periods / Week</label>
                   <input
                     type="number"
                     min="1"

@@ -3,14 +3,17 @@ import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
-import { Users, GraduationCap, CheckCircle2, IndianRupee, Plus, ArrowUpRight, Calendar, Check } from 'lucide-react';
+import { Users, GraduationCap, CheckCircle2, IndianRupee, Plus, ArrowUpRight, Calendar, Sparkles, Lock } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
+import { useAuth } from '../../context/AuthContext';
+import { getGradeRangeMeta } from '../../utils/gradeConfig';
 
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const { institution } = useAuth();
   const [students, setStudents] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [adminStats, setAdminStats] = useState<any>({
@@ -25,28 +28,27 @@ export const AdminDashboard: React.FC = () => {
     { day: 'Fri', attendance: 0 },
     { day: 'Sat', attendance: 0 },
   ]);
-  const [dbStatus, setDbStatus] = useState<{ connected: boolean; host?: string; database?: string } | null>(null);
+  const [studentQuota, setStudentQuota] = useState<{ currentStudents: number; studentLimit: number; planName?: string } | null>(null);
   const [systemAlerts, setSystemAlerts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchDashboardData = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [stuRes, tchRes, statusRes, adminDashRes] = await Promise.allSettled([
+      const [stuRes, tchRes, adminDashRes] = await Promise.allSettled([
         API.get('/students'),
         API.get('/teachers'),
-        API.get('/db-status'),
         API.get('/admin/dashboard'),
       ]);
 
       if (stuRes.status === 'fulfilled') {
         setStudents(stuRes.value.data.students || []);
+        if (stuRes.value.data.quota) {
+          setStudentQuota(stuRes.value.data.quota);
+        }
       }
       if (tchRes.status === 'fulfilled') {
         setTeachers(tchRes.value.data.teachers || []);
-      }
-      if (statusRes.status === 'fulfilled') {
-        setDbStatus(statusRes.value.data);
       }
       if (adminDashRes.status === 'fulfilled' && adminDashRes.value.data?.data) {
         const d = adminDashRes.value.data.data;
@@ -70,25 +72,32 @@ export const AdminDashboard: React.FC = () => {
   }, [fetchDashboardData]);
 
   useRealtimeSync(
-    ['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated', 'finance_updated', 'hostel_updated'],
+    ['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated', 'finance_updated', 'hostel_updated', 'entitlements_updated'],
     () => {
       fetchDashboardData();
     }
   );
+
+  const gradeMeta = getGradeRangeMeta(institution?.gradeRange);
+  const effectiveLimit = studentQuota?.studentLimit || institution?.entitlements?.studentLimit || 300;
+  const activePlanName = studentQuota?.planName || institution?.entitlements?.planName || 'Starter School';
+  const isAtStudentLimit = students.length >= effectiveLimit;
 
   return (
     <div className="space-y-8">
       {/* Dashboard Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Institution Admin Dashboard</h1>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <Check className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{dbStatus?.connected !== false ? 'System Online' : 'System Offline'}</span>
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{activePlanName} • {gradeMeta.shortLabel}</span>
             </span>
           </div>
-          <p className="text-xs font-semibold text-slate-500 mt-1">Institutional Control Center — Live Academic Overview</p>
+          <p className="text-xs font-semibold text-slate-500 mt-1">
+            {institution?.name || 'Institutional Control Center'} — Session {institution?.academicYear || adminStats.academicYear || 'Current'}
+          </p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -121,7 +130,7 @@ export const AdminDashboard: React.FC = () => {
           title="Overall Attendance"
           value={loading ? '...' : `${adminStats.attendanceAverage || 0}%`}
           icon={<CheckCircle2 className="w-6 h-6" />}
-          badgeText="Live DB"
+          badgeText="Live Rate"
           colorScheme="indigo"
         />
         <StatCard
@@ -159,30 +168,42 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </ElevatedCard>
 
-        {/* Action Needed Alerts */}
-        <ElevatedCard title="System Action Alerts" subtitle="Live operational tasks & DB status">
+        {/* Institutional Quota & Operational Tasks (No internal DB exposed) */}
+        <ElevatedCard title="School Tasks & Plan Quota" subtitle="Enrollment seat limit and pending institutional actions">
           <div className="space-y-3 mt-2">
-            <div className={`p-3.5 rounded-xl border flex items-start gap-3 ${
-              dbStatus?.connected
-                ? 'bg-emerald-50 border-emerald-200/80'
-                : 'bg-amber-50 border-amber-200/80'
-            }`}>
-              <CheckCircle2 className={`w-5 h-5 shrink-0 mt-0.5 ${dbStatus?.connected ? 'text-emerald-600' : 'text-amber-600'}`} />
-              <div>
-                <p className={`text-xs font-bold ${dbStatus?.connected ? 'text-emerald-900' : 'text-amber-900'}`}>
-                  {dbStatus?.connected ? 'Database Connected' : 'Database Status Pending'}
-                </p>
-                <p className={`text-[11px] mt-0.5 ${dbStatus?.connected ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {dbStatus?.connected
-                    ? `Connected to ${dbStatus.database || 'MongoDB'}${adminStats.academicYear ? ` • Session ${adminStats.academicYear}` : ''}`
-                    : 'Waiting for live database health confirmation.'}
-                </p>
+            <div
+              className={`p-3.5 rounded-xl border space-y-2 ${
+                isAtStudentLimit ? 'bg-rose-50 border-rose-200/80' : 'bg-emerald-50/70 border-emerald-200/80'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                <span className={isAtStudentLimit ? 'text-rose-900' : 'text-emerald-900'}>
+                  Student Enrollment Capacity ({activePlanName})
+                </span>
+                <span className="font-mono">
+                  {students.length} / {effectiveLimit}
+                </span>
               </div>
+              <div className="w-full h-2 rounded-full bg-white/80 overflow-hidden border border-slate-200/60">
+                <div
+                  className={`h-full rounded-full transition-all ${isAtStudentLimit ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                  style={{ width: `${Math.min(100, Math.round((students.length / Math.max(1, effectiveLimit)) * 100))}%` }}
+                />
+              </div>
+              {isAtStudentLimit && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/communication/platform-notices')}
+                  className="inline-flex items-center gap-1 text-[11px] font-black text-rose-700 hover:underline cursor-pointer"
+                >
+                  <Lock className="w-3 h-3" /> Limit reached — Request seat extension from Super Admin →
+                </button>
+              )}
             </div>
 
             {systemAlerts.length === 0 ? (
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 font-medium">
-                No urgent pending operational alerts in database.
+                All campus admissions, library loans, and fee items are up to date.
               </div>
             ) : (
               systemAlerts.slice(0, 3).map((alertItem) => (
@@ -190,7 +211,7 @@ export const AdminDashboard: React.FC = () => {
                   key={alertItem.id}
                   type="button"
                   onClick={() => alertItem.route && navigate(alertItem.route)}
-                  className="w-full text-left p-3.5 rounded-xl bg-blue-50 hover:bg-blue-100/70 border border-blue-200/80 flex items-start gap-3 transition-colors"
+                  className="w-full text-left p-3.5 rounded-xl bg-blue-50 hover:bg-blue-100/70 border border-blue-200/80 flex items-start gap-3 transition-colors cursor-pointer"
                 >
                   <Calendar className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                   <div>

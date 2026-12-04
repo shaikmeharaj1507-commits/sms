@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const Teacher = require('../models/Teacher');
+const { checkStaffQuota } = require('../middleware/featureMiddleware');
+const { getTenantId } = require('../utils/tenantScope');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -26,6 +28,16 @@ exports.getTeachers = async (req, res, next) => {
 exports.createTeacher = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
+
+    const quota = await checkStaffQuota(getTenantId(req) || req.user?.institutionId);
+    if (!quota.allowed) {
+      return res.status(403).json({
+        success: false,
+        code: 'STAFF_LIMIT_REACHED',
+        quota,
+        message: `Faculty/Staff limit reached (${quota.currentStaff}/${quota.staffLimit} under ${quota.planName}). Send a limit extension request to Super Admin.`,
+      });
+    }
 
     const count = await Teacher.countDocuments();
     const teacherId = req.body.teacherId || `TCH-${201 + count}`;

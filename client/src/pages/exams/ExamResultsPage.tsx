@@ -16,10 +16,13 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
+import { getAllowedGradesForRange } from '../../utils/gradeConfig';
 
 export const ExamResultsPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, institution } = useAuth();
   const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'].includes(user?.role || '');
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
+  const defaultGradeClass = `${allowedGrades[0] || 'Grade 1'}-A`;
 
   const [selectedExam, setSelectedExam] = useState('ALL');
   const [selectedClass, setSelectedClass] = useState('ALL');
@@ -100,7 +103,7 @@ export const ExamResultsPage: React.FC = () => {
         rollNo: '',
         studentName: '',
         examTerm: 'Mid-Term Examinations 2026',
-        gradeClass: 'Grade 10-A',
+        gradeClass: defaultGradeClass,
         math: 90,
         science: 85,
         english: 88,

@@ -5,8 +5,12 @@ const SubscriptionPlan = require('../models/SubscriptionPlan');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
-const { buildInstitutionBranding } = require('../utils/tenantScope');
+const { buildInstitutionBranding, getTenantId } = require('../utils/tenantScope');
+const { normalizeGradeRange } = require('../utils/gradeScope');
+const { resolveInstitutionEntitlements, ALL_FEATURE_KEYS } = require('../utils/planEntitlements');
+const { checkStudentQuota, checkStaffQuota, loadPlanForInstitution } = require('../middleware/featureMiddleware');
 const { logAudit } = require('../utils/auditLogger');
+const { realtimeEmitter } = require('../utils/realtimeEvents');
 
 const ensureInstitutionSettings = async (institution) => {
   if (!institution?._id) return null;
@@ -82,6 +86,42 @@ exports.getPublicInstitutions = async (req, res, next) => {
   }
 };
 
+exports.getMyEntitlements = async (req, res, next) => {
+  try {
+    const instId = getTenantId(req) || req.user?.institutionId;
+    if (!instId) {
+      return res.status(200).json({
+        success: true,
+        gradeRange: '1-10',
+        entitlements: null,
+        quota: null,
+      });
+    }
+    const inst = req.institution || (await Institution.findById(instId));
+    if (!inst) {
+      return res.status(404).json({ success: false, message: 'Institution not found.' });
+    }
+    const [plan, studentQuota, staffQuota] = await Promise.all([
+      loadPlanForInstitution(inst),
+      checkStudentQuota(inst),
+      checkStaffQuota(inst),
+    ]);
+    const entitlements = resolveInstitutionEntitlements(inst, plan);
+    res.status(200).json({
+      success: true,
+      gradeRange: normalizeGradeRange(inst.gradeRange),
+      entitlements,
+      quota: {
+        ...studentQuota,
+        currentStaff: staffQuota.currentStaff,
+        staffLimit: staffQuota.staffLimit,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 exports.getInstitutions = async (req, res, next) => {
   try {
     if (req.user?.role !== 'SUPER_ADMIN') {
@@ -89,25 +129,31 @@ exports.getInstitutions = async (req, res, next) => {
       if (!ownInst) {
         return res.status(200).json({ success: true, count: 0, institutions: [] });
       }
-      const setting = await ensureInstitutionSettings(ownInst);
+      const [setting, plan] = await Promise.all([
+        ensureInstitutionSettings(ownInst),
+        loadPlanForInstitution(ownInst),
+      ]);
       return res.status(200).json({
         success: true,
         count: 1,
-        institutions: [{ ...ownInst.toObject(), branding: buildInstitutionBranding(ownInst, setting) }],
+        institutions: [{ ...ownInst.toObject(), branding: buildInstitutionBranding(ownInst, setting, plan) }],
       });
     }
 
     const institutions = await Institution.find().sort({ createdAt: -1 });
     const instIds = institutions.map((i) => i._id);
 
-    const [settings, studentCounts, teacherCounts, userCounts, adminUsers] = await Promise.all([
+    const [settings, studentCounts, teacherCounts, userCounts, adminUsers, allPlans] = await Promise.all([
       InstitutionSetting.find({ institutionId: { $in: instIds } }),
       Student.aggregate([{ $match: { institutionId: { $in: instIds } } }, { $group: { _id: '$institutionId', count: { $sum: 1 } } }]),
       Teacher.aggregate([{ $match: { institutionId: { $in: instIds } } }, { $group: { _id: '$institutionId', count: { $sum: 1 } } }]),
       User.aggregate([{ $match: { institutionId: { $in: instIds } } }, { $group: { _id: '$institutionId', count: { $sum: 1 } } }]),
       User.find({ institutionId: { $in: instIds }, role: 'INSTITUTION_ADMIN' }).select('_id name email phone isActive institutionId createdAt'),
+      SubscriptionPlan.find().lean(),
     ]);
 
+    const planById = new Map(allPlans.map((p) => [String(p._id), p]));
+    const planByCode = new Map(allPlans.map((p) => [String(p.code || '').toUpperCase(), p]));
     const settingMap = new Map(settings.map((s) => [String(s.institutionId), s]));
     const studentMap = new Map(studentCounts.map((s) => [String(s._id), s.count]));
     const teacherMap = new Map(teacherCounts.map((t) => [String(t._id), t.count]));
@@ -122,9 +168,16 @@ exports.getInstitutions = async (req, res, next) => {
     const enriched = institutions.map((inst) => {
       const idStr = String(inst._id);
       const setting = settingMap.get(idStr);
+      const matchedPlan =
+        (inst.planId ? planById.get(String(inst.planId)) : null) ||
+        (inst.planCode ? planByCode.get(String(inst.planCode).toUpperCase()) : null) ||
+        null;
+      const entitlements = resolveInstitutionEntitlements(inst, matchedPlan);
       return {
         ...inst.toObject(),
-        branding: buildInstitutionBranding(inst, setting),
+        gradeRange: normalizeGradeRange(inst.gradeRange || setting?.gradeRange),
+        branding: buildInstitutionBranding(inst, setting, matchedPlan),
+        entitlements,
         studentCount: studentMap.get(idStr) || 0,
         teacherCount: teacherMap.get(idStr) || 0,
         userCount: userMap.get(idStr) || 0,
@@ -157,6 +210,7 @@ exports.createInstitution = async (req, res, next) => {
       academicYear,
       currencySymbol,
       principalName,
+      gradeRange,
       planId,
       planCode,
       billingCycle,
@@ -195,10 +249,12 @@ exports.createInstitution = async (req, res, next) => {
     const endDate = new Date(now);
     endDate.setDate(endDate.getDate() + (normalizedCycle === 'YEARLY' ? 365 : 30));
 
+    const normalizedGradeRange = normalizeGradeRange(gradeRange);
     const institution = await Institution.create({
       name: String(name).trim(),
       code: normalizedCode,
       type: ['SCHOOL', 'COLLEGE'].includes(String(type).toUpperCase()) ? String(type).toUpperCase() : 'SCHOOL',
+      gradeRange: normalizedGradeRange,
       address: address ? String(address).trim() : '',
       phone: phone ? String(phone).trim() : '',
       email: email ? String(email).trim() : '',
@@ -229,6 +285,7 @@ exports.createInstitution = async (req, res, next) => {
       institutionId: institution._id,
       institutionName: institution.name,
       institutionCode: institution.code,
+      gradeRange: normalizedGradeRange,
       logo: institution.logo || '',
       affiliation: institution.affiliation || '',
       principalName: principalName ? String(principalName).trim() : '',
@@ -449,6 +506,78 @@ exports.recordSubscriptionPayment = async (req, res, next) => {
       success: true,
       message: `Subscription payment recorded & access ${institution.isActive ? 'activated' : 'updated'} for ${institution.name}.`,
       institution,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.updateInstitutionEntitlements = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid institution ID.' });
+    }
+
+    const institution = await Institution.findById(id);
+    if (!institution) {
+      return res.status(404).json({ success: false, message: 'Institution not found.' });
+    }
+
+    const { extraStudentQuota, customStudentLimit, extraStaffQuota, customStaffLimit, unlockedFeatures } = req.body;
+
+    if (extraStudentQuota !== undefined) {
+      institution.extraStudentQuota = Math.max(0, Number(extraStudentQuota) || 0);
+    }
+    if (customStudentLimit !== undefined) {
+      institution.customStudentLimit =
+        customStudentLimit === null || customStudentLimit === ''
+          ? null
+          : Math.max(1, Number(customStudentLimit) || 1);
+    }
+    if (extraStaffQuota !== undefined) {
+      institution.extraStaffQuota = Math.max(0, Number(extraStaffQuota) || 0);
+    }
+    if (customStaffLimit !== undefined) {
+      institution.customStaffLimit =
+        customStaffLimit === null || customStaffLimit === ''
+          ? null
+          : Math.max(1, Number(customStaffLimit) || 1);
+    }
+    if (Array.isArray(unlockedFeatures)) {
+      institution.unlockedFeatures = Array.from(
+        new Set(
+          unlockedFeatures
+            .map((f) => String(f || '').trim().toUpperCase())
+            .filter((f) => ALL_FEATURE_KEYS.includes(f))
+        )
+      );
+    }
+
+    await institution.save();
+    const plan = await loadPlanForInstitution(institution);
+    const entitlements = resolveInstitutionEntitlements(institution, plan);
+
+    await logAudit({
+      action: 'INSTITUTION_ENTITLEMENTS_UPDATED',
+      actor: req.user,
+      resource: `${institution.name} (${institution.code}): Student Limit ${entitlements.studentLimit}, Unlocked Features [${entitlements.unlockedFeatures.join(', ')}]`,
+      institutionId: institution._id,
+      req,
+    }).catch(() => {});
+
+    realtimeEmitter.emit('entitlements_updated', {
+      event: 'entitlements_updated',
+      institutionId: String(institution._id),
+      entitlements,
+      timestamp: Date.now(),
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Updated student limit (${entitlements.studentLimit}) & module access for ${institution.name}.`,
+      institution,
+      entitlements,
     });
   } catch (error) {
     next(error);

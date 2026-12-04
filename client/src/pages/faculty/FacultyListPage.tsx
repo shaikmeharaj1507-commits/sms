@@ -66,8 +66,8 @@ export const FacultyListPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Faculty & Staff Directory</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">Manage institutional educators, academic streams, and course assignments</p>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Faculty &amp; Teachers Directory</h1>
+          <p className="text-xs font-semibold text-slate-500 mt-1">Manage school teachers, teaching subjects, and class allocations</p>
         </div>
 
         <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => navigate('/faculty/new')}>
@@ -81,7 +81,7 @@ export const FacultyListPage: React.FC = () => {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search faculty by name or stream..."
+              placeholder="Search teacher by name or subject..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500 bg-slate-50"
@@ -90,14 +90,14 @@ export const FacultyListPage: React.FC = () => {
 
           <div className="flex items-center gap-3 w-full md:w-auto">
             <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
-              <Filter className="w-3.5 h-3.5 text-slate-400" /> Stream:
+              <Filter className="w-3.5 h-3.5 text-slate-400" /> Subject:
             </span>
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
               className="px-3 py-2 text-xs font-semibold rounded-full border border-slate-200 bg-white focus:outline-none focus:border-emerald-500 cursor-pointer"
             >
-              <option value="ALL">All Streams</option>
+              <option value="ALL">All Subjects</option>
               {departmentsList.map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
@@ -128,7 +128,7 @@ export const FacultyListPage: React.FC = () => {
               </div>
 
               <div className="space-y-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
-                <p className="flex items-center gap-2"><GraduationCap className="w-3.5 h-3.5 text-slate-400" /> <span className="font-semibold text-slate-800">{tch.department} Stream</span></p>
+                <p className="flex items-center gap-2"><GraduationCap className="w-3.5 h-3.5 text-slate-400" /> <span className="font-semibold text-slate-800">{tch.department || 'General'} Subject</span></p>
                 <p className="flex items-center gap-2"><Mail className="w-3.5 h-3.5 text-slate-400" /> <span>{tch.email}</span></p>
                 <p className="flex items-center gap-2"><Phone className="w-3.5 h-3.5 text-slate-400" /> <span>{tch.phone || 'Not provided'}</span></p>
               </div>

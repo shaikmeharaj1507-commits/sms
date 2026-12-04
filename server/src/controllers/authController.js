@@ -9,6 +9,8 @@ const SubscriptionPlan = require('../models/SubscriptionPlan');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
 const { buildInstitutionBranding } = require('../utils/tenantScope');
+const { normalizeGradeRange } = require('../utils/gradeScope');
+const { loadPlanForInstitution, checkStudentQuota, checkStaffQuota } = require('../middleware/featureMiddleware');
 
 const connectDB = require('../config/db');
 const { getAccessSecret, getRefreshSecret } = require('../config/jwt');
@@ -117,6 +119,7 @@ exports.register = async (req, res, next) => {
       institutionId,
       institutionCode,
       institutionName,
+      gradeRange,
       planCode,
       billingCycle,
       setupKey,
@@ -211,10 +214,12 @@ exports.register = async (req, res, next) => {
           ? String(billingCycle).toUpperCase()
           : 'MONTHLY';
 
+        const normalizedGradeRange = normalizeGradeRange(gradeRange);
         resolvedInstitution = await Institution.create({
           name: String(institutionName).trim(),
           code: normalizedCode,
           type: 'SCHOOL',
+          gradeRange: normalizedGradeRange,
           email: normalizedEmail,
           phone: phone ? String(phone).trim() : '',
           isActive: false,
@@ -230,6 +235,7 @@ exports.register = async (req, res, next) => {
           institutionId: resolvedInstitution._id,
           institutionName: resolvedInstitution.name,
           institutionCode: resolvedInstitution.code,
+          gradeRange: normalizedGradeRange,
           contactEmail: normalizedEmail,
           contactPhone: phone ? String(phone).trim() : '',
         });
@@ -269,19 +275,31 @@ exports.register = async (req, res, next) => {
 
       instId = resolvedInstitution._id;
 
-      const publicSelfServiceRoles = ['STUDENT', 'PARENT'];
-      const allowStaffSelfRegister =
-        process.env.ALLOW_STAFF_SELF_REGISTER === 'true' || process.env.NODE_ENV !== 'production';
-
-      if (!allowStaffSelfRegister && !publicSelfServiceRoles.includes(requestedRole)) {
-        return res.status(403).json({
-          success: false,
-          message: 'Staff accounts must be provisioned by your Institution Administrator.',
-        });
+      if (requestedRole === 'STUDENT') {
+        const quota = await checkStudentQuota(instId);
+        if (!quota.allowed) {
+          return res.status(403).json({
+            success: false,
+            code: 'STUDENT_LIMIT_REACHED',
+            message: `Student enrollment limit reached (${quota.currentStudents}/${quota.studentLimit} for ${quota.planName}). Contact your school administration or request a limit extension from Super Admin.`,
+          });
+        }
+      } else if (requestedRole === 'TEACHER') {
+        const quota = await checkStaffQuota(instId);
+        if (!quota.allowed) {
+          return res.status(403).json({
+            success: false,
+            code: 'STAFF_LIMIT_REACHED',
+            message: `Faculty/Staff limit reached (${quota.currentStaff}/${quota.staffLimit} for ${quota.planName}). Contact your administrator.`,
+          });
+        }
       }
     }
 
     const assignedRole = requestedRole;
+    const requiresInstitutionApproval = [
+      'STUDENT', 'TEACHER', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN',
+    ].includes(assignedRole);
     const user = await User.create({
       name: name.trim(),
       email: normalizedEmail,
@@ -291,10 +309,11 @@ exports.register = async (req, res, next) => {
       phone: phone ? phone.trim() : '',
       parentApproved: assignedRole === 'PARENT' ? false : true,
       parentApprovalStatus: assignedRole === 'PARENT' ? 'PENDING' : 'APPROVED',
+      accountApprovalStatus: requiresInstitutionApproval ? 'PENDING' : 'APPROVED',
     });
 
     // Automatically create corresponding Student or Teacher record in MongoDB
-    if (assignedRole === 'STUDENT') {
+    if (assignedRole === 'STUDENT' && !requiresInstitutionApproval) {
       try {
         const studentCount = await Student.countDocuments({ institutionId: instId });
         const uniqueSuffix = Date.now().toString().slice(-4);
@@ -315,7 +334,7 @@ exports.register = async (req, res, next) => {
       } catch (stuErr) {
         console.warn('[Register] Auto student profile sync:', stuErr.message);
       }
-    } else if (assignedRole === 'TEACHER') {
+    } else if (assignedRole === 'TEACHER' && !requiresInstitutionApproval) {
       try {
         const teacherCount = await Teacher.countDocuments({ institutionId: instId });
         const uniqueSuffix = Date.now().toString().slice(-4);
@@ -349,6 +368,22 @@ exports.register = async (req, res, next) => {
       });
     }
 
+    if (requiresInstitutionApproval) {
+      emitRealtimeEvent({
+        event: 'account_approval_updated',
+        roles: ['INSTITUTION_ADMIN'],
+        institutionId: instId,
+        data: {
+          action: 'ACCOUNT_REGISTERED',
+          accountId: user._id,
+          accountName: user.name,
+          accountEmail: user.email,
+          accountRole: user.role,
+          institutionId: instId ? String(instId) : null,
+        },
+      });
+    }
+
     const instSetting = instId ? await InstitutionSetting.findOne({ institutionId: instId }) : null;
     const branding = resolvedInstitution ? buildInstitutionBranding(resolvedInstitution, instSetting) : null;
 
@@ -365,6 +400,25 @@ exports.register = async (req, res, next) => {
           role: user.role,
           institutionId: user.institutionId,
           institution: branding,
+          isActive: user.isActive,
+        },
+      });
+    }
+
+    if (requiresInstitutionApproval) {
+      return res.status(201).json({
+        success: true,
+        pendingApproval: true,
+        message: `Your ${assignedRole.replace('_', ' ').toLowerCase()} account request was sent to ${resolvedInstitution?.name || 'your institution'}. You can sign in after the Institution Administrator approves it.`,
+        institution: branding,
+        user: {
+          _id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          institutionId: user.institutionId,
+          institution: branding,
+          accountApprovalStatus: user.accountApprovalStatus,
           isActive: user.isActive,
         },
       });
@@ -391,6 +445,7 @@ exports.register = async (req, res, next) => {
         parentApproved: user.parentApproved !== false,
         parentApprovalStatus:
           user.parentApprovalStatus || (user.parentApproved !== false ? 'APPROVED' : 'PENDING'),
+        accountApprovalStatus: user.accountApprovalStatus || 'APPROVED',
         isActive: user.isActive,
       },
     });
@@ -426,6 +481,21 @@ exports.login = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Your account has been deactivated. Please contact your administrator.' });
     }
 
+    if (user.accountApprovalStatus === 'PENDING') {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_PENDING_APPROVAL',
+        message: 'Your account is awaiting approval from your Institution Administrator.',
+      });
+    }
+    if (user.accountApprovalStatus === 'REJECTED') {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_APPROVAL_REJECTED',
+        message: user.accountApprovalRemark || 'Your account request was not approved. Contact your Institution Administrator.',
+      });
+    }
+
     const effectiveRole = user.role;
 
     let institution = null;
@@ -455,8 +525,11 @@ exports.login = async (req, res, next) => {
             'Access to this institution has been suspended by the platform administrator.',
         });
       }
-      const setting = await InstitutionSetting.findOne({ institutionId: institution._id });
-      branding = buildInstitutionBranding(institution, setting);
+      const [setting, plan] = await Promise.all([
+        InstitutionSetting.findOne({ institutionId: institution._id }),
+        loadPlanForInstitution(institution),
+      ]);
+      branding = buildInstitutionBranding(institution, setting, plan);
     }
 
     // Ensure student record exists only for STUDENT user (never auto-create/leak for unapproved PARENT)
@@ -502,6 +575,7 @@ exports.login = async (req, res, next) => {
         parentApproved: user.parentApproved !== false,
         parentApprovalStatus:
           user.parentApprovalStatus || (user.parentApproved !== false ? 'APPROVED' : 'PENDING'),
+        accountApprovalStatus: user.accountApprovalStatus || 'APPROVED',
         institutionId: user.institutionId,
         institution: branding,
         isActive: user.isActive,
@@ -525,6 +599,15 @@ exports.refreshToken = async (req, res, next) => {
     const user = await User.findById(decoded.id);
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'User no longer exists or is inactive' });
+    }
+    if (user.accountApprovalStatus === 'PENDING' || user.accountApprovalStatus === 'REJECTED') {
+      return res.status(403).json({
+        success: false,
+        code: user.accountApprovalStatus === 'PENDING' ? 'ACCOUNT_PENDING_APPROVAL' : 'ACCOUNT_APPROVAL_REJECTED',
+        message: user.accountApprovalStatus === 'PENDING'
+          ? 'Your account is awaiting approval from your Institution Administrator.'
+          : user.accountApprovalRemark || 'Your account request was not approved. Contact your Institution Administrator.',
+      });
     }
 
     if (user.role !== 'SUPER_ADMIN') {
@@ -603,9 +686,12 @@ exports.getMe = async (req, res, next) => {
     let branding = null;
     if (userObj.role !== 'SUPER_ADMIN' && user.institutionId) {
       const inst = req.institution || (await Institution.findById(user.institutionId));
-      const setting = await InstitutionSetting.findOne({ institutionId: user.institutionId });
+      const [setting, plan] = await Promise.all([
+        InstitutionSetting.findOne({ institutionId: user.institutionId }),
+        loadPlanForInstitution(inst),
+      ]);
       if (inst) {
-        branding = buildInstitutionBranding(inst, setting);
+        branding = buildInstitutionBranding(inst, setting, plan);
       }
     }
     userObj.institution = branding;

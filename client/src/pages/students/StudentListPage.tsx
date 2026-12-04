@@ -2,31 +2,45 @@ import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
-import { Search, Plus, Filter, Eye, Edit3, Trash2, RefreshCw } from 'lucide-react';
+import { Search, Plus, Filter, Eye, Edit3, Trash2, RefreshCw, Lock, Send, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
 
 export const StudentListPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, institution } = useAuth();
   const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'INSTITUTION_ADMIN' || user?.role === 'PRINCIPAL';
   const isTeacher = user?.role === 'TEACHER';
+  const gradeRangeMeta = getGradeRangeMeta(institution?.gradeRange);
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
 
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('ALL');
   const [assignedClassLabel, setAssignedClassLabel] = useState<string | null>(null);
-  const [availableGrades, setAvailableGrades] = useState<string[]>([]);
+  const [availableGrades, setAvailableGrades] = useState<string[]>(allowedGrades);
+  const [quota, setQuota] = useState<{ currentStudents: number; studentLimit: number; remainingStudents: number; planName?: string } | null>(null);
+  const [showRequestModal, setShowRequestModal] = useState(false);
+  const [requestedSeats, setRequestedSeats] = useState('100');
+  const [requestNote, setRequestNote] = useState('');
+  const [sendingRequest, setSendingRequest] = useState(false);
+  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setAvailableGrades(allowedGrades);
+  }, [institution?.gradeRange]);
 
   // For teachers: automatically default to their assigned class from administration
   useEffect(() => {
     API.get('/academics/classes')
       .then((res) => {
-        const clsList = res.data?.data || res.data?.classes || [];
-        const grades = Array.from(new Set(clsList.map((c: any) => c.grade).filter(Boolean))) as string[];
-        if (grades.length > 0) setAvailableGrades(grades);
+        const apiAllowed = res.data?.allowedGrades;
+        if (Array.isArray(apiAllowed) && apiAllowed.length > 0) {
+          setAvailableGrades(apiAllowed);
+        }
       })
       .catch(() => {});
 
@@ -50,6 +64,9 @@ export const StudentListPage: React.FC = () => {
         params: { search: searchTerm, grade: selectedGrade }
       });
       setStudents(res.data.students || []);
+      if (res.data?.quota) {
+        setQuota(res.data.quota);
+      }
     } catch (err) {
       console.error('Failed to fetch students from API:', err);
     } finally {
@@ -72,13 +89,52 @@ export const StudentListPage: React.FC = () => {
     }
   };
 
+  const effectiveLimit = quota?.studentLimit || institution?.entitlements?.studentLimit || 300;
+  const currentTotal = quota?.currentStudents ?? students.length;
+  const isLimitReached = currentTotal >= effectiveLimit;
+
+  const handleRequestSeatExtension = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendingRequest(true);
+    try {
+      await API.post('/platform-notices', {
+        title: `Student Limit Extension Request (+${requestedSeats} Seats)`,
+        message:
+          requestNote.trim() ||
+          `${institution?.name || 'Our institution'} (${institution?.code || ''}) has reached ${currentTotal}/${effectiveLimit} enrolled students and requests +${requestedSeats} additional student seats from Super Admin.`,
+        category: 'SUBSCRIPTION',
+        priority: 'Urgent',
+      });
+      setShowRequestModal(false);
+      setRequestNote('');
+      setToastMsg({ type: 'success', text: 'Limit extension request sent to Super Admin!' });
+      setTimeout(() => setToastMsg(null), 4000);
+      window.dispatchEvent(new Event('eduos_platform_notices_updated'));
+    } catch (err: any) {
+      setToastMsg({ type: 'error', text: err.response?.data?.message || 'Failed to send request.' });
+      setTimeout(() => setToastMsg(null), 4000);
+    } finally {
+      setSendingRequest(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {toastMsg && (
+        <div className={`fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-2xl text-xs font-bold shadow-xl text-white ${toastMsg.type === 'success' ? 'bg-slate-900 border border-emerald-500/50' : 'bg-rose-700'}`}>
+          {toastMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <AlertCircle className="w-4 h-4" />}
+          <span>{toastMsg.text}</span>
+        </div>
+      )}
+
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Student Directory</h1>
+            <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              {gradeRangeMeta.shortLabel}
+            </span>
             {assignedClassLabel && (
               <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-blue-100 text-blue-800 border border-blue-200">
                 Assigned: {assignedClassLabel}
@@ -88,21 +144,44 @@ export const StudentListPage: React.FC = () => {
           <p className="text-xs font-semibold text-slate-500 mt-1">
             {isTeacher
               ? 'Enrolled student roster for your allocated teaching classes'
-              : 'Manage and track all enrolled student records'}
+              : `Active student enrollment: ${currentTotal} / ${effectiveLimit} seats (${quota?.planName || institution?.entitlements?.planName || 'Active Plan'})`}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <PillButton variant="outline" size="sm" icon={<RefreshCw className="w-4 h-4" />} onClick={fetchStudents}>
             Refresh
           </PillButton>
-          {isAdmin && (
+          {isAdmin && isLimitReached ? (
+            <PillButton variant="outline" size="sm" icon={<Lock className="w-4 h-4 text-amber-600" />} onClick={() => setShowRequestModal(true)}>
+              Limit Reached ({currentTotal}/{effectiveLimit}) • Request Extension
+            </PillButton>
+          ) : isAdmin ? (
             <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => navigate('/students/register')}>
               Register New Student
             </PillButton>
-          )}
+          ) : null}
         </div>
       </div>
+
+      {isAdmin && isLimitReached && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-xs">
+            <Lock className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="font-black text-amber-900">
+                Student Plan Limit Reached ({currentTotal} / {effectiveLimit} Students)
+              </p>
+              <p className="text-amber-700 font-medium">
+                No new students can be enrolled until Super Admin extends your student quota.
+              </p>
+            </div>
+          </div>
+          <PillButton variant="green" size="sm" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setShowRequestModal(true)}>
+            Request Seat Extension
+          </PillButton>
+        </div>
+      )}
 
       {/* Filter and Search Bar Card */}
       <ElevatedCard hoverable={false} className="p-4">
@@ -127,8 +206,8 @@ export const StudentListPage: React.FC = () => {
               onChange={(e) => setSelectedGrade(e.target.value)}
               className="px-3 py-2 text-xs font-semibold rounded-full border border-slate-200 bg-white focus:outline-none focus:border-blue-500 cursor-pointer"
             >
-              <option value="ALL">All Grades / Programs</option>
-              {Array.from(new Set([...availableGrades, ...students.map((s) => s.gradeClass).filter(Boolean)])).map((g) => (
+              <option value="ALL">All Grades ({gradeRangeMeta.shortLabel})</option>
+              {availableGrades.map((g) => (
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
@@ -218,6 +297,56 @@ export const StudentListPage: React.FC = () => {
           </div>
         )}
       </ElevatedCard>
+      {/* Request Seat Extension Modal */}
+      {showRequestModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 border border-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div>
+                <h2 className="text-base font-black text-slate-900">Request Student Seat Extension</h2>
+                <p className="text-[11px] text-slate-500">
+                  Sends an official request directly to Platform Super Admin
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowRequestModal(false)} className="p-1.5 rounded-full hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleRequestSeatExtension} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Additional Student Seats Needed</label>
+                <input
+                  type="number"
+                  min={10}
+                  max={5000}
+                  required
+                  value={requestedSeats}
+                  onChange={(e) => setRequestedSeats(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Note for Super Admin</label>
+                <textarea
+                  rows={3}
+                  placeholder="Optional reason or billing confirmation..."
+                  value={requestNote}
+                  onChange={(e) => setRequestNote(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <PillButton type="button" variant="outline" size="sm" onClick={() => setShowRequestModal(false)}>
+                  Cancel
+                </PillButton>
+                <PillButton type="submit" variant="green" size="sm" icon={<Send className="w-3.5 h-3.5" />} disabled={sendingRequest}>
+                  {sendingRequest ? 'Sending...' : 'Send Request'}
+                </PillButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

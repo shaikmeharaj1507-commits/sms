@@ -10,16 +10,20 @@ import {
   UserPlus,
   Trash2,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Lock
 } from 'lucide-react';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 
 export const AdmissionsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { institution } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [applications, setApplications] = useState<any[]>([]);
   const [stats, setStats] = useState({ total: 0, accepted: 0, underReview: 0 });
+  const [quota, setQuota] = useState<{ currentStudents: number; studentLimit: number; planName?: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -36,6 +40,9 @@ export const AdmissionsPage: React.FC = () => {
       setApplications(res.data?.data || res.data?.applications || []);
       if (res.data?.stats) {
         setStats(res.data.stats);
+      }
+      if (res.data?.quota) {
+        setQuota(res.data.quota);
       }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Error loading admissions.', 'error');
@@ -119,6 +126,26 @@ export const AdmissionsPage: React.FC = () => {
           </PillButton>
         </div>
       </div>
+
+      {/* Quota Banner if limit reached */}
+      {quota && quota.currentStudents >= quota.studentLimit && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-3">
+            <Lock className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="font-black text-amber-900">
+                Enrollment Limit Reached ({quota.currentStudents} / {quota.studentLimit} under {quota.planName || institution?.entitlements?.planName || 'Plan'})
+              </p>
+              <p className="text-amber-700 font-medium">
+                New applicant enrollment is paused until Platform Super Admin extends your student quota.
+              </p>
+            </div>
+          </div>
+          <PillButton variant="green" size="sm" onClick={() => navigate('/communication/platform-notices')}>
+            Request Extension from Super Admin
+          </PillButton>
+        </div>
+      )}
 
       {/* Live KPI Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

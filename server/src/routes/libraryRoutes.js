@@ -19,10 +19,11 @@ const {
   getAnalytics,
 } = require('../controllers/libraryController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requireFeature } = require('../middleware/featureMiddleware');
 
 const router = express.Router();
 const LIBRARIAN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN'];
-router.use(protect);
+router.use(protect, requireFeature('LIBRARY'));
 
 // Catalog management
 router.get('/books', getBooks);

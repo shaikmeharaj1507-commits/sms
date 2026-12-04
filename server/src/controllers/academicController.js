@@ -3,20 +3,23 @@ const AcademicClass = require('../models/AcademicClass');
 const Subject = require('../models/Subject');
 const Teacher = require('../models/Teacher');
 const Student = require('../models/Student');
+const Institution = require('../models/Institution');
+const { getBoundsForGradeRange, getAllowedGradesForRange, isGradeWithinRange, extractGradeNumber, normalizeGradeRange } = require('../utils/gradeScope');
+const { getTenantId } = require('../utils/tenantScope');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const SECTION_MAX_CAPACITY = 50;
 
-const extractGradeNumber = (gradeStr = '') => {
-  const match = String(gradeStr).match(/\b(\d{1,2})\b/);
-  return match ? Number(match[1]) : null;
+const resolveRequestGradeRange = async (req) => {
+  if (req.institution?.gradeRange) return normalizeGradeRange(req.institution.gradeRange);
+  const tid = getTenantId(req) || req.user?.institutionId;
+  if (!tid) return '1-10';
+  const inst = await Institution.findById(tid).select('gradeRange').lean().catch(() => null);
+  return normalizeGradeRange(inst?.gradeRange);
 };
 
-const isGrade5To10 = (gradeStr = '') => {
-  const num = extractGradeNumber(gradeStr);
-  return Number.isInteger(num) && num >= 5 && num <= 10;
-};
+const isWithinSchoolGrades = (gradeStr = '', range = '1-10') => isGradeWithinRange(gradeStr, range);
 
 const nextAlphabetCode = (idx) => {
   let n = idx;
@@ -113,13 +116,19 @@ exports.deleteDepartment = async (req, res, next) => {
 // -------------------------------------------------------------
 exports.getClasses = async (req, res, next) => {
   try {
-    const [classes, students] = await Promise.all([
+    const [gradeRange, classes, students] = await Promise.all([
+      resolveRequestGradeRange(req),
       AcademicClass.find().sort({ grade: 1, section: 1 }),
       Student.find(),
     ]);
+    const bounds = getBoundsForGradeRange(gradeRange);
+    const allowedGrades = getAllowedGradesForRange(gradeRange);
 
     const enriched = classes
-      .filter((cls) => extractGradeNumber(cls.grade) !== 11)
+      .filter((cls) => {
+        const num = extractGradeNumber(cls.grade);
+        return num === null || (num >= bounds.min && num <= bounds.max);
+      })
       .map((cls) => {
         const clsGradeNum = extractGradeNumber(cls.grade);
         const enrolled = students.filter((s) => {
@@ -145,7 +154,15 @@ exports.getClasses = async (req, res, next) => {
         };
       });
 
-    res.status(200).json({ success: true, count: enriched.length, data: enriched, classes: enriched });
+    res.status(200).json({
+      success: true,
+      count: enriched.length,
+      gradeRange,
+      gradeRangeLabel: bounds.label,
+      allowedGrades,
+      data: enriched,
+      classes: enriched,
+    });
   } catch (err) {
     next(err);
   }
@@ -157,20 +174,24 @@ exports.createClass = async (req, res, next) => {
     if (!grade || !section) {
       return res.status(400).json({ success: false, message: 'Grade and section are required.' });
     }
+    const gradeRange = await resolveRequestGradeRange(req);
+    const bounds = getBoundsForGradeRange(gradeRange);
     const gradeNum = extractGradeNumber(grade);
-    if (gradeNum === 11) {
-      return res.status(400).json({ success: false, message: 'Class 11 is not permitted in institutional curriculum.' });
+    if (!gradeNum || gradeNum < bounds.min || gradeNum > bounds.max) {
+      return res.status(400).json({
+        success: false,
+        message: `Grade must be within your institution's configured ${bounds.label} (Grade ${bounds.min} to Grade ${bounds.max}).`,
+      });
     }
     const cleanSection = String(section).trim().toUpperCase();
-    if (isGrade5To10(grade) && !/^[A-Za-z]+$/.test(cleanSection)) {
+    if (!/^[A-Za-z]+$/.test(cleanSection)) {
       return res.status(400).json({ success: false, message: 'Section name must use alphabets only (e.g. A, B, C).' });
     }
-    const maxCap = isGrade5To10(grade) ? SECTION_MAX_CAPACITY : 60;
-    const requestedCap = Number(capacity) || maxCap;
-    const finalCapacity = isGrade5To10(grade) ? Math.min(Math.max(requestedCap, 1), SECTION_MAX_CAPACITY) : requestedCap;
+    const requestedCap = Number(capacity) || SECTION_MAX_CAPACITY;
+    const finalCapacity = Math.min(Math.max(requestedCap, 1), SECTION_MAX_CAPACITY);
 
     const cls = await AcademicClass.create({
-      grade: grade.trim(),
+      grade: `Grade ${gradeNum}`,
       section: cleanSection,
       room: room || 'General Classroom',
       classTeacher: classTeacher || 'Unassigned',
@@ -186,12 +207,14 @@ exports.createClass = async (req, res, next) => {
 exports.createSectionsByStrength = async (req, res, next) => {
   try {
     const { grade, strength, sections, roomPrefix } = req.body;
+    const gradeRange = await resolveRequestGradeRange(req);
+    const bounds = getBoundsForGradeRange(gradeRange);
     const gradeNum = extractGradeNumber(grade);
 
-    if (!gradeNum || gradeNum < 5 || gradeNum > 10) {
+    if (!gradeNum || gradeNum < bounds.min || gradeNum > bounds.max) {
       return res.status(400).json({
         success: false,
-        message: 'Strength-based section creation is strictly supported only for Class 5 to Class 10 students.',
+        message: `Section builder supports ${bounds.label} (Grade ${bounds.min} to Grade ${bounds.max}) for your institution.`,
       });
     }
 
@@ -303,7 +326,8 @@ exports.updateClass = async (req, res, next) => {
     }
     if (room !== undefined) existing.room = String(room).trim() || 'General Classroom';
     if (classTeacher !== undefined) existing.classTeacher = String(classTeacher).trim() || 'Unassigned';
-    if (isGrade5To10(existing.grade)) {
+    const gradeRange = await resolveRequestGradeRange(req);
+    if (isWithinSchoolGrades(existing.grade, gradeRange)) {
       existing.capacity = SECTION_MAX_CAPACITY;
     }
 

@@ -12,7 +12,8 @@ const InstitutionEvent = require('../models/InstitutionEvent');
 const AdminComplaint = require('../models/AdminComplaint');
 const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
-const { buildInstitutionBranding, getTenantId, requireTenantId } = require('../utils/tenantScope');
+const { buildInstitutionBranding, getTenantId, requireTenantId, applyTenantFilter } = require('../utils/tenantScope');
+const { loadPlanForInstitution, checkStudentQuota, checkStaffQuota } = require('../middleware/featureMiddleware');
 const Attendance = require('../models/Attendance');
 const AuditLog = require('../models/AuditLog');
 const ExamResult = require('../models/ExamResult');
@@ -227,14 +228,15 @@ exports.getUsers = async (req, res) => {
 
 exports.getParentApprovals = async (req, res) => {
   try {
+    const tenantFilter = applyTenantFilter(req, {});
     const [parentUsers, students] = await Promise.all([
-      User.find({ role: 'PARENT' })
+      User.find({ ...tenantFilter, role: 'PARENT' })
         .select('-password')
-        .populate('linkedStudentId', 'name rollNo studentId gradeClass section studentType email parentEmail')
+        .populate('linkedStudentId', 'name rollNo studentId gradeClass section studentType email parentEmail institutionId')
         .sort({ createdAt: -1 })
         .lean(),
-      Student.find()
-        .select('_id name rollNo studentId gradeClass section studentType email parentEmail parentName')
+      Student.find(tenantFilter)
+        .select('_id name rollNo studentId gradeClass section studentType email parentEmail parentName institutionId')
         .sort({ gradeClass: 1, name: 1 })
         .lean(),
     ]);
@@ -282,9 +284,14 @@ exports.getParentApprovals = async (req, res) => {
 exports.approveAndLinkParent = async (req, res) => {
   try {
     const { studentId, approved = true, action, remark = '' } = req.body;
-    const parentUser = await User.findById(req.params.id);
+    const tenantId = getTenantId(req);
+    const parentUser = await User.findOne({
+      _id: req.params.id,
+      role: 'PARENT',
+      ...(tenantId ? { institutionId: tenantId } : {}),
+    });
     if (!parentUser) {
-      return res.status(404).json({ success: false, message: 'Parent user account not found.' });
+      return res.status(404).json({ success: false, message: 'Parent user account not found in your institution.' });
     }
 
     const decision =
@@ -338,15 +345,17 @@ exports.approveAndLinkParent = async (req, res) => {
       });
     }
 
-    // Resolve explicit studentId or auto-match student by parentEmail / linkedStudentEmail
+    // Resolve explicit studentId or auto-match student within the same institution
+    const stuScope = parentUser.institutionId ? { institutionId: parentUser.institutionId } : {};
     let student = null;
     if (studentId) {
-      student = await Student.findById(studentId);
+      student = await Student.findOne({ _id: studentId, ...stuScope });
     } else if (parentUser.linkedStudentId) {
-      student = await Student.findById(parentUser.linkedStudentId);
+      student = await Student.findOne({ _id: parentUser.linkedStudentId, ...stuScope });
     } else {
       const pEmail = String(parentUser.email || '').toLowerCase().trim();
       student = await Student.findOne({
+        ...stuScope,
         $or: [
           { parentEmail: new RegExp(`^${pEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
           ...(parentUser.linkedStudentEmail
@@ -457,6 +466,28 @@ exports.createUser = async (req, res) => {
       }
     }
 
+    if (assignedRole === 'STUDENT') {
+      const quota = await checkStudentQuota(resolvedInstId);
+      if (!quota.allowed) {
+        return res.status(403).json({
+          success: false,
+          code: 'STUDENT_LIMIT_REACHED',
+          quota,
+          message: `Student limit reached (${quota.currentStudents}/${quota.studentLimit} under ${quota.planName}). Request a limit extension from Platform Super Admin.`,
+        });
+      }
+    } else if (assignedRole === 'TEACHER') {
+      const quota = await checkStaffQuota(resolvedInstId);
+      if (!quota.allowed) {
+        return res.status(403).json({
+          success: false,
+          code: 'STAFF_LIMIT_REACHED',
+          quota,
+          message: `Staff limit reached (${quota.currentStaff}/${quota.staffLimit} under ${quota.planName}).`,
+        });
+      }
+    }
+
     const user = new User({
       name,
       email: normalizedEmail,
@@ -465,6 +496,7 @@ exports.createUser = async (req, res) => {
       institutionId: assignedRole === 'SUPER_ADMIN' ? null : resolvedInstId,
       phone: phone || '',
       isActive: true,
+      accountApprovalStatus: 'APPROVED',
     });
 
     await user.save();
@@ -477,6 +509,87 @@ exports.createUser = async (req, res) => {
     });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message || 'Failed to create user' });
+  }
+};
+
+exports.reviewUserAccount = async (req, res) => {
+  try {
+    const institutionId = getTenantId(req);
+    if (!institutionId) {
+      return res.status(403).json({ success: false, message: 'Your account is not assigned to an institution.' });
+    }
+    const { action, remark = '' } = req.body;
+    if (!['APPROVE', 'REJECT'].includes(String(action || '').toUpperCase())) {
+      return res.status(400).json({ success: false, message: 'Choose approve or reject for this account request.' });
+    }
+
+    const account = await User.findOne({ _id: req.params.id, institutionId });
+    if (!account) {
+      return res.status(404).json({ success: false, message: 'Account request was not found in your institution.' });
+    }
+    if (!['PENDING', 'REJECTED'].includes(account.accountApprovalStatus) || ['INSTITUTION_ADMIN', 'SUPER_ADMIN', 'PARENT'].includes(account.role)) {
+      return res.status(400).json({ success: false, message: 'This account is not eligible for institution account approval.' });
+    }
+
+    const approved = String(action).toUpperCase() === 'APPROVE';
+    account.accountApprovalStatus = approved ? 'APPROVED' : 'REJECTED';
+    account.accountApprovalRemark = String(remark || '').trim();
+    account.accountReviewedBy = req.user?.name || req.user?.email || 'Institution Administrator';
+    account.accountReviewedAt = new Date();
+    await account.save();
+
+    if (approved && account.role === 'STUDENT') {
+      const existingStudent = await Student.findOne({ email: account.email, institutionId });
+      if (!existingStudent) {
+        const studentCount = await Student.countDocuments({ institutionId });
+        await Student.create({
+          studentId: `STU-${1001 + studentCount}-${Date.now().toString().slice(-4)}`,
+          name: account.name,
+          email: account.email,
+          phone: account.phone || '',
+          gradeClass: '',
+          section: '',
+          rollNo: '',
+          parentName: '',
+          address: '',
+          attendancePercent: null,
+          status: 'Active',
+          institutionId,
+        });
+      }
+    }
+    if (approved && account.role === 'TEACHER') {
+      const existingTeacher = await Teacher.findOne({ email: account.email, institutionId });
+      if (!existingTeacher) {
+        const teacherCount = await Teacher.countDocuments({ institutionId });
+        await Teacher.create({
+          teacherId: `TCH-${201 + teacherCount}-${Date.now().toString().slice(-4)}`,
+          name: account.name,
+          email: account.email,
+          department: 'General',
+          phone: account.phone || 'Not specified',
+          designation: 'Faculty',
+          status: 'Active',
+          institutionId,
+        });
+      }
+    }
+
+    emitRealtimeEvent({
+      event: 'account_approval_updated',
+      roles: ['INSTITUTION_ADMIN', account.role],
+      institutionId,
+      emails: [account.email],
+      data: { action: account.accountApprovalStatus, accountId: account._id, role: account.role },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `${account.name}'s ${account.role.replace('_', ' ').toLowerCase()} account ${approved ? 'approved' : 'rejected'}.`,
+      data: account,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to review account request.', error: error.message });
   }
 };
 
@@ -775,7 +888,11 @@ exports.getSettings = async (req, res) => {
       });
     }
 
-    const inst = req.institution || (await Institution.findById(tenantId));
+    const [inst, plan] = await Promise.all([
+      req.institution || Institution.findById(tenantId),
+      null,
+    ]);
+    const resolvedPlan = await loadPlanForInstitution(inst);
     let settings = await InstitutionSetting.findOne({ institutionId: tenantId });
     if (!settings) {
       settings = await ensureSettingsDoc(tenantId);
@@ -784,7 +901,7 @@ exports.getSettings = async (req, res) => {
     res.status(200).json({
       success: true,
       data: settings,
-      branding: buildInstitutionBranding(inst, settings),
+      branding: buildInstitutionBranding(inst, settings, resolvedPlan),
     });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to fetch settings', error: err.message });
@@ -802,9 +919,16 @@ exports.updateSettings = async (req, res) => {
       'logo',
       'affiliation',
       'principalName',
+      'principalEmail',
+      'principalPhone',
       'contactEmail',
       'contactPhone',
       'address',
+      'city',
+      'state',
+      'pincode',
+      'establishedYear',
+      'about',
       'website',
       'academicYear',
       'curfewTime',
@@ -851,11 +975,17 @@ exports.updateSettings = async (req, res) => {
     if (updatePayload.contactEmail !== undefined) instUpdate.email = updatePayload.contactEmail;
     if (updatePayload.website !== undefined) instUpdate.website = updatePayload.website;
     if (updatePayload.affiliation !== undefined) instUpdate.affiliation = updatePayload.affiliation;
+    if (updatePayload.principalName !== undefined) instUpdate.principalName = updatePayload.principalName;
+    if (updatePayload.principalEmail !== undefined) instUpdate.principalEmail = updatePayload.principalEmail;
+    if (updatePayload.principalPhone !== undefined) instUpdate.principalPhone = updatePayload.principalPhone;
+    if (updatePayload.establishedYear !== undefined) instUpdate.establishedYear = updatePayload.establishedYear;
+    if (updatePayload.about !== undefined) instUpdate.about = updatePayload.about;
 
     let updatedInst = req.institution || (await Institution.findById(tenantId));
     if (Object.keys(instUpdate).length > 0) {
       updatedInst = await Institution.findByIdAndUpdate(tenantId, { $set: instUpdate }, { new: true });
     }
+    const plan = await loadPlanForInstitution(updatedInst);
 
     await logAudit({
       actor: req.user?.name || 'Institution Admin',
@@ -871,7 +1001,7 @@ exports.updateSettings = async (req, res) => {
       success: true,
       message: 'Institutional configuration saved successfully!',
       data: settings,
-      branding: buildInstitutionBranding(updatedInst, settings),
+      branding: buildInstitutionBranding(updatedInst, settings, plan),
     });
   } catch (err) {
     if (err.code === 11000) {

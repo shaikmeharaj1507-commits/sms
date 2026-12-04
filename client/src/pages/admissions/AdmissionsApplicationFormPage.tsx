@@ -9,30 +9,34 @@ import {
   AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
 
 export const AdmissionsApplicationFormPage: React.FC = () => {
   const navigate = useNavigate();
+  const { institution } = useAuth();
+  const gradeRangeMeta = getGradeRangeMeta(institution?.gradeRange);
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
 
   const [applicantName, setApplicantName] = useState('');
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState('Male');
-  const [applyingForGrade, setApplyingForGrade] = useState('');
-  const [classOptions, setClassOptions] = useState<string[]>([]);
+  const [applyingForGrade, setApplyingForGrade] = useState(allowedGrades[0] || 'Grade 1');
+  const [classOptions, setClassOptions] = useState<string[]>(allowedGrades);
   const [previousSchool, setPreviousSchool] = useState('');
   const [previousMarks, setPreviousMarks] = useState('');
 
   useEffect(() => {
+    setClassOptions(allowedGrades);
     API.get('/academics/classes')
       .then((res) => {
-        const list = res.data?.classes || res.data?.data || [];
-        setClassOptions(
-          Array.from(
-            new Set(list.map((c: any) => String(c.name || c.gradeClass || '').trim()).filter(Boolean))
-          )
-        );
+        const apiAllowed = res.data?.allowedGrades;
+        if (Array.isArray(apiAllowed) && apiAllowed.length > 0) {
+          setClassOptions(apiAllowed);
+        }
       })
       .catch(() => {});
-  }, []);
+  }, [institution?.gradeRange]);
 
   const [parentName, setParentName] = useState('');
   const [parentEmail, setParentEmail] = useState('');
@@ -121,21 +125,17 @@ export const AdmissionsApplicationFormPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Applying For Grade / Stream *</label>
-                <input
-                  type="text"
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Applying For Class ({gradeRangeMeta.shortLabel}) *</label>
+                <select
                   required
-                  list="admission-grades"
                   value={applyingForGrade}
                   onChange={(e) => setApplyingForGrade(e.target.value)}
-                  placeholder="Enter grade or program"
-                  className="w-full px-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                />
-                <datalist id="admission-grades">
+                  className="w-full px-4 py-2.5 text-xs font-bold rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                >
                   {classOptions.map((g) => (
-                    <option key={g} value={g} />
+                    <option key={g} value={g}>{g}</option>
                   ))}
-                </datalist>
+                </select>
               </div>
 
               <div>

@@ -1,16 +1,21 @@
 const Admission = require('../models/Admission');
 const Student = require('../models/Student');
 const { logAudit } = require('../utils/auditLogger');
+const { checkStudentQuota } = require('../middleware/featureMiddleware');
+const { getTenantId } = require('../utils/tenantScope');
 
 exports.getAdmissions = async (req, res, next) => {
   try {
-    const applications = await Admission.find().sort({ createdAt: -1 });
+    const [applications, quota] = await Promise.all([
+      Admission.find().sort({ createdAt: -1 }),
+      checkStudentQuota(getTenantId(req) || req.user?.institutionId),
+    ]);
     const stats = {
       total: applications.length,
       accepted: applications.filter((a) => a.status === 'OFFER_ACCEPTED').length,
       underReview: applications.filter((a) => a.status === 'UNDER_REVIEW').length,
     };
-    res.status(200).json({ success: true, count: applications.length, stats, data: applications, applications });
+    res.status(200).json({ success: true, count: applications.length, stats, quota, data: applications, applications });
   } catch (err) {
     next(err);
   }
@@ -92,6 +97,15 @@ exports.updateAdmissionStatus = async (req, res, next) => {
 
     let enrolledStudent = null;
     if (status === 'OFFER_ACCEPTED' && !existingApp.enrolledStudentId) {
+      const quota = await checkStudentQuota(getTenantId(req) || req.user?.institutionId);
+      if (!quota.allowed) {
+        return res.status(403).json({
+          success: false,
+          code: 'STUDENT_LIMIT_REACHED',
+          quota,
+          message: `Cannot enroll ${existingApp.applicantName}: student limit reached (${quota.currentStudents}/${quota.studentLimit} under ${quota.planName}). Request a limit extension from Super Admin first.`,
+        });
+      }
       const cleanName = String(existingApp.applicantName || '').trim();
       const baseSlug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/(^\.|\.$)/g, '') || 'student';
       let candidateEmail = `${baseSlug}@student.edu`;
