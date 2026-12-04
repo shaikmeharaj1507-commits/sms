@@ -6,6 +6,7 @@ const Expense = require('../models/Expense');
 const FeeRefund = require('../models/FeeRefund');
 const FinanceNotification = require('../models/FinanceNotification');
 const Student = require('../models/Student');
+const InstitutionSetting = require('../models/InstitutionSetting');
 const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
@@ -582,6 +583,12 @@ exports.grantScholarship = async (req, res) => {
       await invoice.save();
     }
 
+    emitRealtimeEvent({
+      event: 'finance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      data: { scholarshipId: scholarship._id },
+    });
+
     res.status(200).json({
       success: true,
       message: `Scholarship "${scholarship.name}" granted to ${studentName}! Ledger automatically adjusted.`,
@@ -642,6 +649,11 @@ exports.createExpense = async (req, res) => {
     });
 
     await expense.save();
+    emitRealtimeEvent({
+      event: 'finance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      data: { voucherNumber },
+    });
     res.status(201).json({ success: true, message: `Expense recorded with voucher #${voucherNumber}!`, data: expense });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to record expense', error: err.message });
@@ -651,6 +663,11 @@ exports.createExpense = async (req, res) => {
 exports.approveExpense = async (req, res) => {
   try {
     const expense = await Expense.findByIdAndUpdate(req.params.id, { status: 'APPROVED' }, { new: true });
+    emitRealtimeEvent({
+      event: 'finance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      data: { expenseId: req.params.id },
+    });
     res.status(200).json({ success: true, message: 'Voucher approved.', data: expense });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to approve expense', error: err.message });
@@ -739,10 +756,13 @@ exports.processRefund = async (req, res) => {
 // -------------------------------------------------------------
 exports.getFinancialReports = async (req, res) => {
   try {
-    const [payments, expenses, invoices] = await Promise.all([
-      FeePayment.find({ status: 'COMPLETED' }),
-      Expense.find({ status: { $in: ['PAID', 'APPROVED'] } }),
+    const [payments, expenses, invoices, scholarshipsCount, structuresCount, instSetting] = await Promise.all([
+      FeePayment.find({ status: 'COMPLETED' }).sort({ createdAt: -1 }),
+      Expense.find({ status: { $in: ['PAID', 'APPROVED'] } }).sort({ createdAt: -1 }),
       FeeInvoice.find(),
+      Scholarship.countDocuments({ status: 'ACTIVE' }),
+      FeeStructure.countDocuments({ isActive: true }),
+      InstitutionSetting.findOne().lean().catch(() => null),
     ]);
 
     const totalIncome = payments.reduce((sum, p) => sum + (p.amountPaid || 0), 0);
@@ -787,15 +807,23 @@ exports.getFinancialReports = async (req, res) => {
     res.status(200).json({
       success: true,
       data: {
+        institutionName: instSetting?.institutionName || 'Edu Sync AI Campus',
+        academicYear: instSetting?.academicYear || `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
         summary: {
           totalIncome,
           totalExpenditure,
           totalDues,
           netSurplus,
           operatingMargin: totalIncome > 0 ? Math.round((netSurplus / totalIncome) * 100) : 0,
+          totalScholarships: scholarshipsCount,
+          activeFeeStructures: structuresCount,
+          totalPaymentsCount: payments.length,
+          totalExpensesCount: expenses.length,
         },
         monthlySummary,
         categoryBreakdown,
+        recentPayments: payments.slice(0, 8),
+        recentExpenses: expenses.slice(0, 8),
         totalInvoices: invoices.length,
       },
     });

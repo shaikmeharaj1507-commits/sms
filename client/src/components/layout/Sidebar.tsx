@@ -188,9 +188,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Admissions', path: '/admissions/applications', icon: UserPlus, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Notice Board', path: '/communication/notices', icon: Bell, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
     { label: 'Academic Calendar', path: '/events', icon: Calendar, roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
-    { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT'] },
+    { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'TEACHER', 'PARENT'] },
     { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN'] },
-    { label: 'Documents & Vault', path: '/documents', icon: FileCheck, roles: ['SUPER_ADMIN', 'PRINCIPAL', 'STUDENT'] },
+    { label: 'Documents & Vault', path: '/documents', icon: FileCheck, roles: ['SUPER_ADMIN', 'STUDENT'] },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
     { label: 'Settings', path: '/settings', icon: Settings, roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN'] },
@@ -226,10 +226,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Financial Summary (MIS)', path: '/finance/reports', icon: IndianRupee },
     { label: 'Notice Board & Circulars', path: '/communication/notices', icon: Bell },
     { label: 'Academic Calendar', path: '/events', icon: Calendar },
-    { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare },
-    { label: 'Documents & Vault', path: '/documents', icon: FileCheck },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3 },
-    { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck },
   ];
 
   const isStudentOrParent = role === 'STUDENT' || role === 'PARENT';

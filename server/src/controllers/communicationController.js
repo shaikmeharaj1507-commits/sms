@@ -214,7 +214,7 @@ exports.sendMessage = async (req, res, next) => {
     const section = student.section || '';
     const parentName = student.parentName && student.parentName !== 'Not specified' ? student.parentName : `${studentName}'s Guardian`;
 
-    const isStaffSender = ['TEACHER', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN'].includes(userRole);
+    const isStaffSender = ['TEACHER', 'INSTITUTION_ADMIN', 'SUPER_ADMIN'].includes(userRole);
     if (!bodyTeacherEmail && !isStaffSender) {
       return res.status(400).json({
         success: false,
@@ -222,9 +222,43 @@ exports.sendMessage = async (req, res, next) => {
       });
     }
 
+    let linkedParentUser = await User.findOne({
+      role: 'PARENT',
+      $or: [
+        { linkedStudentId: student._id },
+        ...(student.parentEmail ? [{ email: student.parentEmail.toLowerCase().trim() }] : []),
+      ],
+    }).lean().catch(() => null);
+
+    const registeredParentEmail = String(student.parentEmail || linkedParentUser?.email || '').toLowerCase().trim();
+
+    if (isStaffSender && (req.body.verifyStudentEmail !== undefined || req.body.verifyParentEmail !== undefined)) {
+      const checkStu = String(req.body.verifyStudentEmail || '').toLowerCase().trim();
+      const checkPar = String(req.body.verifyParentEmail || '').toLowerCase().trim();
+
+      if (!targetStudentEmail || checkStu !== targetStudentEmail) {
+        return res.status(400).json({
+          success: false,
+          message: 'Student email verification failed: entered email does not match this student record.',
+        });
+      }
+      if (!registeredParentEmail) {
+        return res.status(400).json({
+          success: false,
+          message: 'No registered parent email found for this student. Update the student profile with a parent email first.',
+        });
+      }
+      if (checkPar !== registeredParentEmail) {
+        return res.status(400).json({
+          success: false,
+          message: 'Parent email verification failed: entered email does not match the registered parent email.',
+        });
+      }
+    }
+
     let teacherEmail = String(bodyTeacherEmail || '').toLowerCase().trim();
     let teacherName = bodyTeacherName || 'Faculty Member';
-    let parentEmail = student.parentEmail || targetStudentEmail;
+    let parentEmail = registeredParentEmail || targetStudentEmail;
 
     if (isStaffSender) {
       teacherEmail = userEmail;
@@ -242,8 +276,6 @@ exports.sendMessage = async (req, res, next) => {
     const senderRole =
       userRole === 'TEACHER'
         ? 'TEACHER'
-        : userRole === 'PRINCIPAL'
-        ? 'PRINCIPAL'
         : userRole === 'INSTITUTION_ADMIN' || userRole === 'SUPER_ADMIN'
         ? 'INSTITUTION_ADMIN'
         : 'PARENT';
@@ -278,6 +310,68 @@ exports.sendMessage = async (req, res, next) => {
   }
 };
 
+// Lookup student by Roll No for staff parent communication & email verification
+exports.lookupStudentForMessaging = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+
+    const rawRoll = String(req.query.rollNo || req.query.q || '').trim();
+    if (!rawRoll) {
+      return res.status(400).json({ success: false, message: 'Roll number is required.' });
+    }
+
+    const esc = escapeRegex(rawRoll);
+    let student = await Student.findOne({
+      $or: [
+        { rollNo: { $regex: new RegExp(`^${esc}$`, 'i') } },
+        { studentId: { $regex: new RegExp(`^${esc}$`, 'i') } },
+      ],
+    }).lean();
+
+    if (!student) {
+      student = await Student.findOne({
+        $or: [
+          { rollNo: { $regex: new RegExp(esc, 'i') } },
+          { name: { $regex: new RegExp(esc, 'i') } },
+        ],
+      }).lean();
+    }
+
+    if (!student) {
+      return res.status(404).json({ success: false, message: `No student found matching roll number "${rawRoll}".` });
+    }
+
+    const parentUser = await User.findOne({
+      role: 'PARENT',
+      $or: [
+        { linkedStudentId: student._id },
+        ...(student.parentEmail ? [{ email: student.parentEmail.toLowerCase().trim() }] : []),
+      ],
+    }).select('name email parentApproved isActive').lean();
+
+    const parentEmail = String(student.parentEmail || parentUser?.email || '').toLowerCase().trim();
+
+    return res.status(200).json({
+      success: true,
+      student: {
+        _id: student._id,
+        studentId: student.studentId,
+        rollNo: student.rollNo || '',
+        name: student.name,
+        email: String(student.email || '').toLowerCase().trim(),
+        gradeClass: student.gradeClass || '',
+        section: student.section || '',
+        studentType: student.studentType || 'Day Scholar',
+        parentName: student.parentName && student.parentName !== 'Not specified' ? student.parentName : (parentUser?.name || `${student.name}'s Parent`),
+        parentEmail,
+        parentApproved: Boolean(parentUser ? parentUser.parentApproved !== false : parentEmail),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Get threads summary for teacher / admin / parent
 exports.getThreads = async (req, res, next) => {
   try {
@@ -286,8 +380,11 @@ exports.getThreads = async (req, res, next) => {
     const userRole = String(req.user?.role || '').toUpperCase();
     const userEmail = String(req.user?.email || '').toLowerCase().trim();
 
-    if (['TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'].includes(userRole)) {
-      const students = await Student.find().sort({ gradeClass: 1, rollNo: 1 });
+    if (['TEACHER', 'INSTITUTION_ADMIN', 'SUPER_ADMIN'].includes(userRole)) {
+      const [students, parentUsers] = await Promise.all([
+        Student.find().sort({ gradeClass: 1, rollNo: 1 }).lean(),
+        User.find({ role: 'PARENT' }).select('name email linkedStudentId linkedStudentEmail parentApproved').lean(),
+      ]);
       const messageFilter =
         userRole === 'TEACHER'
           ? { $or: [{ teacherEmail: userEmail }, { senderEmail: userEmail }] }
@@ -296,6 +393,13 @@ exports.getThreads = async (req, res, next) => {
 
       const threads = students.map((stu) => {
         const stuEmail = String(stu.email || '').toLowerCase().trim();
+        const linkedParent = parentUsers.find(
+          (p) =>
+            (p.linkedStudentId && String(p.linkedStudentId) === String(stu._id)) ||
+            (p.linkedStudentEmail && String(p.linkedStudentEmail).toLowerCase().trim() === stuEmail) ||
+            (stu.parentEmail && String(p.email).toLowerCase().trim() === String(stu.parentEmail).toLowerCase().trim())
+        );
+        const resolvedParentEmail = String(stu.parentEmail || linkedParent?.email || '').toLowerCase().trim();
         const lastMsg = recentMessages.find((m) => String(m.studentEmail || '').toLowerCase().trim() === stuEmail);
         const unreadCount = recentMessages.filter(
           (m) => String(m.studentEmail || '').toLowerCase().trim() === stuEmail && !m.isRead && m.senderRole === 'PARENT'
@@ -308,10 +412,12 @@ exports.getThreads = async (req, res, next) => {
           rollNo: stu.rollNo,
           gradeClass: stu.gradeClass,
           section: stu.section,
-          parentName: stu.parentName && stu.parentName !== 'Not specified' ? stu.parentName : `${stu.name}'s Guardian`,
+          parentName: stu.parentName && stu.parentName !== 'Not specified' ? stu.parentName : (linkedParent?.name || `${stu.name}'s Guardian`),
+          parentEmail: resolvedParentEmail,
+          parentVerified: Boolean(stuEmail && resolvedParentEmail),
           teacherName: req.user?.name || 'Class Faculty',
           teacherEmail: userEmail,
-          subject: lastMsg?.subject || 'Class Progress',
+          subject: lastMsg?.subject || 'Parent Communication',
           lastMessage: lastMsg?.message || 'No messages exchanged yet.',
           lastTimestamp: lastMsg?.createdAt || stu.createdAt,
           unread: unreadCount,

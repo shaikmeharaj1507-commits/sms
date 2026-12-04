@@ -19,6 +19,15 @@ const Notice = require('../models/Notice');
 const Admission = require('../models/Admission');
 const BookIssue = require('../models/BookIssue');
 const HostelRoom = require('../models/HostelRoom');
+const LeaveRequest = require('../models/LeaveRequest');
+const TeacherAllocation = require('../models/TeacherAllocation');
+const Assignment = require('../models/Assignment');
+const Exam = require('../models/Exam');
+const Scholarship = require('../models/Scholarship');
+const FeeStructure = require('../models/FeeStructure');
+const HostelOutpass = require('../models/HostelOutpass');
+const HostelComplaint = require('../models/HostelComplaint');
+const CommunicationMessage = require('../models/CommunicationMessage');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
@@ -697,25 +706,53 @@ exports.getAnalytics = async (req, res) => {
       admissions,
       noticesCount,
       eventsCount,
+      leaves,
+      allocationsCount,
+      assignmentsCount,
+      examsCount,
+      scholarshipsCount,
+      feeStructuresCount,
+      activeHostelResidents,
+      activeOutpassesCount,
+      openHostelComplaintsCount,
+      openAdminComplaints,
+      approvedParentsCount,
+      pendingParentsCount,
+      parentMessagesCount,
     ] = await Promise.all([
-      Student.find(),
-      Teacher.find(),
-      FeePayment.find({ status: 'COMPLETED' }),
-      FeeInvoice.find(),
-      Expense.find({ status: { $in: ['PAID', 'APPROVED'] } }),
-      Attendance.find(),
-      ExamResult.find(),
-      TransportRoute.find(),
-      Book.find(),
-      BookIssue.find(),
-      HostelRoom.find(),
-      Admission.find(),
+      Student.find().lean(),
+      Teacher.find().lean(),
+      FeePayment.find({ status: 'COMPLETED' }).lean(),
+      FeeInvoice.find().lean(),
+      Expense.find({ status: { $in: ['PAID', 'APPROVED'] } }).lean(),
+      Attendance.find().lean(),
+      ExamResult.find().lean(),
+      TransportRoute.find().lean(),
+      Book.find().lean(),
+      BookIssue.find().lean(),
+      HostelRoom.find().lean(),
+      Admission.find().lean(),
       Notice.countDocuments({ status: 'Active' }),
       InstitutionEvent.countDocuments(),
+      LeaveRequest.find().lean(),
+      TeacherAllocation.countDocuments({ status: 'Active' }),
+      Assignment.countDocuments(),
+      Exam.countDocuments(),
+      Scholarship.countDocuments({ status: 'ACTIVE' }),
+      FeeStructure.countDocuments({ isActive: true }),
+      HostelAllocation.countDocuments({ status: 'ACTIVE_RESIDENT' }),
+      HostelOutpass.countDocuments({ status: { $in: ['PENDING', 'APPROVED'] } }),
+      HostelComplaint.countDocuments({ status: { $in: ['OPEN', 'IN_PROGRESS'] } }),
+      AdminComplaint.countDocuments({ status: { $in: ['OPEN', 'IN_PROGRESS'] } }),
+      User.countDocuments({ role: 'PARENT', parentApproved: true }),
+      User.countDocuments({ role: 'PARENT', parentApproved: false }),
+      CommunicationMessage.countDocuments(),
     ]);
 
     const totalRevenue = payments.reduce((sum, p) => sum + (p.amountPaid || 0), 0);
     const totalDues = invoices.reduce((sum, i) => sum + (i.dueAmount || 0), 0);
+    const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+    const netBalance = totalRevenue - totalExpenses;
     const totalBilled = totalRevenue + totalDues;
     const collectionRate = totalBilled > 0 ? Number(((totalRevenue / totalBilled) * 100).toFixed(1)) : 0;
 
@@ -723,6 +760,9 @@ exports.getAnalytics = async (req, res) => {
       ? Number((examResults.reduce((sum, r) => sum + (r.percentage || 0), 0) / examResults.length).toFixed(1))
       : 0;
     const avgGpa = avgExamPercent > 0 ? Number((avgExamPercent / 10).toFixed(1)) : 0;
+    const examPassRate = examResults.length > 0
+      ? Math.round((examResults.filter((r) => String(r.status || '').toLowerCase().includes('pass')).length / examResults.length) * 100)
+      : 0;
 
     const presentAtt = attendanceRecords.filter((a) => a.status === 'Present').length;
     const lateAtt = attendanceRecords.filter((a) => a.status === 'Late').length;
@@ -733,8 +773,14 @@ exports.getAnalytics = async (req, res) => {
 
     const totalHostelBeds = hostelRooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
     const occupiedHostelBeds = hostelRooms.reduce((sum, r) => sum + (r.occupied || 0), 0);
+    const totalBookCopies = books.reduce((sum, b) => sum + (b.totalCopies || 1), 0);
     const totalIssuedBooks = bookIssues.filter((i) => i.status === 'ISSUED').length;
     const totalOverdueBooks = bookIssues.filter((i) => i.status === 'OVERDUE').length;
+    const dayScholarsCount = students.filter((s) => s.studentType !== 'Hostel').length;
+    const hostelStudentsCount = students.filter((s) => s.studentType === 'Hostel').length;
+    const pendingLeaves = leaves.filter((l) => l.status === 'PENDING_APPROVAL').length;
+    const approvedLeaves = leaves.filter((l) => l.status === 'APPROVED').length;
+    const acceptedAdmissions = admissions.filter((a) => a.status === 'OFFER_ACCEPTED').length;
 
     // Group students by gradeClass dynamically
     const gradeCounts = {};
@@ -750,7 +796,6 @@ exports.getAnalytics = async (req, res) => {
 
     // Group expenses by category dynamically
     const expCounts = {};
-    const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
     expenses.forEach((e) => {
       const cat = e.category || 'Operational';
       expCounts[cat] = (expCounts[cat] || 0) + (e.amount || 0);
@@ -761,26 +806,120 @@ exports.getAnalytics = async (req, res) => {
       percentage: totalExpenses > 0 ? Number(((amount / totalExpenses) * 100).toFixed(1)) : 0,
     }));
 
+    // Original cross-role ledger summary
+    const roleSummaries = [
+      {
+        role: 'Students',
+        primaryMetric: `${students.length} Enrolled`,
+        secondaryMetric: `${dayScholarsCount} Day Scholars · ${hostelStudentsCount} Hostel`,
+        status: `${attendanceRate}% Attendance`,
+      },
+      {
+        role: 'Parents',
+        primaryMetric: `${approvedParentsCount} Linked`,
+        secondaryMetric: `${pendingParentsCount} Pending Approval · ${parentMessagesCount} Messages`,
+        status: 'Verified Portal Access',
+      },
+      {
+        role: 'Teachers / Faculty',
+        primaryMetric: `${teachers.length} Faculty`,
+        secondaryMetric: `${allocationsCount} Class Allocations · ${assignmentsCount} Assignments`,
+        status: `${examsCount} Exams (${examPassRate}% Pass)`,
+      },
+      {
+        role: 'Accountant (Finance)',
+        primaryMetric: `₹${totalRevenue.toLocaleString('en-IN')} Collected`,
+        secondaryMetric: `Dues: ₹${totalDues.toLocaleString('en-IN')} · Expenses: ₹${totalExpenses.toLocaleString('en-IN')}`,
+        status: `${collectionRate}% Efficiency (${feeStructuresCount} Plans)`,
+      },
+      {
+        role: 'Librarian',
+        primaryMetric: `${books.length} Titles (${totalBookCopies} Copies)`,
+        secondaryMetric: `${totalIssuedBooks} Issued · ${totalOverdueBooks} Overdue`,
+        status: 'Active Catalog',
+      },
+      {
+        role: 'Hostel Warden',
+        primaryMetric: `${activeHostelResidents} Residents`,
+        secondaryMetric: `${occupiedHostelBeds}/${totalHostelBeds} Beds · ${activeOutpassesCount} Outpasses`,
+        status: `${openHostelComplaintsCount} Open Tickets`,
+      },
+      {
+        role: 'Principal & Admin',
+        primaryMetric: `${leaves.length} Leave Requests`,
+        secondaryMetric: `${pendingLeaves} Pending · ${approvedLeaves} Approved · ${admissions.length} Admissions`,
+        status: `${noticesCount} Notices · ${eventsCount} Events`,
+      },
+      {
+        role: 'Transport Routes',
+        primaryMetric: `${routes.length} Active Routes`,
+        secondaryMetric: `${dayScholarsCount} Eligible Day Scholars`,
+        status: `${openAdminComplaints} Open Grievances`,
+      },
+    ];
+
+    const analyticsCharts = {
+      financialComparison: [
+        { name: 'Collected', amount: totalRevenue },
+        { name: 'Pending Dues', amount: totalDues },
+        { name: 'Expenses', amount: totalExpenses },
+        { name: 'Net Surplus', amount: Math.max(0, netBalance) },
+      ],
+      moduleActivity: [
+        { module: 'Students', count: students.length },
+        { module: 'Faculty', count: teachers.length },
+        { module: 'Parents', count: approvedParentsCount },
+        { module: 'Library', count: books.length },
+        { module: 'Hostel', count: activeHostelResidents },
+        { module: 'Exams', count: examsCount },
+        { module: 'Leaves', count: leaves.length },
+        { module: 'Admissions', count: admissions.length },
+      ],
+    };
+
     res.status(200).json({
       success: true,
       data: {
         totalRevenue,
         totalDues,
         totalExpenses,
+        netBalance,
         collectionRate,
         totalStudents: students.length,
+        dayScholarsCount,
+        hostelStudentsCount,
         totalFaculty: teachers.length,
+        totalAllocations: allocationsCount,
+        totalAssignments: assignmentsCount,
+        totalExams: examsCount,
         totalRoutes: routes.length,
         totalBooks: books.length,
+        totalBookCopies,
         totalIssuedBooks,
         totalOverdueBooks,
         totalHostelBeds,
         occupiedHostelBeds,
+        activeHostelResidents,
+        activeOutpassesCount,
+        openHostelComplaintsCount,
         totalAdmissions: admissions.length,
-        acceptedAdmissions: admissions.filter((a) => a.status === 'OFFER_ACCEPTED').length,
+        acceptedAdmissions,
         totalNotices: noticesCount,
         totalEvents: eventsCount,
+        totalLeaves: leaves.length,
+        pendingLeaves,
+        approvedLeaves,
+        approvedParentsCount,
+        pendingParentsCount,
+        parentMessagesCount,
+        activeScholarshipsCount: scholarshipsCount,
+        activeFeeStructuresCount: feeStructuresCount,
+        totalInvoicesCount: invoices.length,
+        totalPaymentsCount: payments.length,
+        openAdminComplaints,
         avgGpa,
+        avgExamPercent,
+        examPassRate,
         attendanceRate,
         attendanceBreakdown: {
           totalSessions: attendanceRecords.length,
@@ -790,6 +929,8 @@ exports.getAnalytics = async (req, res) => {
         },
         streamDistribution,
         budgetBreakdown,
+        roleSummaries,
+        analyticsCharts,
       },
     });
   } catch (err) {

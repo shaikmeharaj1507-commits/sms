@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { jsPDF } from 'jspdf';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
@@ -15,9 +15,13 @@ import {
   Library,
   Home,
   Bus,
-  UserPlus
+  UserPlus,
+  RefreshCw,
+  ShieldCheck
 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const ReportsAnalyticsPage: React.FC = () => {
   const y = new Date().getFullYear();
@@ -27,17 +31,31 @@ export const ReportsAnalyticsPage: React.FC = () => {
     totalRevenue: 0,
     totalDues: 0,
     totalExpenses: 0,
+    netBalance: 0,
     collectionRate: 0,
     totalStudents: 0,
+    dayScholarsCount: 0,
+    hostelStudentsCount: 0,
     totalFaculty: 0,
+    totalAllocations: 0,
+    totalAssignments: 0,
+    totalExams: 0,
     totalRoutes: 0,
     totalBooks: 0,
+    totalBookCopies: 0,
     totalIssuedBooks: 0,
     totalOverdueBooks: 0,
     totalHostelBeds: 0,
     occupiedHostelBeds: 0,
+    activeHostelResidents: 0,
     totalAdmissions: 0,
     acceptedAdmissions: 0,
+    totalLeaves: 0,
+    pendingLeaves: 0,
+    approvedLeaves: 0,
+    approvedParentsCount: 0,
+    pendingParentsCount: 0,
+    parentMessagesCount: 0,
     totalNotices: 0,
     totalEvents: 0,
     avgGpa: 0,
@@ -45,61 +63,74 @@ export const ReportsAnalyticsPage: React.FC = () => {
     attendanceBreakdown: { totalSessions: 0, present: 0, late: 0, absent: 0 },
     streamDistribution: [],
     budgetBreakdown: [],
+    roleSummaries: [],
+    analyticsCharts: { financialComparison: [], moduleActivity: [] },
   });
 
-  useEffect(() => {
-    const fetchAllAnalytics = async () => {
-      setLoading(true);
-      try {
-        const [analRes, setRes] = await Promise.allSettled([
-          API.get('/admin/analytics'),
-          API.get('/admin/settings'),
-        ]);
-        if (analRes.status === 'fulfilled' && analRes.value.data?.data) {
-          setAnalytics((prev: any) => ({ ...prev, ...analRes.value.data.data }));
-        }
-        if (setRes.status === 'fulfilled' && setRes.value.data?.data?.academicYear) {
-          setSelectedPeriod(`Academic Session ${setRes.value.data.data.academicYear}`);
-        }
-      } catch (err) {
-        console.error('Error loading analytics:', err);
-      } finally {
-        setLoading(false);
+  const fetchAllAnalytics = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [analRes, setRes] = await Promise.allSettled([
+        API.get('/admin/analytics'),
+        API.get('/admin/settings'),
+      ]);
+      if (analRes.status === 'fulfilled' && analRes.value.data?.data) {
+        setAnalytics((prev: any) => ({ ...prev, ...analRes.value.data.data }));
       }
-    };
-    fetchAllAnalytics();
+      if (setRes.status === 'fulfilled' && setRes.value.data?.data?.academicYear) {
+        setSelectedPeriod(`Academic Session ${setRes.value.data.data.academicYear}`);
+      }
+    } catch (err) {
+      console.error('Error loading analytics:', err);
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchAllAnalytics();
+    const handleFocus = () => fetchAllAnalytics(true);
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [fetchAllAnalytics]);
+
+  useRealtimeSync(
+    ['student_updated', 'finance_updated', 'hostel_updated', 'allocation_updated', 'attendance_updated', 'leave_updated', 'exam_updated', 'notice_updated', 'event_updated'],
+    () => {
+      fetchAllAnalytics(true);
+    }
+  );
 
   const reportPacks = [
     {
-      title: 'Annual Financial Comprehensive Audit (INR)',
+      title: 'Financial Comprehensive Statement (Accountant Synced INR)',
       category: 'FINANCE',
-      description: `Fee collections (₹${(analytics.totalRevenue || 0).toLocaleString()}), pending dues (₹${(analytics.totalDues || 0).toLocaleString()}), and expenses (₹${(analytics.totalExpenses || 0).toLocaleString()}).`,
-      pdfSummary: `Fee collections (Rs. ${(analytics.totalRevenue || 0).toLocaleString()}), pending dues (Rs. ${(analytics.totalDues || 0).toLocaleString()}), and expenses (Rs. ${(analytics.totalExpenses || 0).toLocaleString()}).`,
+      description: `Collections (₹${(analytics.totalRevenue || 0).toLocaleString('en-IN')}), pending dues (₹${(analytics.totalDues || 0).toLocaleString('en-IN')}), and expenses (₹${(analytics.totalExpenses || 0).toLocaleString('en-IN')}).`,
+      pdfSummary: `Collections (Rs. ${(analytics.totalRevenue || 0).toLocaleString('en-IN')}), pending dues (Rs. ${(analytics.totalDues || 0).toLocaleString('en-IN')}), and expenses (Rs. ${(analytics.totalExpenses || 0).toLocaleString('en-IN')}).`,
       lastGenerated: new Date().toISOString().split('T')[0],
       format: 'PDF',
     },
     {
-      title: 'Institutional Academic Performance & Results',
+      title: 'Academic Performance, Faculty & Examination Summary',
       category: 'ACADEMICS',
-      description: `Cumulative GPA (${analytics.avgGpa || 0}/10) across evaluated examination scorecards with ${analytics.totalFaculty} active faculty members.`,
-      pdfSummary: `Cumulative GPA (${analytics.avgGpa || 0}/10) across evaluated examination scorecards with ${analytics.totalFaculty} active faculty members.`,
+      description: `${analytics.totalFaculty} active faculty, ${analytics.totalAllocations} allocations, ${analytics.totalExams} exams, and average GPA ${analytics.avgGpa || 0}/10.`,
+      pdfSummary: `${analytics.totalFaculty} active faculty, ${analytics.totalAllocations} allocations, ${analytics.totalExams} exams, and average GPA ${analytics.avgGpa || 0}/10.`,
       lastGenerated: new Date().toISOString().split('T')[0],
       format: 'PDF',
     },
     {
-      title: 'Student Enrollment, Hostel & Transport Summary',
+      title: 'Students, Parents, Hostel & Transport Summary',
       category: 'STUDENTS',
-      description: `${analytics.totalStudents} enrolled students, ${analytics.occupiedHostelBeds || 0}/${analytics.totalHostelBeds || 0} hostel beds occupied, and ${analytics.totalRoutes || 0} transport routes.`,
-      pdfSummary: `${analytics.totalStudents} enrolled students, ${analytics.occupiedHostelBeds || 0}/${analytics.totalHostelBeds || 0} hostel beds occupied, and ${analytics.totalRoutes || 0} transport routes.`,
+      description: `${analytics.totalStudents} students (${analytics.dayScholarsCount} Day Scholars, ${analytics.hostelStudentsCount} Hostel), ${analytics.approvedParentsCount} linked parents, ${analytics.activeHostelResidents} hostel residents.`,
+      pdfSummary: `${analytics.totalStudents} students (${analytics.dayScholarsCount} Day Scholars, ${analytics.hostelStudentsCount} Hostel), ${analytics.approvedParentsCount} linked parents, ${analytics.activeHostelResidents} hostel residents.`,
       lastGenerated: new Date().toISOString().split('T')[0],
       format: 'PDF',
     },
     {
-      title: 'Regulatory Attendance & Library Compliance Audit',
-      category: 'COMPLIANCE',
-      description: `Campus attendance rate (${analytics.attendanceRate}% across ${analytics.attendanceBreakdown?.totalSessions || 0} logged sessions) & ${analytics.totalBooks || 0} library catalog volumes.`,
-      pdfSummary: `Campus attendance rate (${analytics.attendanceRate}% across ${analytics.attendanceBreakdown?.totalSessions || 0} logged sessions) and ${analytics.totalBooks || 0} library catalog volumes.`,
+      title: 'Campus Attendance, Library, Leaves & Admissions Report',
+      category: 'OPERATIONS',
+      description: `${analytics.attendanceRate}% attendance across ${analytics.attendanceBreakdown?.totalSessions || 0} records, ${analytics.totalBooks} library books, ${analytics.totalLeaves} leave applications, ${analytics.totalAdmissions} admissions.`,
+      pdfSummary: `${analytics.attendanceRate}% attendance across ${analytics.attendanceBreakdown?.totalSessions || 0} records, ${analytics.totalBooks} library books, ${analytics.totalLeaves} leave applications, ${analytics.totalAdmissions} admissions.`,
       lastGenerated: new Date().toISOString().split('T')[0],
       format: 'PDF',
     },
@@ -107,91 +138,98 @@ export const ReportsAnalyticsPage: React.FC = () => {
 
   const handleDownloadReportPdf = (packTitle: string, category: string, pdfSummary: string) => {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    pdf.setFillColor(16, 185, 129);
-    pdf.rect(0, 0, 210, 10, 'F');
+    pdf.setFillColor(5, 150, 105);
+    pdf.rect(0, 0, 210, 22, 'F');
 
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(16);
-    pdf.setTextColor(15, 23, 42);
-    pdf.text('INSTITUTIONAL EXECUTIVE REPORT (INR)', 105, 25, { align: 'center' });
-
-    pdf.setFontSize(12);
-    pdf.setTextColor(5, 150, 105);
-    pdf.text(packTitle, 105, 34, { align: 'center' });
-
-    pdf.setDrawColor(226, 232, 240);
-    pdf.line(20, 40, 190, 40);
-
+    pdf.setFontSize(14);
+    pdf.setTextColor(255, 255, 255);
+    pdf.text('EDU SYNC AI - LIVE MULTI-ROLE INSTITUTIONAL REPORT (INR)', 105, 11, { align: 'center' });
+    pdf.setFontSize(9.5);
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(10);
+    pdf.text(`${packTitle} | ${selectedPeriod}`, 105, 18, { align: 'center' });
+
+    pdf.setFontSize(9);
     pdf.setTextColor(71, 85, 105);
-    pdf.text(`Category: ${category} | Period: ${selectedPeriod}`, 25, 50);
-    pdf.text(`Summary: ${pdfSummary}`, 25, 58, { maxWidth: 160 });
+    pdf.text(`Category: ${category} | Generated: ${new Date().toLocaleDateString('en-IN')}`, 15, 30);
+    pdf.text(pdfSummary, 15, 36, { maxWidth: 180 });
 
     const metrics = [
-      ['Total Enrolled Students', String(analytics.totalStudents)],
-      ['Active Faculty Members', String(analytics.totalFaculty)],
-      ['Total Net Fee Collections (INR)', `Rs. ${(analytics.totalRevenue || 0).toLocaleString()}`],
-      ['Pending Fee Receivables (INR)', `Rs. ${(analytics.totalDues || 0).toLocaleString()}`],
-      ['Total Recorded Expenses (INR)', `Rs. ${(analytics.totalExpenses || 0).toLocaleString()}`],
-      ['Fee Collection Efficiency', `${analytics.collectionRate}%`],
-      ['Average Academic GPA', `${analytics.avgGpa} / 10`],
-      ['Campus Attendance Rate', `${analytics.attendanceRate}% (${analytics.attendanceBreakdown?.totalSessions || 0} sessions)`],
-      ['Library Books & Issued', `${analytics.totalBooks || 0} Titles (${analytics.totalIssuedBooks || 0} on loan)`],
-      ['Hostel Occupancy', `${analytics.occupiedHostelBeds || 0} / ${analytics.totalHostelBeds || 0} beds`],
-      ['Active Admissions Applications', `${analytics.totalAdmissions || 0} (${analytics.acceptedAdmissions || 0} accepted)`],
+      ['Students Enrolled (Day Scholar / Hostel)', `${analytics.totalStudents} (${analytics.dayScholarsCount} / ${analytics.hostelStudentsCount})`],
+      ['Parents Linked / Messages Exchanged', `${analytics.approvedParentsCount} Approved / ${analytics.parentMessagesCount} Messages`],
+      ['Faculty Members / Allocations / Exams', `${analytics.totalFaculty} Faculty / ${analytics.totalAllocations} Slots / ${analytics.totalExams} Exams`],
+      ['Net Fee Collections (Accountant Role)', `Rs. ${(analytics.totalRevenue || 0).toLocaleString('en-IN')}`],
+      ['Pending Fee Dues (INR)', `Rs. ${(analytics.totalDues || 0).toLocaleString('en-IN')}`],
+      ['Approved Expenditures (INR)', `Rs. ${(analytics.totalExpenses || 0).toLocaleString('en-IN')} (${analytics.collectionRate}% collection)`],
+      ['Campus Attendance Rate', `${analytics.attendanceRate}% (${analytics.attendanceBreakdown?.totalSessions || 0} logged records)`],
+      ['Library Inventory (Titles / Copies / Issued)', `${analytics.totalBooks} / ${analytics.totalBookCopies} / ${analytics.totalIssuedBooks} Issued`],
+      ['Hostel Residents & Beds Occupied', `${analytics.activeHostelResidents} Active (${analytics.occupiedHostelBeds}/${analytics.totalHostelBeds} beds)`],
+      ['Leave Approvals & Admissions Pipeline', `${analytics.pendingLeaves} Pending Leaves | ${analytics.acceptedAdmissions}/${analytics.totalAdmissions} Admissions`],
+      ['Transport Routes & Notices / Events', `${analytics.totalRoutes} Routes | ${analytics.totalNotices} Notices | ${analytics.totalEvents} Events`],
     ];
 
-    let y = 76;
-    metrics.forEach(([k, v]) => {
-      pdf.setFillColor(248, 250, 252);
-      pdf.rect(25, y - 5, 160, 10, 'F');
+    let y = 50;
+    metrics.forEach(([k, v], i) => {
+      pdf.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 250 : 255, i % 2 === 0 ? 252 : 255);
+      pdf.rect(15, y - 5, 180, 9, 'F');
+      pdf.setDrawColor(226, 232, 240);
+      pdf.rect(15, y - 5, 180, 9, 'S');
       pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(71, 85, 105);
-      pdf.text(k, 30, y + 1);
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(51, 65, 85);
+      pdf.text(k, 18, y + 1);
       pdf.setTextColor(15, 23, 42);
-      pdf.text(v, 130, y + 1);
-      y += 12;
+      pdf.text(v, 192, y + 1, { align: 'right' });
+      y += 9;
     });
+
+    pdf.setFontSize(7.5);
+    pdf.setTextColor(148, 163, 184);
+    pdf.text('100% Real-Time MongoDB Snapshot — Edu Sync AI', 105, 285, { align: 'center' });
 
     pdf.save(`${packTitle.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
   };
 
   const handleExportCustomCSV = () => {
+    const csvRows = [
+      ['Role / Module', 'Primary Metric', 'Secondary Detail', 'Live Status'],
+      ...(analytics.roleSummaries || []).map((r: any) => [r.role, r.primaryMetric, r.secondaryMetric, r.status]),
+    ];
     const csvContent =
       'data:text/csv;charset=utf-8,' +
-      'Metric,Value\n' +
-      `"Total Students","${analytics.totalStudents}"\n` +
-      `"Total Faculty","${analytics.totalFaculty}"\n` +
-      `"Total Revenue (INR)","₹${analytics.totalRevenue}"\n` +
-      `"Pending Dues (INR)","₹${analytics.totalDues}"\n` +
-      `"Total Expenses (INR)","₹${analytics.totalExpenses}"\n` +
-      `"Collection Rate","${analytics.collectionRate}%"\n` +
-      `"Attendance Rate","${analytics.attendanceRate}%"\n` +
-      `"Average GPA","${analytics.avgGpa}"\n` +
-      `"Library Books","${analytics.totalBooks || 0}"\n` +
-      `"Hostel Occupancy","${analytics.occupiedHostelBeds || 0} / ${analytics.totalHostelBeds || 0}"\n` +
-      `"Admissions Total","${analytics.totalAdmissions || 0}"\n`;
+      csvRows.map((row: any[]) => row.map((x) => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const link = document.createElement('a');
     link.setAttribute('href', encodeURI(csvContent));
-    link.setAttribute('download', `Institutional_Analytics_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `All_Roles_Live_Analytics_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
+
+  const financialChartData = analytics.analyticsCharts?.financialComparison || [];
+  const moduleChartData = analytics.analyticsCharts?.moduleActivity || [];
+  const roleSummaries = analytics.roleSummaries || [];
 
   return (
     <div className="space-y-6 pb-8">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Institutional Reports & Analytics Studio</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Reports & Multi-Role Analytics Studio</h1>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+              <ShieldCheck className="w-3 h-3 text-emerald-600" /> Live All-Role DB
+            </span>
+          </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Executive cross-module intelligence computed in real time from MongoDB collections (INR ₹)
+            Original real-time database metrics aggregated dynamically across Students, Parents, Teachers, Accountant, Librarian, Warden & Principal
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PillButton variant="outline" size="sm" icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />} onClick={() => fetchAllAnalytics(false)}>
+            Refresh
+          </PillButton>
           <PillButton variant="outline" size="sm" icon={<Calendar className="w-4 h-4" />}>
             {selectedPeriod}
           </PillButton>
@@ -201,41 +239,45 @@ export const ReportsAnalyticsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* High-Level Executive Metrics */}
       {loading ? (
         <div className="py-12 text-center text-xs font-bold text-slate-500 flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" /> Computing real-time database metrics...
+          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" /> Computing real-time metrics across all institutional roles...
         </div>
       ) : (
         <>
+          {/* Primary Executive KPI Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <ElevatedCard hoverable={false} className="p-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500 uppercase">Total Net Revenue</span>
+                <span className="text-xs font-bold text-slate-500 uppercase">Total Fee Collections</span>
                 <IndianRupee className="w-4 h-4 text-emerald-600" />
               </div>
-              <p className="text-2xl font-black text-slate-900 mt-2">₹{(analytics.totalRevenue || 0).toLocaleString()}</p>
+              <p className="text-2xl font-black text-slate-900 mt-2">₹{(analytics.totalRevenue || 0).toLocaleString('en-IN')}</p>
               <p className="text-[11px] font-semibold text-emerald-600 mt-1">
-                {analytics.collectionRate}% collection rate • Pending: ₹{(analytics.totalDues || 0).toLocaleString()}
+                {analytics.collectionRate}% collection · Pending: ₹{(analytics.totalDues || 0).toLocaleString('en-IN')}
               </p>
             </ElevatedCard>
 
             <ElevatedCard hoverable={false} className="p-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500 uppercase">Students & Faculty</span>
+                <span className="text-xs font-bold text-slate-500 uppercase">Students, Parents & Faculty</span>
                 <Users className="w-4 h-4 text-blue-600" />
               </div>
               <p className="text-2xl font-black text-slate-900 mt-2">{analytics.totalStudents} Students</p>
-              <p className="text-[11px] font-semibold text-blue-600 mt-1">{analytics.totalFaculty} Active Faculty</p>
+              <p className="text-[11px] font-semibold text-blue-600 mt-1">
+                {analytics.totalFaculty} Faculty · {analytics.approvedParentsCount} Linked Parents
+              </p>
             </ElevatedCard>
 
             <ElevatedCard hoverable={false} className="p-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500 uppercase">Average Academic GPA</span>
+                <span className="text-xs font-bold text-slate-500 uppercase">Academic & Exams</span>
                 <GraduationCap className="w-4 h-4 text-emerald-600" />
               </div>
-              <p className="text-2xl font-black text-slate-900 mt-2">{analytics.avgGpa || 0} / 10</p>
-              <p className="text-[11px] font-semibold text-emerald-600 mt-1">Live Exam Gradebook Average</p>
+              <p className="text-2xl font-black text-slate-900 mt-2">{analytics.avgGpa || 0} / 10 GPA</p>
+              <p className="text-[11px] font-semibold text-emerald-600 mt-1">
+                {analytics.totalExams || 0} Scheduled Exams · {analytics.totalAllocations || 0} Allocations
+              </p>
             </ElevatedCard>
 
             <ElevatedCard hoverable={false} className="p-5">
@@ -247,12 +289,12 @@ export const ReportsAnalyticsPage: React.FC = () => {
                 {analytics.attendanceBreakdown?.totalSessions > 0 ? `${analytics.attendanceRate}% Overall` : 'No Sessions Yet'}
               </p>
               <p className="text-[11px] font-semibold text-slate-500 mt-1">
-                {analytics.attendanceBreakdown?.totalSessions || 0} attendance entries logged
+                {analytics.attendanceBreakdown?.totalSessions || 0} live attendance records
               </p>
             </ElevatedCard>
           </div>
 
-          {/* Secondary Cross-Module Real-Time Summary */}
+          {/* Secondary Cross-Module Live Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <ElevatedCard hoverable={false} className="p-4">
               <div className="flex items-center gap-3">
@@ -260,9 +302,9 @@ export const ReportsAnalyticsPage: React.FC = () => {
                   <Library className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Library Repository</span>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Librarian Role</span>
                   <span className="text-sm font-black text-slate-900">{analytics.totalBooks || 0} Catalog Titles</span>
-                  <span className="text-[11px] text-slate-500 block">{analytics.totalIssuedBooks || 0} active loans • {analytics.totalOverdueBooks || 0} overdue</span>
+                  <span className="text-[11px] text-slate-500 block">{analytics.totalIssuedBooks || 0} issued • {analytics.totalOverdueBooks || 0} overdue</span>
                 </div>
               </div>
             </ElevatedCard>
@@ -273,9 +315,9 @@ export const ReportsAnalyticsPage: React.FC = () => {
                   <Home className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Hostel Occupancy</span>
-                  <span className="text-sm font-black text-slate-900">{analytics.occupiedHostelBeds || 0} / {analytics.totalHostelBeds || 0} Beds</span>
-                  <span className="text-[11px] text-slate-500 block">Real-time room inventory</span>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Hostel Warden Role</span>
+                  <span className="text-sm font-black text-slate-900">{analytics.activeHostelResidents || 0} Residents ({analytics.occupiedHostelBeds || 0}/{analytics.totalHostelBeds || 0} Beds)</span>
+                  <span className="text-[11px] text-slate-500 block">{analytics.activeOutpassesCount || 0} active outpasses</span>
                 </div>
               </div>
             </ElevatedCard>
@@ -286,8 +328,8 @@ export const ReportsAnalyticsPage: React.FC = () => {
                   <Bus className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Transport Fleet</span>
-                  <span className="text-sm font-black text-slate-900">{analytics.totalRoutes || 0} Active Routes</span>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Transport & Events</span>
+                  <span className="text-sm font-black text-slate-900">{analytics.totalRoutes || 0} Bus Routes</span>
                   <span className="text-[11px] text-slate-500 block">{analytics.totalNotices || 0} notices • {analytics.totalEvents || 0} events</span>
                 </div>
               </div>
@@ -299,15 +341,84 @@ export const ReportsAnalyticsPage: React.FC = () => {
                   <UserPlus className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Admissions Pipeline</span>
-                  <span className="text-sm font-black text-slate-900">{analytics.totalAdmissions || 0} Applications</span>
-                  <span className="text-[11px] text-slate-500 block">{analytics.acceptedAdmissions || 0} offers accepted</span>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Admissions & Leaves</span>
+                  <span className="text-sm font-black text-slate-900">{analytics.totalAdmissions || 0} Admissions</span>
+                  <span className="text-[11px] text-slate-500 block">{analytics.pendingLeaves || 0} pending leaves • {analytics.acceptedAdmissions || 0} enrolled</span>
                 </div>
               </div>
             </ElevatedCard>
           </div>
 
-          {/* Analytics Visual Breakdown Cards */}
+          {/* Live Recharts Analytics Computed from Original Multi-Role DB Data */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <ElevatedCard
+              hoverable={false}
+              title="Accountant Financial Overview (INR)"
+              subtitle="Fee collections, pending dues, expenses, and operating surplus"
+            >
+              <div className="h-64 mt-3">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={financialChartData}>
+                    <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} />
+                    <YAxis stroke="#94A3B8" fontSize={11} />
+                    <Tooltip formatter={(val: any) => `₹${Number(val || 0).toLocaleString('en-IN')}`} />
+                    <Bar dataKey="amount" fill="#10B981" radius={[8, 8, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ElevatedCard>
+
+            <ElevatedCard
+              hoverable={false}
+              title="All-Role Institutional Volume Analytics"
+              subtitle="Live entity counts across every campus role & department"
+            >
+              <div className="h-64 mt-3">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={moduleChartData}>
+                    <XAxis dataKey="module" stroke="#94A3B8" fontSize={11} />
+                    <YAxis allowDecimals={false} stroke="#94A3B8" fontSize={11} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#3B82F6" radius={[8, 8, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ElevatedCard>
+          </div>
+
+          {/* Original Cross-Role Data Table */}
+          <ElevatedCard
+            hoverable={false}
+            title="Original Multi-Role Live Database Summary"
+            subtitle="Real-time records pulled directly from every active portal collection"
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+                  <tr>
+                    <th className="py-3 px-4">Role / Department</th>
+                    <th className="py-3 px-4">Primary Live Metric</th>
+                    <th className="py-3 px-4">Operational Breakdown</th>
+                    <th className="py-3 px-4 text-right">Status Summary</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {roleSummaries.map((row: any, idx: number) => (
+                    <tr key={idx} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-black text-slate-900">{row.role}</td>
+                      <td className="py-3 px-4 font-bold text-emerald-700">{row.primaryMetric}</td>
+                      <td className="py-3 px-4 text-slate-600">{row.secondaryMetric}</td>
+                      <td className="py-3 px-4 text-right">
+                        <Badge variant="blue" size="sm">{row.status}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </ElevatedCard>
+
+          {/* Grade & Expenditure Progress Bars */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <ElevatedCard hoverable={false} className="p-6">
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -341,7 +452,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Institutional Expenditure Breakdown (INR)</h3>
-                  <p className="text-xs text-slate-500">Live spending distribution from finance expense vouchers</p>
+                  <p className="text-xs text-slate-500">Live spending distribution from Accountant expense vouchers</p>
                 </div>
                 <Badge variant="green" size="sm">Financials</Badge>
               </div>
@@ -354,7 +465,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
                     <div key={idx}>
                       <div className="flex justify-between font-bold mb-1">
                         <span className="text-slate-700">{item.label}</span>
-                        <span className="text-slate-900">₹{(item.amount || 0).toLocaleString()} ({item.percentage}%)</span>
+                        <span className="text-slate-900">₹{(item.amount || 0).toLocaleString('en-IN')} ({item.percentage}%)</span>
                       </div>
                       <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                         <div className="bg-emerald-600 h-2.5 rounded-full" style={{ width: `${item.percentage}%` }}></div>

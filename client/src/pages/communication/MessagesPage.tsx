@@ -9,7 +9,9 @@ import {
   User,
   Loader2,
   AlertCircle,
-  BookOpen,
+  CheckCircle2,
+  ShieldCheck,
+  Mail,
   GraduationCap
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -43,6 +45,8 @@ interface ThreadItem {
   gradeClass?: string;
   section?: string;
   parentName?: string;
+  parentEmail?: string;
+  parentVerified?: boolean;
   teacherName?: string;
   teacherEmail?: string;
   subject?: string;
@@ -52,29 +56,37 @@ interface ThreadItem {
   unread?: number;
 }
 
-const SUBJECT_OPTIONS = [
-  'Mathematics',
-  'Physics',
-  'Chemistry',
-  'English',
-  'Computer Science',
-  'Biology',
-  'Social Studies',
-  'General Academics',
-  'Principal / Administration'
-];
+interface VerifiedStudentRecord {
+  _id: string;
+  studentId?: string;
+  rollNo: string;
+  name: string;
+  email: string;
+  gradeClass?: string;
+  section?: string;
+  parentName?: string;
+  parentEmail?: string;
+  parentApproved?: boolean;
+}
 
 export const MessagesPage: React.FC = () => {
   const { user } = useAuth();
-  const isTeacher = user?.role === 'TEACHER' || user?.role === 'PRINCIPAL' || user?.role === 'INSTITUTION_ADMIN';
+  const isStaff = user?.role === 'TEACHER' || user?.role === 'INSTITUTION_ADMIN' || user?.role === 'SUPER_ADMIN';
   const isParent = user?.role === 'PARENT';
 
   const [threads, setThreads] = useState<ThreadItem[]>([]);
-  const [facultyList, setFacultyList] = useState<any[]>([]);
   const [selectedStudentEmail, setSelectedStudentEmail] = useState<string>('');
   const [selectedTeacherEmail, setSelectedTeacherEmail] = useState<string>('');
   const [selectedTeacherName, setSelectedTeacherName] = useState<string>('');
-  const [selectedSubject, setSelectedSubject] = useState<string>('Mathematics');
+
+  // Roll-number lookup & email verification states (for staff -> parent messaging)
+  const [rollSearchInput, setRollSearchInput] = useState('');
+  const [lookingUpRoll, setLookingUpRoll] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [selectedStudentDetail, setSelectedStudentDetail] = useState<VerifiedStudentRecord | null>(null);
+  const [verifyStudentEmailInput, setVerifyStudentEmailInput] = useState('');
+  const [verifyParentEmailInput, setVerifyParentEmailInput] = useState('');
+  const [emailVerifiedOk, setEmailVerifiedOk] = useState(false);
 
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [loadingThreads, setLoadingThreads] = useState(true);
@@ -82,7 +94,6 @@ export const MessagesPage: React.FC = () => {
   const [awaitingApproval, setAwaitingApproval] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [inputText, setInputText] = useState('');
-  const [category, setCategory] = useState('Academic Progress Report');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
 
@@ -97,40 +108,51 @@ export const MessagesPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // 1. Fetch available communication threads and faculty roster from MongoDB
+  const applySelectedStudent = (stu: VerifiedStudentRecord) => {
+    setSelectedStudentDetail(stu);
+    setSelectedStudentEmail(stu.email || '');
+    setVerifyStudentEmailInput(stu.email || '');
+    setVerifyParentEmailInput(stu.parentEmail || '');
+    setEmailVerifiedOk(false);
+    setSendError('');
+    setLookupError('');
+  };
+
+  // 1. Fetch communication threads from MongoDB
   useEffect(() => {
+    if (!isStaff && !isParent) {
+      setLoadingThreads(false);
+      return;
+    }
+
     const fetchThreads = async () => {
       setLoadingThreads(true);
       try {
-        const [threadRes, tchRes] = await Promise.allSettled([
-          API.get('/communication/threads'),
-          API.get('/teachers'),
-        ]);
-        const isPending =
-          threadRes.status === 'fulfilled' && Boolean(threadRes.value.data?.awaitingApproval);
+        const res = await API.get('/communication/threads');
+        const isPending = Boolean(res.data?.awaitingApproval);
         setAwaitingApproval(isPending);
 
-        const list: ThreadItem[] = threadRes.status === 'fulfilled' ? (threadRes.value.data?.threads || []) : [];
-        const dbTeachers = tchRes.status === 'fulfilled' ? (tchRes.value.data?.teachers || []) : [];
+        const list: ThreadItem[] = res.data?.threads || [];
         setThreads(list);
-        setFacultyList(
-          dbTeachers.map((t: any) => ({
-            name: t.name,
-            email: t.email,
-            subject: t.department || 'General Academics',
-            designation: t.designation || 'Faculty Member',
-          }))
-        );
 
         if (list.length > 0) {
           if (isParent) {
             const initialThread = list[0];
-            setSelectedTeacherEmail(initialThread.teacherEmail || dbTeachers[0]?.email || '');
-            setSelectedTeacherName(initialThread.teacherName || dbTeachers[0]?.name || '');
-            setSelectedSubject(initialThread.subject || dbTeachers[0]?.department || 'General Academics');
+            setSelectedTeacherEmail(initialThread.teacherEmail || '');
+            setSelectedTeacherName(initialThread.teacherName || '');
             setSelectedStudentEmail(initialThread.studentEmail || '');
           } else {
-            setSelectedStudentEmail(list[0].studentEmail);
+            const first = list[0];
+            applySelectedStudent({
+              _id: String(first.id || ''),
+              rollNo: first.rollNo || '',
+              name: first.studentName || '',
+              email: first.studentEmail || '',
+              gradeClass: first.gradeClass || '',
+              section: first.section || '',
+              parentName: first.parentName || '',
+              parentEmail: first.parentEmail || '',
+            });
           }
         }
       } catch (err) {
@@ -141,9 +163,8 @@ export const MessagesPage: React.FC = () => {
     };
 
     fetchThreads();
-  }, [user?._id, isParent]);
+  }, [user?._id, isParent, isStaff]);
 
-  // Helper: silent or initial message fetch
   const fetchMessagesForActive = async (silent = false) => {
     const stuEmail = activeStudentRef.current;
     if (!stuEmail) return;
@@ -162,16 +183,16 @@ export const MessagesPage: React.FC = () => {
     }
   };
 
-  // 2. Fetch messages whenever selectedStudentEmail or selectedTeacherEmail changes
   useEffect(() => {
     if (!selectedStudentEmail) return;
     fetchMessagesForActive(false);
   }, [selectedStudentEmail, selectedTeacherEmail, isParent]);
 
-  // 3. Real-time SSE live stream + 3s silent sync fallback
+  // Real-time SSE live stream + 3s silent sync fallback
   useEffect(() => {
+    if (!isStaff && !isParent) return;
     const token = localStorage.getItem('token');
-    const baseUrl = String(API.defaults.baseURL || 'http://localhost:5000/api/v1').replace(/\/$/, '');
+    const baseUrl = String(API.defaults.baseURL || '/api/v1').replace(/\/$/, '');
     let es: EventSource | null = null;
 
     if (token) {
@@ -221,32 +242,74 @@ export const MessagesPage: React.FC = () => {
       if (es) es.close();
       clearInterval(pollTimer);
     };
-  }, [isParent, user?._id]);
+  }, [isParent, isStaff, user?._id]);
 
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
-  const activeThread = isParent
-    ? threads.find((t) => t.teacherEmail === selectedTeacherEmail) || threads[0]
-    : threads.find((t) => t.studentEmail === selectedStudentEmail) || threads[0];
+  const handleLookupByRoll = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const q = rollSearchInput.trim();
+    if (!q) return;
+    setLookingUpRoll(true);
+    setLookupError('');
+    try {
+      const res = await API.get('/communication/verify-student', { params: { rollNo: q } });
+      if (res.data?.student) {
+        applySelectedStudent(res.data.student);
+      }
+    } catch (err: any) {
+      setLookupError(err.response?.data?.message || `No student found with roll number "${q}".`);
+    } finally {
+      setLookingUpRoll(false);
+    }
+  };
+
+  const handleVerifyEmails = () => {
+    setSendError('');
+    if (!selectedStudentDetail) {
+      setSendError('Please search a student by roll number first.');
+      return;
+    }
+    const dbStuEmail = String(selectedStudentDetail.email || '').toLowerCase().trim();
+    const dbParEmail = String(selectedStudentDetail.parentEmail || '').toLowerCase().trim();
+    const enteredStu = verifyStudentEmailInput.toLowerCase().trim();
+    const enteredPar = verifyParentEmailInput.toLowerCase().trim();
+
+    if (!dbStuEmail || enteredStu !== dbStuEmail) {
+      setEmailVerifiedOk(false);
+      setSendError('Entered Student Email does not match the student record in the database.');
+      return;
+    }
+    if (!dbParEmail) {
+      setEmailVerifiedOk(false);
+      setSendError('This student has no registered Parent Login Email. Update the student profile first.');
+      return;
+    }
+    if (enteredPar !== dbParEmail) {
+      setEmailVerifiedOk(false);
+      setSendError('Entered Parent Email does not match the student’s registered Parent Email.');
+      return;
+    }
+    setEmailVerifiedOk(true);
+  };
 
   const handleSelectThread = (thread: ThreadItem) => {
     if (isParent) {
       setSelectedTeacherEmail(thread.teacherEmail || '');
       setSelectedTeacherName(thread.teacherName || '');
-      setSelectedSubject(thread.subject || 'General Academics');
     } else {
-      setSelectedStudentEmail(thread.studentEmail);
-    }
-  };
-
-  const handleTeacherChange = (teacherEmail: string) => {
-    const found = facultyList.find((f) => f.email === teacherEmail);
-    if (found) {
-      setSelectedTeacherEmail(found.email);
-      setSelectedTeacherName(found.name);
-      setSelectedSubject(found.subject);
+      applySelectedStudent({
+        _id: String(thread.id || ''),
+        rollNo: thread.rollNo || '',
+        name: thread.studentName || '',
+        email: thread.studentEmail || '',
+        gradeClass: thread.gradeClass || '',
+        section: thread.section || '',
+        parentName: thread.parentName || '',
+        parentEmail: thread.parentEmail || '',
+      });
     }
   };
 
@@ -254,19 +317,26 @@ export const MessagesPage: React.FC = () => {
     e.preventDefault();
     if (!inputText.trim() || sending) return;
 
+    if (isStaff && !emailVerifiedOk) {
+      setSendError('Please verify both Student Email and Parent Email before sending a message.');
+      return;
+    }
+
     setSending(true);
     setSendError('');
 
     try {
       const stuEmail = selectedStudentEmail || (isParent ? (user?.studentEmail || user?.email) : '');
-      const payload = {
+      const payload: any = {
         studentEmail: stuEmail,
         teacherEmail: selectedTeacherEmail,
         teacherName: selectedTeacherName,
-        subject: selectedSubject,
         message: inputText.trim(),
-        category: isTeacher ? category : 'Parent Query',
       };
+      if (isStaff) {
+        payload.verifyStudentEmail = verifyStudentEmailInput.trim().toLowerCase();
+        payload.verifyParentEmail = verifyParentEmailInput.trim().toLowerCase();
+      }
 
       const res = await API.post('/communication/messages', payload);
       const newMsg = res.data?.data;
@@ -277,14 +347,13 @@ export const MessagesPage: React.FC = () => {
         localStorage.setItem('eduos_messages_sync_ts', String(Date.now()));
         window.dispatchEvent(new Event('eduos_messages_updated'));
 
-        // Update last message in thread list
         setThreads((prev) =>
           prev.map((t) => {
             const match = isParent
               ? t.teacherEmail === selectedTeacherEmail
               : t.studentEmail === selectedStudentEmail;
             return match
-              ? { ...t, lastMessage: newMsg.message, lastTimestamp: newMsg.createdAt, subject: selectedSubject }
+              ? { ...t, lastMessage: newMsg.message, lastTimestamp: newMsg.createdAt }
               : t;
           })
         );
@@ -297,22 +366,34 @@ export const MessagesPage: React.FC = () => {
   };
 
   const filteredThreads = threads.filter((t) => {
-    const q = searchTerm.toLowerCase();
+    const q = (searchTerm || rollSearchInput).toLowerCase().trim();
+    if (!q) return true;
     if (isParent) {
       return (
         (t.teacherName || '').toLowerCase().includes(q) ||
-        (t.subject || '').toLowerCase().includes(q) ||
-        (t.designation || '').toLowerCase().includes(q)
+        (t.subject || '').toLowerCase().includes(q)
       );
     }
     return (
       (t.studentName || '').toLowerCase().includes(q) ||
-      (t.rollNo || '').includes(q) ||
+      (t.rollNo || '').toLowerCase().includes(q) ||
       (t.gradeClass || '').toLowerCase().includes(q) ||
       (t.parentName || '').toLowerCase().includes(q) ||
       (t.studentEmail || '').toLowerCase().includes(q)
     );
   });
+
+  if (!isStaff && !isParent) {
+    return (
+      <ElevatedCard hoverable={false} className="p-8 text-center space-y-2 max-w-xl mx-auto mt-8">
+        <MessageSquare className="w-8 h-8 text-slate-300 mx-auto" />
+        <h3 className="text-sm font-black text-slate-900">Direct Parent Messaging Unavailable for This Role</h3>
+        <p className="text-xs text-slate-500">
+          Student-parent communication is handled directly by class faculty, administrators, and verified parents.
+        </p>
+      </ElevatedCard>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -321,16 +402,16 @@ export const MessagesPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-              Parent-Teacher Communication & Subject Chat Desk
+              {isParent ? 'Parent-Teacher Communication' : 'Verified Student & Parent Messaging Desk'}
             </h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <MessageSquare className="w-3 h-3 text-emerald-600" /> Real-Time Chat
+              <MessageSquare className="w-3 h-3 text-emerald-600" /> Real-Time Verified Chat
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
             {isParent
-              ? 'Select any subject and class faculty member to chat directly regarding your child’s academic progress'
-              : 'Direct reporting desk for faculty to communicate with parents regarding specific subjects and student progress'}
+              ? 'Communicate directly in real time with faculty regarding your child'
+              : 'Search any student by Roll Number, review details, verify Student & Parent emails, and send direct messages'}
           </p>
         </div>
       </div>
@@ -340,22 +421,48 @@ export const MessagesPage: React.FC = () => {
           <AlertCircle className="w-8 h-8 text-amber-600 mx-auto" />
           <h3 className="text-sm font-black text-slate-900">Parent Account Pending Admin Approval</h3>
           <p className="text-xs text-slate-600 max-w-md mx-auto">
-            Direct teacher chat will activate automatically once Administration approves and links your parent account to your child.
+            Direct messaging activates automatically once Administration approves and links your parent account to your child.
           </p>
         </ElevatedCard>
       )}
 
+      {/* Roll No Search Bar for Staff */}
+      {isStaff && (
+        <ElevatedCard hoverable={false} className="p-4">
+          <form onSubmit={handleLookupByRoll} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                value={rollSearchInput}
+                onChange={(e) => setRollSearchInput(e.target.value)}
+                placeholder="Search student by Roll Number (e.g. 1041) to load student & parent details..."
+                className="w-full pl-10 pr-4 py-2.5 text-xs font-semibold rounded-full border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <PillButton type="submit" variant="green" size="sm" disabled={lookingUpRoll} icon={<Search className="w-3.5 h-3.5" />}>
+              {lookingUpRoll ? 'Searching...' : 'Search Roll No'}
+            </PillButton>
+          </form>
+          {lookupError && (
+            <p className="text-xs font-bold text-rose-600 mt-2 flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5" /> {lookupError}
+            </p>
+          )}
+        </ElevatedCard>
+      )}
+
       {/* Main Container */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-[660px]">
-        {/* Left Column: Threads / Faculty or Student List */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-[680px]">
+        {/* Left Column: Students / Parent Faculty Threads */}
         <ElevatedCard hoverable={false} className="p-4 flex flex-col justify-between overflow-hidden">
           <div className="space-y-3 flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between pb-1 border-b border-slate-100">
               <span className="text-xs font-bold text-slate-800">
-                {isParent ? 'Select Subject & Teacher' : 'Enrolled Students & Wards'}
+                {isParent ? 'Faculty Conversations' : 'Students Directory'}
               </span>
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                {filteredThreads.length} {isParent ? 'Faculty' : 'Students'}
+                {filteredThreads.length} {isParent ? 'Contacts' : 'Students'}
               </span>
             </div>
 
@@ -365,7 +472,7 @@ export const MessagesPage: React.FC = () => {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={isParent ? 'Search teacher or subject...' : 'Search student, roll, class...'}
+                placeholder={isParent ? 'Filter faculty...' : 'Filter by roll no, name, class...'}
                 className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-full border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
               />
             </div>
@@ -374,12 +481,12 @@ export const MessagesPage: React.FC = () => {
               {loadingThreads ? (
                 <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-                  <span>Loading conversations...</span>
+                  <span>Loading directory...</span>
                 </div>
               ) : filteredThreads.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-500">
                   <User className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="font-semibold">No records found.</p>
+                  <p className="font-semibold">No matching records found.</p>
                 </div>
               ) : (
                 filteredThreads.map((thread) => {
@@ -419,9 +526,7 @@ export const MessagesPage: React.FC = () => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <p className="text-xs font-black text-slate-900 truncate">
-                            {displayName}
-                          </p>
+                          <p className="text-xs font-black text-slate-900 truncate">{displayName}</p>
                           {thread.unread ? (
                             <span className="text-[10px] font-bold bg-emerald-600 text-white px-1.5 py-0.2 rounded-full">
                               {thread.unread}
@@ -430,17 +535,12 @@ export const MessagesPage: React.FC = () => {
                         </div>
 
                         {isParent ? (
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-blue-100 text-blue-800">
-                              {thread.subject || 'General'}
-                            </span>
-                            <span className="text-[10px] text-slate-500 truncate">
-                              {thread.designation || 'Faculty'}
-                            </span>
-                          </div>
+                          <p className="text-[10px] font-semibold text-blue-700 mt-0.5 truncate">
+                            {thread.designation || 'Faculty'} • {thread.teacherEmail}
+                          </p>
                         ) : (
                           <p className="text-[11px] font-semibold text-slate-600 mt-0.5">
-                            {thread.gradeClass} {thread.section ? `- ${thread.section}` : ''} • Roll: {thread.rollNo || '1041'}
+                            Roll: {thread.rollNo || '-'} • {thread.gradeClass || 'Class'} {thread.section ? `(${thread.section})` : ''}
                           </p>
                         )}
 
@@ -456,34 +556,100 @@ export const MessagesPage: React.FC = () => {
           </div>
         </ElevatedCard>
 
-        {/* Right Column: Active Chat with Teacher and Subject */}
+        {/* Right Column: Student Details + Email Verification + Real-Time Messages */}
         <ElevatedCard hoverable={false} className="md:col-span-2 p-0 flex flex-col justify-between overflow-hidden">
-          {/* Thread Header */}
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-800 font-bold flex items-center justify-center text-xs">
-                {isParent ? <GraduationCap className="w-5 h-5" /> : <User className="w-5 h-5" />}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
+          {/* Header */}
+          <div className="p-4 border-b border-slate-100 bg-slate-50/70 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-800 font-bold flex items-center justify-center text-xs">
+                  {isParent ? <GraduationCap className="w-5 h-5" /> : <User className="w-5 h-5" />}
+                </div>
+                <div>
                   <h3 className="text-xs font-black text-slate-900">
                     {isParent
-                      ? `Chat with ${selectedTeacherName}`
-                      : `${activeThread?.studentName || 'Student Ward'} (${activeThread?.gradeClass || 'Grade 10'})`}
+                      ? `Chat with ${selectedTeacherName || 'Faculty Member'}`
+                      : selectedStudentDetail
+                      ? `${selectedStudentDetail.name} (Roll: ${selectedStudentDetail.rollNo || '-'})`
+                      : 'Select or Search Student by Roll No'}
                   </h3>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-600 text-white">
-                    Subject: {selectedSubject}
-                  </span>
+                  <p className="text-[10px] font-semibold text-slate-500 mt-0.5">
+                    {isParent
+                      ? `Faculty Email: ${selectedTeacherEmail}`
+                      : selectedStudentDetail
+                      ? `${selectedStudentDetail.gradeClass || 'Class'} ${selectedStudentDetail.section ? `• Section ${selectedStudentDetail.section}` : ''} • Guardian: ${selectedStudentDetail.parentName || 'Registered Parent'}`
+                      : 'Search a student roll number above to load verified details'}
+                  </p>
                 </div>
-                <p className="text-[10px] font-semibold text-slate-500 mt-0.5">
-                  {isParent
-                    ? `Faculty: ${selectedTeacherEmail} • Inquiries reach the subject teacher directly`
-                    : `Guardian: ${activeThread?.parentName || 'Registered Parent'} • Student: ${selectedStudentEmail}`}
-                </p>
               </div>
+
+              {isStaff && emailVerifiedOk ? (
+                <Badge variant="green" size="sm">Emails Verified</Badge>
+              ) : isStaff ? (
+                <Badge variant="amber" size="sm">Verification Required</Badge>
+              ) : (
+                <Badge variant="green" size="sm">Active Channel</Badge>
+              )}
             </div>
 
-            <Badge variant="green" size="sm">Active Channel</Badge>
+            {/* Staff Email Verification Strip */}
+            {isStaff && selectedStudentDetail && (
+              <div className="p-3 rounded-2xl bg-white border border-slate-200 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    Verify Particular Student & Parent Email Before Messaging
+                  </span>
+                  {selectedStudentDetail.parentEmail ? (
+                    <span className="text-[10px] font-semibold text-emerald-700">
+                      Registered Parent Email Found
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-rose-600">
+                      Parent Email Missing on Student Record
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    <input
+                      type="email"
+                      value={verifyStudentEmailInput}
+                      onChange={(e) => {
+                        setVerifyStudentEmailInput(e.target.value);
+                        setEmailVerifiedOk(false);
+                      }}
+                      placeholder="Student Email"
+                      className="w-full pl-8 pr-3 py-1.5 text-[11px] font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    <input
+                      type="email"
+                      value={verifyParentEmailInput}
+                      onChange={(e) => {
+                        setVerifyParentEmailInput(e.target.value);
+                        setEmailVerifiedOk(false);
+                      }}
+                      placeholder="Parent Email"
+                      className="w-full pl-8 pr-3 py-1.5 text-[11px] font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <PillButton
+                    type="button"
+                    variant={emailVerifiedOk ? 'green' : 'outline'}
+                    size="sm"
+                    icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                    onClick={handleVerifyEmails}
+                  >
+                    {emailVerifiedOk ? 'Verified' : 'Verify Emails'}
+                  </PillButton>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Messages Body */}
@@ -491,22 +657,22 @@ export const MessagesPage: React.FC = () => {
             {loadingMessages ? (
               <div className="py-20 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                 <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-                <span>Loading messages with {selectedTeacherName}...</span>
+                <span>Loading messages...</span>
               </div>
             ) : messages.length === 0 ? (
               <div className="py-20 text-center space-y-2 text-slate-400">
                 <MessageSquare className="w-10 h-10 text-slate-300 mx-auto" />
-                <p className="text-xs font-semibold text-slate-600">No messages in this subject channel yet.</p>
+                <p className="text-xs font-semibold text-slate-600">No messages exchanged yet.</p>
                 <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
                   {isParent
-                    ? `Start a conversation with ${selectedTeacherName} regarding ${selectedSubject}. Use the message box below.`
-                    : `Use the input box below to send an academic progress report or remark to the student's parents regarding ${selectedSubject}.`}
+                    ? `Send a message below to ${selectedTeacherName || 'faculty'}.`
+                    : 'Verify the student and parent email above, then type a message below to send directly to the parent.'}
                 </p>
               </div>
             ) : (
               messages.map((msg) => {
                 const isMe = msg.senderEmail.toLowerCase() === (user?.email || '').toLowerCase();
-                const isMsgFromTeacher = msg.senderRole === 'TEACHER' || msg.senderRole === 'PRINCIPAL';
+                const isMsgFromTeacher = msg.senderRole === 'TEACHER' || msg.senderRole === 'INSTITUTION_ADMIN';
 
                 const timeStr = new Date(msg.createdAt).toLocaleTimeString([], {
                   hour: '2-digit',
@@ -526,16 +692,8 @@ export const MessagesPage: React.FC = () => {
                           isMsgFromTeacher ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
                         }`}
                       >
-                        {isMsgFromTeacher ? 'Teacher' : 'Parent'}
+                        {isMsgFromTeacher ? 'Staff' : 'Parent'}
                       </span>
-                      {msg.subject && (
-                        <span className="text-blue-700 font-bold bg-blue-50 px-1.5 py-0.2 rounded-md border border-blue-200">
-                          {msg.subject}
-                        </span>
-                      )}
-                      {msg.category && (
-                        <span className="text-slate-400 font-medium">• {msg.category}</span>
-                      )}
                     </div>
 
                     <div
@@ -558,8 +716,8 @@ export const MessagesPage: React.FC = () => {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Message Input Box with Teacher & Subject Controls */}
-          <div className="p-3.5 border-t border-slate-100 bg-white space-y-2.5">
+          {/* Message Input Bar (No Teacher/Subject/Academic Category selectors) */}
+          <div className="p-3.5 border-t border-slate-100 bg-white space-y-2">
             {sendError && (
               <div className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-1.5">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -567,82 +725,28 @@ export const MessagesPage: React.FC = () => {
               </div>
             )}
 
-            {/* Selection Bar for Subject and Teacher */}
-            <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-semibold">
-              <div className="flex items-center gap-1.5">
-                <GraduationCap className="w-4 h-4 text-blue-600 shrink-0" />
-                <span className="text-[10px] font-bold text-slate-600 uppercase">Faculty / Teacher:</span>
-                {isParent ? (
-                  <select
-                    value={selectedTeacherEmail}
-                    onChange={(e) => handleTeacherChange(e.target.value)}
-                    className="px-2.5 py-1 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-blue-500"
-                  >
-                    {facultyList.length === 0 ? (
-                      <option value="">No faculty available</option>
-                    ) : (
-                      facultyList.map((f) => (
-                        <option key={f.email} value={f.email}>
-                          {f.name} ({f.subject})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                ) : (
-                  <span className="font-bold text-slate-800">{user?.name || 'Faculty Member'}</span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="text-[10px] font-bold text-slate-600 uppercase">Subject:</span>
-                <select
-                  value={selectedSubject}
-                  onChange={(e) => setSelectedSubject(e.target.value)}
-                  className="px-2.5 py-1 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-emerald-500"
-                >
-                  {SUBJECT_OPTIONS.map((sub) => (
-                    <option key={sub} value={sub}>{sub}</option>
-                  ))}
-                </select>
-              </div>
-
-              {isTeacher && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold text-slate-600 uppercase">Report Category:</span>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="px-2 py-1 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="Academic Progress Report">Academic Progress Report</option>
-                    <option value="Attendance Advisory">Attendance Advisory</option>
-                    <option value="Behavioral Remark">Behavioral Remark</option>
-                    <option value="Homework / Coursework Note">Homework / Coursework Note</option>
-                    <option value="General Institution Notice">General Institution Notice</option>
-                  </select>
-                </div>
-              )}
-            </div>
-
-            {/* Input Form */}
             <form onSubmit={handleSendMessage} className="flex items-center gap-2">
               <input
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
+                disabled={isStaff && !selectedStudentDetail}
                 placeholder={
                   isParent
-                    ? `Message ${selectedTeacherName} regarding ${selectedSubject}...`
-                    : `Write academic report on ${selectedSubject} to student parents...`
+                    ? `Write a message to ${selectedTeacherName || 'faculty'}...`
+                    : selectedStudentDetail
+                    ? emailVerifiedOk
+                      ? `Write direct message to ${selectedStudentDetail.parentName || 'Parent'} (${selectedStudentDetail.parentEmail})...`
+                      : 'Verify student & parent emails above to unlock messaging...'
+                    : 'Search a student by Roll No first...'
                 }
-                className="flex-1 px-4 py-2.5 text-xs font-medium rounded-full border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
+                className="flex-1 px-4 py-2.5 text-xs font-medium rounded-full border border-slate-200 bg-white focus:outline-none focus:border-emerald-500 disabled:bg-slate-50"
               />
               <PillButton
                 type="submit"
                 variant="green"
                 size="sm"
-                disabled={sending || !inputText.trim()}
+                disabled={sending || !inputText.trim() || (isStaff && !emailVerifiedOk)}
                 icon={<Send className="w-3.5 h-3.5" />}
               >
                 {sending ? 'Sending...' : 'Send Message'}
