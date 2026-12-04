@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Mail, Lock, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
+import { Mail, Lock, ArrowRight, ArrowLeft, ShieldCheck, KeyRound } from 'lucide-react';
 import { PillButton } from '../../components/ui/PillButton';
 
 export const LoginPage: React.FC = () => {
@@ -58,6 +58,11 @@ export const LoginPage: React.FC = () => {
       <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-blue-300/30 rounded-full blur-3xl pointer-events-none"></div>
 
       <div className="w-full max-w-md relative z-10">
+        <div className="mb-3">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-emerald-700">
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Platform Showcase &amp; Pricing
+          </Link>
+        </div>
         <div className="text-center mb-8">
           <img
             src="/logo.png"

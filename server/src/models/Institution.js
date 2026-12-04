@@ -32,6 +32,52 @@ const institutionSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  planId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'SubscriptionPlan',
+    default: null,
+  },
+  planCode: {
+    type: String,
+    default: '',
+    uppercase: true,
+    trim: true,
+  },
+  planName: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  billingCycle: {
+    type: String,
+    enum: ['MONTHLY', 'YEARLY', 'TRIAL', 'CUSTOM'],
+    default: 'MONTHLY',
+  },
+  subscriptionStatus: {
+    type: String,
+    enum: ['ACTIVE', 'PENDING_PAYMENT', 'TRIAL', 'EXPIRED', 'SUSPENDED'],
+    default: 'ACTIVE',
+  },
+  amountPaid: {
+    type: Number,
+    default: 0,
+  },
+  paymentReference: {
+    type: String,
+    default: '',
+  },
+  lastPaymentDate: {
+    type: Date,
+    default: null,
+  },
+  subscriptionStartDate: {
+    type: Date,
+    default: null,
+  },
+  subscriptionEndDate: {
+    type: Date,
+    default: null,
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Institution', institutionSchema);

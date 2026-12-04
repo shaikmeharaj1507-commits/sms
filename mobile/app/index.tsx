@@ -1,17 +1,44 @@
-import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useAuth } from '../src/context/AuthContext';
-import { Colors } from '../src/theme/tokens';
+import { Colors, Radii } from '../src/theme/tokens';
 
 export default function IndexGate() {
   const { isAuthenticated, loading } = useAuth();
+  const pulse = useRef(new Animated.Value(0.92)).current;
+  const barWidth = useRef(new Animated.Value(0.25)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1.04, duration: 750, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.94, duration: 750, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    Animated.timing(barWidth, { toValue: 1, duration: 900, useNativeDriver: false }).start();
+    return () => loop.stop();
+  }, [barWidth, pulse]);
 
   if (loading) {
+    const widthInterpolated = barWidth.interpolate({
+      inputRange: [0, 1],
+      outputRange: ['18%', '100%'],
+    });
+
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={Colors.emeraldBrand} />
-        <Text style={styles.label}>Connecting to Edu Sync AI...</Text>
+      <View style={styles.container}>
+        <Animated.View style={[styles.logoRing, { transform: [{ scale: pulse }] }]}>
+          <Image source={require('../assets/icon.png')} style={styles.logo} resizeMode="contain" />
+        </Animated.View>
+        <Text style={styles.title}>Edu Sync AI</Text>
+        <Text style={styles.subtitle}>Multi-Tenant School &amp; College ERP</Text>
+
+        <View style={styles.progressTrack}>
+          <Animated.View style={[styles.progressFill, { width: widthInterpolated }]} />
+        </View>
+        <Text style={styles.caption}>Syncing campus portals &amp; live branding...</Text>
       </View>
     );
   }
@@ -24,16 +51,63 @@ export default function IndexGate() {
 }
 
 const styles = StyleSheet.create({
-  center: {
+  container: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: Colors.bgMain,
-    gap: 12,
+    paddingHorizontal: 28,
+    gap: 10,
   },
-  label: {
+  logoRing: {
+    width: 92,
+    height: 92,
+    borderRadius: Radii.xl,
+    backgroundColor: Colors.surface,
+    borderWidth: 2,
+    borderColor: Colors.emeraldSoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+    shadowColor: Colors.emeraldDeep,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  logo: {
+    width: 66,
+    height: 66,
+    borderRadius: Radii.lg,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: Colors.textPrimary,
+    letterSpacing: -0.4,
+  },
+  subtitle: {
     fontSize: 13,
     fontWeight: '700',
+    color: Colors.emeraldDeep,
+  },
+  progressTrack: {
+    width: 210,
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: Colors.border,
+    overflow: 'hidden',
+    marginTop: 14,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: Colors.emeraldBrand,
+  },
+  caption: {
+    fontSize: 12,
+    fontWeight: '600',
     color: Colors.textSecondary,
+    marginTop: 4,
   },
 });

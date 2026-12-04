@@ -8,6 +8,11 @@ async function ensureMultiTenantBootstrap() {
   const Institution = require('../models/Institution');
   const InstitutionSetting = require('../models/InstitutionSetting');
   const User = require('../models/User');
+  const { ensureDefaultPlans } = require('../controllers/planController');
+
+  await ensureDefaultPlans().catch((err) => {
+    console.warn('[MultiTenantBootstrap] Plan seed note:', err.message);
+  });
 
   const [orphanUserCount, orphanSettingCount, instCount] = await Promise.all([
     User.countDocuments({

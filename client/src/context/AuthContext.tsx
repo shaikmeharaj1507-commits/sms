@@ -10,6 +10,15 @@ interface RegisterPayload {
   phone?: string;
   institutionCode?: string;
   institutionId?: string;
+  institutionName?: string;
+  planCode?: string;
+  billingCycle?: 'MONTHLY' | 'YEARLY';
+  setupKey?: string;
+}
+
+interface RegisterResult {
+  pendingActivation?: boolean;
+  message?: string;
 }
 
 interface AuthContextType {
@@ -19,7 +28,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   loading: boolean;
   login: (email: string, password: string, portal?: string) => Promise<void>;
-  registerUser: (data: RegisterPayload) => Promise<void>;
+  registerUser: (data: RegisterPayload) => Promise<RegisterResult>;
   updateUser: (updatedFields: Partial<User>) => void;
   updateInstitutionBranding: (branding: Partial<InstitutionBranding>) => void;
   logout: () => Promise<void>;
@@ -127,9 +136,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('user', JSON.stringify(loggedUser));
   };
 
-  const registerUser = async (data: RegisterPayload) => {
+  const registerUser = async (data: RegisterPayload): Promise<RegisterResult> => {
     localStorage.removeItem('super_admin_institution_id');
     const res = await API.post('/auth/register', data);
+    if (res.data?.pendingActivation || !res.data?.token) {
+      return {
+        pendingActivation: true,
+        message: res.data?.message || 'Registration submitted. Pending Super Admin activation.',
+      };
+    }
+
     const registeredUser = res.data.user;
     const branding = res.data.institution || registeredUser?.institution || null;
 
@@ -141,6 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
     localStorage.setItem('user', JSON.stringify(registeredUser));
+    return { pendingActivation: false, message: res.data?.message };
   };
 
   const updateUser = (updatedFields: Partial<User>) => {

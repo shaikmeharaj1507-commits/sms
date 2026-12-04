@@ -8,6 +8,7 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { LandingShowcasePage } from './pages/landing/LandingShowcasePage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 
 // Module 2: Dashboard Views (All 9 Roles)
@@ -178,6 +179,10 @@ export const AppContent: React.FC = () => {
 
   return (
     <Routes>
+      {/* Public Landing / Splash / Multi-Page Showcase */}
+      <Route path="/" element={user ? <Navigate to={getDefaultRedirect()} replace /> : <LandingShowcasePage />} />
+      <Route path="/explore" element={<LandingShowcasePage />} />
+
       {/* Public Auth Routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />

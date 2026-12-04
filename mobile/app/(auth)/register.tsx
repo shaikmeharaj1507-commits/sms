@@ -18,6 +18,8 @@ const ROLE_OPTIONS: { role: UserRole; label: string }[] = [
   { role: 'ACCOUNTANT', label: 'Accountant' },
   { role: 'LIBRARIAN', label: 'Librarian' },
   { role: 'WARDEN', label: 'Hostel Warden' },
+  { role: 'INSTITUTION_ADMIN', label: 'Institution Admin (Web)' },
+  { role: 'SUPER_ADMIN', label: 'Super Admin (Web)' },
 ];
 
 export default function RegisterScreen() {
@@ -171,6 +173,11 @@ export default function RegisterScreen() {
               );
             })}
           </View>
+          {(role === 'INSTITUTION_ADMIN' || role === 'SUPER_ADMIN') && (
+            <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.blueDeep, marginTop: -2 }}>
+              Note: Admin &amp; Super Admin onboarding and management consoles are operated on the Edu Sync AI Web Dashboard.
+            </Text>
+          )}
 
           <PillButton
             label={loading ? 'Creating Account...' : 'Register Account'}

@@ -5,6 +5,7 @@ const User = require('../models/User');
 const RefreshSession = require('../models/RefreshSession');
 const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
+const SubscriptionPlan = require('../models/SubscriptionPlan');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
 const { buildInstitutionBranding } = require('../utils/tenantScope');
@@ -108,7 +109,19 @@ exports.register = async (req, res, next) => {
     const isReady = await checkDbConnection(res);
     if (!isReady) return;
 
-    let { name, email, password, role, institutionId, institutionCode, phone } = req.body;
+    let {
+      name,
+      email,
+      password,
+      role,
+      institutionId,
+      institutionCode,
+      institutionName,
+      planCode,
+      billingCycle,
+      setupKey,
+      phone,
+    } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -134,57 +147,138 @@ exports.register = async (req, res, next) => {
       });
     }
 
-    let resolvedInstitution = null;
-    if (institutionCode && String(institutionCode).trim()) {
-      resolvedInstitution = await Institution.findOne({
-        code: String(institutionCode).trim().toUpperCase(),
-      });
-    } else if (institutionId && mongoose.Types.ObjectId.isValid(String(institutionId))) {
-      resolvedInstitution = await Institution.findById(institutionId);
-    } else {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide your School / Institution Code to register.',
-      });
-    }
-
-    if (!resolvedInstitution) {
-      return res.status(404).json({
-        success: false,
-        message: 'No institution found for the provided School Code.',
-      });
-    }
-
-    if (resolvedInstitution.isActive === false) {
-      return res.status(403).json({
-        success: false,
-        code: 'INSTITUTION_SUSPENDED',
-        message: 'Registration is closed because this institution access is currently suspended.',
-      });
-    }
-
-    const instId = resolvedInstitution._id;
-
     const requestedRole = role ? String(role).toUpperCase().trim() : 'STUDENT';
-    if (requestedRole === 'SUPER_ADMIN' || requestedRole === 'INSTITUTION_ADMIN') {
-      return res.status(403).json({
-        success: false,
-        message:
-          requestedRole === 'SUPER_ADMIN'
-            ? 'Super Admin accounts cannot be self-registered.'
-            : 'Institution Admin accounts must be provisioned by the Platform Super Admin.',
-      });
+    const validRoles = [
+      'SUPER_ADMIN',
+      'INSTITUTION_ADMIN',
+      'PRINCIPAL',
+      'TEACHER',
+      'STUDENT',
+      'PARENT',
+      'ACCOUNTANT',
+      'LIBRARIAN',
+      'WARDEN',
+    ];
+    if (!validRoles.includes(requestedRole)) {
+      return res.status(400).json({ success: false, message: `Invalid role '${requestedRole}'.` });
     }
 
-    const publicSelfServiceRoles = ['STUDENT', 'PARENT'];
-    const allowStaffSelfRegister =
-      process.env.ALLOW_STAFF_SELF_REGISTER === 'true' || process.env.NODE_ENV !== 'production';
+    let resolvedInstitution = null;
+    let instId = null;
+    let newlyRegisteredSchoolPending = false;
 
-    if (!allowStaffSelfRegister && !publicSelfServiceRoles.includes(requestedRole)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Staff accounts must be provisioned by your Institution Administrator.',
-      });
+    if (requestedRole === 'SUPER_ADMIN') {
+      const superAdminCount = await User.countDocuments({ role: 'SUPER_ADMIN' });
+      const configuredKey = process.env.SUPER_ADMIN_SETUP_KEY;
+      if (superAdminCount > 0) {
+        if (!configuredKey || !setupKey || String(setupKey).trim() !== configuredKey) {
+          return res.status(403).json({
+            success: false,
+            message:
+              'A Platform Super Admin is already registered. Provide a valid Platform Setup Key to add another Super Admin.',
+          });
+        }
+      }
+    } else if (requestedRole === 'INSTITUTION_ADMIN') {
+      const normalizedCode = institutionCode ? String(institutionCode).trim().toUpperCase() : '';
+      if (!normalizedCode) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide your School / Institution Code to register as Institution Admin.',
+        });
+      }
+
+      resolvedInstitution = await Institution.findOne({ code: normalizedCode });
+      if (resolvedInstitution) {
+        const configuredKey = process.env.SUPER_ADMIN_SETUP_KEY;
+        if (!configuredKey || !setupKey || String(setupKey).trim() !== configuredKey) {
+          return res.status(403).json({
+            success: false,
+            message: `Institution code '${normalizedCode}' already exists. Contact Platform Super Admin to add admins to an existing institution.`,
+          });
+        }
+      } else {
+        if (!institutionName || !String(institutionName).trim()) {
+          return res.status(400).json({
+            success: false,
+            message: 'Please provide your new School / Institution Name alongside the School Code.',
+          });
+        }
+        const selectedPlan = planCode
+          ? await SubscriptionPlan.findOne({ code: String(planCode).trim().toUpperCase(), isActive: true })
+          : await SubscriptionPlan.findOne({ isActive: true }).sort({ sortOrder: 1 });
+        const cycle = ['MONTHLY', 'YEARLY'].includes(String(billingCycle || '').toUpperCase())
+          ? String(billingCycle).toUpperCase()
+          : 'MONTHLY';
+
+        resolvedInstitution = await Institution.create({
+          name: String(institutionName).trim(),
+          code: normalizedCode,
+          type: 'SCHOOL',
+          email: normalizedEmail,
+          phone: phone ? String(phone).trim() : '',
+          isActive: false,
+          suspendedReason: 'Awaiting initial subscription package payment verification by Super Admin.',
+          planId: selectedPlan?._id || null,
+          planCode: selectedPlan?.code || (planCode ? String(planCode).trim().toUpperCase() : ''),
+          planName: selectedPlan?.name || '',
+          billingCycle: cycle,
+          subscriptionStatus: 'PENDING_PAYMENT',
+        });
+
+        await InstitutionSetting.create({
+          institutionId: resolvedInstitution._id,
+          institutionName: resolvedInstitution.name,
+          institutionCode: resolvedInstitution.code,
+          contactEmail: normalizedEmail,
+          contactPhone: phone ? String(phone).trim() : '',
+        });
+
+        newlyRegisteredSchoolPending = true;
+      }
+
+      instId = resolvedInstitution._id;
+    } else {
+      if (institutionCode && String(institutionCode).trim()) {
+        resolvedInstitution = await Institution.findOne({
+          code: String(institutionCode).trim().toUpperCase(),
+        });
+      } else if (institutionId && mongoose.Types.ObjectId.isValid(String(institutionId))) {
+        resolvedInstitution = await Institution.findById(institutionId);
+      } else {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide your School / Institution Code to register.',
+        });
+      }
+
+      if (!resolvedInstitution) {
+        return res.status(404).json({
+          success: false,
+          message: 'No institution found for the provided School Code.',
+        });
+      }
+
+      if (resolvedInstitution.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          code: 'INSTITUTION_SUSPENDED',
+          message: 'Registration is closed because this institution access is currently suspended or pending activation.',
+        });
+      }
+
+      instId = resolvedInstitution._id;
+
+      const publicSelfServiceRoles = ['STUDENT', 'PARENT'];
+      const allowStaffSelfRegister =
+        process.env.ALLOW_STAFF_SELF_REGISTER === 'true' || process.env.NODE_ENV !== 'production';
+
+      if (!allowStaffSelfRegister && !publicSelfServiceRoles.includes(requestedRole)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Staff accounts must be provisioned by your Institution Administrator.',
+        });
+      }
     }
 
     const assignedRole = requestedRole;
@@ -253,12 +347,32 @@ exports.register = async (req, res, next) => {
       });
     }
 
+    const instSetting = instId ? await InstitutionSetting.findOne({ institutionId: instId }) : null;
+    const branding = resolvedInstitution ? buildInstitutionBranding(resolvedInstitution, instSetting) : null;
+
+    if (newlyRegisteredSchoolPending || (resolvedInstitution && resolvedInstitution.isActive === false)) {
+      return res.status(201).json({
+        success: true,
+        pendingActivation: true,
+        message: `School '${resolvedInstitution.name}' (${resolvedInstitution.code}) & Admin account registered! Awaiting Super Admin subscription payment verification to activate portal access.`,
+        institution: branding,
+        user: {
+          _id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          institutionId: user.institutionId,
+          institution: branding,
+          isActive: user.isActive,
+        },
+      });
+    }
+
     const tokens = await createSessionTokens(user, user.role);
-    const instSetting = await InstitutionSetting.findOne({ institutionId: instId });
-    const branding = buildInstitutionBranding(resolvedInstitution, instSetting);
 
     return res.status(201).json({
       success: true,
+      pendingActivation: false,
       message:
         assignedRole === 'PARENT'
           ? 'Parent profile created! Awaiting Principal & Admin approval for portal access.'

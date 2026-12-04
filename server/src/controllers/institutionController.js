@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
+const SubscriptionPlan = require('../models/SubscriptionPlan');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
@@ -156,6 +157,13 @@ exports.createInstitution = async (req, res, next) => {
       academicYear,
       currencySymbol,
       principalName,
+      planId,
+      planCode,
+      billingCycle,
+      subscriptionStatus,
+      amountPaid,
+      paymentReference,
+      isActive,
       adminName,
       adminEmail,
       adminPassword,
@@ -194,6 +202,19 @@ exports.createInstitution = async (req, res, next) => {
       }
     }
 
+    let resolvedPlan = null;
+    if (planId && mongoose.Types.ObjectId.isValid(String(planId))) {
+      resolvedPlan = await SubscriptionPlan.findById(planId);
+    } else if (planCode) {
+      resolvedPlan = await SubscriptionPlan.findOne({ code: String(planCode).trim().toUpperCase() });
+    }
+    const normalizedCycle = ['MONTHLY', 'YEARLY', 'TRIAL', 'CUSTOM'].includes(String(billingCycle || '').toUpperCase())
+      ? String(billingCycle).toUpperCase()
+      : 'MONTHLY';
+    const now = new Date();
+    const endDate = new Date(now);
+    endDate.setDate(endDate.getDate() + (normalizedCycle === 'YEARLY' ? 365 : 30));
+
     const institution = await Institution.create({
       name: String(name).trim(),
       code: normalizedCode,
@@ -204,7 +225,24 @@ exports.createInstitution = async (req, res, next) => {
       website: website ? String(website).trim() : '',
       affiliation: affiliation ? String(affiliation).trim() : '',
       logo: logo || '',
-      isActive: true,
+      isActive: isActive !== undefined ? Boolean(isActive) : true,
+      planId: resolvedPlan?._id || null,
+      planCode: resolvedPlan?.code || (planCode ? String(planCode).trim().toUpperCase() : ''),
+      planName: resolvedPlan?.name || '',
+      billingCycle: normalizedCycle,
+      subscriptionStatus: subscriptionStatus || 'ACTIVE',
+      amountPaid:
+        amountPaid !== undefined
+          ? Number(amountPaid) || 0
+          : resolvedPlan
+          ? normalizedCycle === 'YEARLY'
+            ? resolvedPlan.yearlyPrice
+            : resolvedPlan.monthlyPrice
+          : 0,
+      paymentReference: paymentReference ? String(paymentReference).trim() : '',
+      lastPaymentDate: now,
+      subscriptionStartDate: now,
+      subscriptionEndDate: endDate,
     });
 
     const setting = await InstitutionSetting.create({
@@ -277,10 +315,34 @@ exports.updateInstitution = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Institution not found.' });
     }
 
-    const updatable = ['name', 'code', 'type', 'address', 'phone', 'email', 'website', 'affiliation', 'logo', 'isActive', 'suspendedReason'];
+    const updatable = [
+      'name',
+      'code',
+      'type',
+      'address',
+      'phone',
+      'email',
+      'website',
+      'affiliation',
+      'logo',
+      'isActive',
+      'suspendedReason',
+      'billingCycle',
+      'subscriptionStatus',
+      'amountPaid',
+      'paymentReference',
+    ];
     for (const key of updatable) {
       if (req.body[key] !== undefined) {
         institution[key] = key === 'code' ? String(req.body[key]).trim().toUpperCase() : req.body[key];
+      }
+    }
+    if (req.body.planId && mongoose.Types.ObjectId.isValid(String(req.body.planId))) {
+      const plan = await SubscriptionPlan.findById(req.body.planId);
+      if (plan) {
+        institution.planId = plan._id;
+        institution.planCode = plan.code;
+        institution.planName = plan.name;
       }
     }
     await institution.save();
@@ -433,6 +495,80 @@ exports.toggleInstitutionAdminStatus = async (req, res, next) => {
       success: true,
       message: `Admin ${admin.email} is now ${admin.isActive ? 'active' : 'suspended'}.`,
       admin,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.recordSubscriptionPayment = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid institution ID.' });
+    }
+
+    const institution = await Institution.findById(id);
+    if (!institution) {
+      return res.status(404).json({ success: false, message: 'Institution not found.' });
+    }
+
+    const { planId, planCode, billingCycle, amountPaid, paymentReference, activateAccess = true } = req.body;
+    let plan = null;
+    if (planId && mongoose.Types.ObjectId.isValid(String(planId))) {
+      plan = await SubscriptionPlan.findById(planId);
+    } else if (planCode) {
+      plan = await SubscriptionPlan.findOne({ code: String(planCode).trim().toUpperCase() });
+    } else if (institution.planId) {
+      plan = await SubscriptionPlan.findById(institution.planId);
+    }
+
+    const cycle = ['MONTHLY', 'YEARLY', 'TRIAL', 'CUSTOM'].includes(String(billingCycle || '').toUpperCase())
+      ? String(billingCycle).toUpperCase()
+      : institution.billingCycle || 'MONTHLY';
+
+    const now = new Date();
+    const end = new Date(now);
+    end.setDate(end.getDate() + (cycle === 'YEARLY' ? 365 : 30));
+
+    if (plan) {
+      institution.planId = plan._id;
+      institution.planCode = plan.code;
+      institution.planName = plan.name;
+    }
+    institution.billingCycle = cycle;
+    institution.amountPaid =
+      amountPaid !== undefined
+        ? Number(amountPaid) || 0
+        : plan
+        ? cycle === 'YEARLY'
+          ? plan.yearlyPrice
+          : plan.monthlyPrice
+        : institution.amountPaid || 0;
+    institution.paymentReference = paymentReference ? String(paymentReference).trim() : institution.paymentReference || `PAY-${Date.now().toString().slice(-6)}`;
+    institution.lastPaymentDate = now;
+    institution.subscriptionStartDate = now;
+    institution.subscriptionEndDate = end;
+    institution.subscriptionStatus = activateAccess ? 'ACTIVE' : 'PENDING_PAYMENT';
+    if (activateAccess) {
+      institution.isActive = true;
+      institution.suspendedReason = '';
+    }
+
+    await institution.save();
+
+    await logAudit({
+      action: 'SUBSCRIPTION_PAYMENT_RECORDED',
+      actor: req.user,
+      resource: `${institution.name} (${institution.code}): ${cycle} ${institution.planName || ''} — ₹${institution.amountPaid}`,
+      institutionId: institution._id,
+      req,
+    }).catch(() => {});
+
+    res.status(200).json({
+      success: true,
+      message: `Subscription payment recorded & access ${institution.isActive ? 'activated' : 'updated'} for ${institution.name}.`,
+      institution,
     });
   } catch (error) {
     next(error);
