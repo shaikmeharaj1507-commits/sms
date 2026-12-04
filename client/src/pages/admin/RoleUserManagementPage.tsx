@@ -95,6 +95,7 @@ export const RoleUserManagementPage: React.FC = () => {
       setSelectedStudentId('');
       localStorage.setItem('eduos_student_profile_sync_ts', String(Date.now()));
       window.dispatchEvent(new Event('eduos_student_profile_updated'));
+      window.dispatchEvent(new Event('eduos_parent_approvals_changed'));
       fetchUsers();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to approve parent.');
@@ -106,6 +107,7 @@ export const RoleUserManagementPage: React.FC = () => {
     try {
       const res = await API.put(`/admin/users/${userObj._id}/approve-parent`, { approved: false });
       triggerToast(res.data?.message || 'Parent approval revoked.');
+      window.dispatchEvent(new Event('eduos_parent_approvals_changed'));
       fetchUsers();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to revoke parent approval.');

@@ -58,6 +58,23 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  parentApprovalStatus: {
+    type: String,
+    enum: ['PENDING', 'APPROVED', 'REJECTED'],
+    default: 'APPROVED',
+  },
+  parentApprovalRemark: {
+    type: String,
+    default: '',
+  },
+  parentReviewedBy: {
+    type: String,
+    default: '',
+  },
+  parentReviewedAt: {
+    type: Date,
+    default: null,
+  },
   avatar: {
     type: String,
   },

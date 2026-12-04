@@ -7,6 +7,7 @@ const Teacher = require('../models/Teacher');
 
 const connectDB = require('../config/db');
 const { getAccessSecret, getRefreshSecret } = require('../config/jwt');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const generateTokens = (id, role) => {
   const accessToken = jwt.sign(
@@ -122,6 +123,7 @@ exports.register = async (req, res, next) => {
       institutionId: instId,
       phone: phone ? phone.trim() : '',
       parentApproved: assignedRole === 'PARENT' ? false : true,
+      parentApprovalStatus: assignedRole === 'PARENT' ? 'PENDING' : 'APPROVED',
     });
 
     // Automatically create corresponding Student or Teacher record in MongoDB
@@ -165,11 +167,27 @@ exports.register = async (req, res, next) => {
       }
     }
 
+    if (assignedRole === 'PARENT') {
+      emitRealtimeEvent({
+        event: 'parent_approval_updated',
+        roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'SUPER_ADMIN', 'ADMIN'],
+        data: {
+          action: 'PARENT_REGISTERED',
+          parentId: user._id,
+          parentName: user.name,
+          parentEmail: user.email,
+        },
+      });
+    }
+
     const tokens = generateTokens(user._id, user.role);
 
     return res.status(201).json({
       success: true,
-      message: 'Account created successfully!',
+      message:
+        assignedRole === 'PARENT'
+          ? 'Parent profile created! Awaiting Principal & Admin approval for portal access.'
+          : 'Account created successfully!',
       token: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       user: {
@@ -178,6 +196,10 @@ exports.register = async (req, res, next) => {
         email: user.email,
         role: user.role,
         institutionId: user.institutionId,
+        parentApproved: user.parentApproved !== false,
+        parentApprovalStatus:
+          user.parentApprovalStatus || (user.parentApproved !== false ? 'APPROVED' : 'PENDING'),
+        parentApprovalStatus: user.parentApprovalStatus || (assignedRole === 'PARENT' ? 'PENDING' : 'APPROVED'),
         isActive: user.isActive,
       },
     });
@@ -253,6 +275,8 @@ exports.login = async (req, res, next) => {
         studentEmail: effectiveRole === 'PARENT' ? (user.linkedStudentEmail || '') : user.email,
         linkedStudentId: user.linkedStudentId || null,
         parentApproved: user.parentApproved !== false,
+        parentApprovalStatus:
+          user.parentApprovalStatus || (user.parentApproved !== false ? 'APPROVED' : 'PENDING'),
         institutionId: user.institutionId,
         isActive: user.isActive,
       },

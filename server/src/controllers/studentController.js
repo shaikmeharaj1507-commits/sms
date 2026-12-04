@@ -255,15 +255,27 @@ exports.getMyProfile = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { student: resolved, awaitingApproval } = await resolveStudentForUser(req.user);
+    const {
+      student: resolved,
+      awaitingApproval,
+      approvalStatus,
+      approvalRemark,
+      reviewedBy,
+    } = await resolveStudentForUser(req.user);
 
     if (req.user?.role === 'PARENT') {
       if (awaitingApproval || !resolved) {
         return res.status(200).json({
           success: true,
           awaitingApproval: true,
+          parentApprovalStatus: approvalStatus || 'PENDING',
+          parentApprovalRemark: approvalRemark || '',
+          parentReviewedBy: reviewedBy || '',
           student: null,
-          message: 'Parent account is pending administrator approval and student linking.',
+          message:
+            approvalStatus === 'REJECTED'
+              ? 'Parent portal visit request was declined by Administration.'
+              : 'Parent account is pending Principal & Admin approval and student linking.',
         });
       }
       const attMap = resolved.email ? await computeStudentAttendanceMap([resolved.email]) : {};

@@ -15,6 +15,7 @@ const Exam = require('../models/Exam');
 const ExamResult = require('../models/ExamResult');
 const InstitutionSetting = require('../models/InstitutionSetting');
 const AuditLog = require('../models/AuditLog');
+const User = require('../models/User');
 
 /**
  * Aggregate live institutional metrics for the Principal Executive Dashboard.
@@ -42,6 +43,7 @@ exports.getPrincipalDashboard = async (req, res, next) => {
       examResults,
       recentAuditLogs,
       institution,
+      pendingParentsCount,
     ] = await Promise.all([
       Student.find().select('name rollNo gradeClass section studentType').lean(),
       Teacher.countDocuments(),
@@ -67,6 +69,13 @@ exports.getPrincipalDashboard = async (req, res, next) => {
       ExamResult.find().sort({ createdAt: -1 }).limit(12).lean(),
       AuditLog.find().sort({ createdAt: -1 }).limit(6).lean(),
       InstitutionSetting.findOne().lean(),
+      User.countDocuments({
+        role: 'PARENT',
+        $or: [
+          { parentApprovalStatus: 'PENDING' },
+          { parentApproved: false, parentApprovalStatus: { $ne: 'REJECTED' } },
+        ],
+      }),
     ]);
 
     const totalStudents = students.length;
@@ -162,6 +171,7 @@ exports.getPrincipalDashboard = async (req, res, next) => {
           attendanceAverage,
           pendingLeavesCount: pendingLeaves.length,
           pendingAdmissionsCount: admissionsSummary.underReview,
+          pendingParentsCount,
           totalAdmissions: admissionsSummary.total,
           activeHostelResidents,
           totalFeeCollected,

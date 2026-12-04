@@ -84,6 +84,7 @@ import { MessagesPage } from './pages/communication/MessagesPage';
 import { AdmissionsPage } from './pages/admissions/AdmissionsPage';
 import { AdmissionsApplicationFormPage } from './pages/admissions/AdmissionsApplicationFormPage';
 import { LeaveRequestsPage } from './pages/leave/LeaveRequestsPage';
+import { ParentApprovalsPage } from './pages/approvals/ParentApprovalsPage';
 
 // Module 11: Documents, Analytics & Operations Views
 import { DocumentsPage } from './pages/documents/DocumentsPage';
@@ -237,6 +238,7 @@ export const AppContent: React.FC = () => {
       <Route path="/admissions/applications" element={<ProtectedRoute><AdmissionsPage /></ProtectedRoute>} />
       <Route path="/admissions/apply" element={<ProtectedRoute><AdmissionsApplicationFormPage /></ProtectedRoute>} />
       <Route path="/leave/requests" element={<ProtectedRoute><LeaveRequestsPage /></ProtectedRoute>} />
+      <Route path="/approvals/parents" element={<ProtectedRoute><ParentApprovalsPage /></ProtectedRoute>} />
 
       {/* Module 11: Documents, Analytics & Operations */}
       <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />

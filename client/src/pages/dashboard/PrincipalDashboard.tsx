@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { StatCard } from '../../components/ui/StatCard';
+import { AnimatedKpiContainer } from '../../components/ui/AnimatedKpiContainer';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
@@ -67,7 +67,7 @@ export const PrincipalDashboard: React.FC = () => {
   }, [fetchDashboard]);
 
   useRealtimeSync(
-    ['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated', 'finance_updated', 'hostel_updated'],
+    ['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated', 'finance_updated', 'hostel_updated', 'parent_approval_updated'],
     () => {
       fetchDashboard(true);
     }
@@ -166,35 +166,57 @@ export const PrincipalDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Primary KPI Row */}
+      {/* Primary KPI Row (Animated Borders + Live Count-Up Counters) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
+        <AnimatedKpiContainer
           title="Enrolled Students"
-          value={loading ? '...' : String(stats.totalStudents || 0)}
+          numericValue={stats.totalStudents || 0}
           icon={<Users className="w-6 h-6" />}
-          badgeText={`${stats.dayScholars || 0} Day · ${stats.hostelStudents || 0} Hostel`}
-          colorScheme="green"
+          subtitle={`${stats.dayScholars || 0} Day · ${stats.hostelStudents || 0} Hostel`}
+          badgeText="Campus Strength"
+          theme="emerald"
+          loading={loading}
+          delayIndex={0}
+          progressPercent={stats.totalStudents ? 100 : 0}
+          onClick={() => navigate('/students')}
         />
-        <StatCard
+        <AnimatedKpiContainer
           title="Active Faculty"
-          value={loading ? '...' : String(stats.activeFaculty || 0)}
+          numericValue={stats.activeFaculty || 0}
           icon={<GraduationCap className="w-6 h-6" />}
-          badgeText="Teaching Staff"
-          colorScheme="blue"
+          subtitle="Verified Teaching Staff"
+          badgeText="Educators"
+          theme="blue"
+          loading={loading}
+          delayIndex={1}
+          progressPercent={stats.activeFaculty ? 100 : 0}
+          onClick={() => navigate('/faculty')}
         />
-        <StatCard
+        <AnimatedKpiContainer
           title="Attendance Average"
-          value={loading ? '...' : `${stats.attendanceAverage || 0}%`}
+          numericValue={stats.attendanceAverage || 0}
+          decimals={1}
+          suffix="%"
           icon={<CheckCircle2 className="w-6 h-6" />}
+          subtitle="Daily Attendance Rate"
           badgeText="Live DB"
-          colorScheme="indigo"
+          theme="indigo"
+          loading={loading}
+          delayIndex={2}
+          progressPercent={stats.attendanceAverage || 0}
+          onClick={() => navigate('/attendance/report')}
         />
-        <StatCard
+        <AnimatedKpiContainer
           title="Pending Approvals"
-          value={loading ? '...' : String((stats.pendingLeavesCount || 0) + (stats.pendingAdmissionsCount || 0))}
+          numericValue={(stats.pendingLeavesCount || 0) + (stats.pendingAdmissionsCount || 0) + (stats.pendingParentsCount || 0)}
           icon={<CalendarCheck className="w-6 h-6" />}
-          badgeText={`${stats.pendingLeavesCount || 0} Leaves · ${stats.pendingAdmissionsCount || 0} Adm`}
-          colorScheme="amber"
+          subtitle={`${stats.pendingLeavesCount || 0} Leaves · ${stats.pendingParentsCount || 0} Parents`}
+          badgeText={`${stats.pendingAdmissionsCount || 0} Adm Review`}
+          theme="amber"
+          loading={loading}
+          delayIndex={3}
+          progressPercent={Math.min(100, ((stats.pendingLeavesCount || 0) + (stats.pendingParentsCount || 0)) * 12)}
+          onClick={() => navigate((stats.pendingParentsCount || 0) > 0 && (stats.pendingLeavesCount || 0) === 0 ? '/approvals/parents' : '/leave/requests')}
         />
       </div>
 
