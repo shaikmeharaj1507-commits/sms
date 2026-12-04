@@ -1,11 +1,35 @@
 const Exam = require('../models/Exam');
 const ExamResult = require('../models/ExamResult');
+const TeacherAllocation = require('../models/TeacherAllocation');
+const Student = require('../models/Student');
+const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
+const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
+const teacherHasClass = async (req, gradeClass) => {
+  if (req.user?.role !== 'TEACHER') return true;
+  return Boolean(await TeacherAllocation.exists({
+    teacherEmail: String(req.user.email || '').toLowerCase().trim(),
+    className: String(gradeClass || '').trim(),
+    status: 'Active',
+  }));
+};
+
 exports.getExams = async (req, res, next) => {
   try {
-    const exams = await Exam.find().sort({ date: 1, createdAt: -1 });
+    const query = {};
+    if (req.user?.role === 'STUDENT' || req.user?.role === 'PARENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (!student || (req.user.role === 'PARENT' && awaitingApproval)) return res.status(200).json({ success: true, count: 0, data: [], exams: [] });
+      query.gradeClass = student.gradeClass;
+    } else if (req.user?.role === 'TEACHER') {
+      const allocations = await TeacherAllocation.find({ teacherEmail: req.user.email, status: 'Active' }).select('className');
+      query.gradeClass = { $in: [...new Set(allocations.map((item) => item.className))] };
+    } else if (!ADMIN_ROLES.includes(req.user?.role)) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view exam schedules.' });
+    }
+    const exams = await Exam.find(query).sort({ date: 1, createdAt: -1 });
     res.status(200).json({ success: true, count: exams.length, data: exams, exams });
   } catch (err) {
     next(err);
@@ -32,6 +56,11 @@ exports.createExam = async (req, res, next) => {
           status: status || 'Scheduled',
         }));
 
+      if (req.user?.role === 'TEACHER') {
+        const allowed = await Promise.all(validDocs.map((entry) => teacherHasClass(req, entry.gradeClass)));
+        if (allowed.some((isAllowed) => !isAllowed)) return res.status(403).json({ success: false, message: 'You may only schedule exams for your assigned classes.' });
+      }
+
       if (validDocs.length === 0) {
         return res.status(400).json({ success: false, message: 'Please provide at least one subject with an exam date.' });
       }
@@ -49,6 +78,7 @@ exports.createExam = async (req, res, next) => {
     if (!term || !subject || !gradeClass || !date) {
       return res.status(400).json({ success: false, message: 'Exam term, subject, class, and date are required.' });
     }
+    if (!await teacherHasClass(req, gradeClass)) return res.status(403).json({ success: false, message: 'You may only schedule exams for your assigned classes.' });
     const exam = await Exam.create({
       term: term.trim(),
       subject: subject.trim(),
@@ -70,6 +100,9 @@ exports.updateExam = async (req, res, next) => {
     const { term, subject, gradeClass, date, room, totalMarks, status } = req.body;
     const exam = await Exam.findById(req.params.id);
     if (!exam) return res.status(404).json({ success: false, message: 'Exam not found.' });
+    if (!await teacherHasClass(req, exam.gradeClass) || (req.user?.role === 'TEACHER' && !await teacherHasClass(req, gradeClass || exam.gradeClass))) {
+      return res.status(403).json({ success: false, message: 'You may only update exams for your assigned classes.' });
+    }
 
     if (term !== undefined) exam.term = String(term).trim();
     if (subject !== undefined) exam.subject = String(subject).trim();
@@ -91,6 +124,7 @@ exports.deleteExam = async (req, res, next) => {
   try {
     const exam = await Exam.findByIdAndDelete(req.params.id);
     if (!exam) return res.status(404).json({ success: false, message: 'Exam not found.' });
+    if (!await teacherHasClass(req, exam.gradeClass)) return res.status(403).json({ success: false, message: 'You may only delete exams for your assigned classes.' });
     emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { examId: exam._id, deleted: true } });
     res.status(200).json({ success: true, message: 'Exam removed successfully.' });
   } catch (err) {
@@ -103,8 +137,20 @@ exports.getExamResults = async (req, res, next) => {
   try {
     const { examTerm, gradeClass } = req.query;
     const query = {};
+    if (req.user?.role === 'STUDENT' || req.user?.role === 'PARENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (!student || (req.user.role === 'PARENT' && awaitingApproval)) return res.status(200).json({ success: true, count: 0, data: [], results: [] });
+      query.$or = student.email
+        ? [{ studentEmail: student.email }, ...(student.rollNo ? [{ rollNo: student.rollNo }] : [])]
+        : [{ rollNo: student.rollNo || '__NO_ROLL__' }];
+    } else if (req.user?.role === 'TEACHER') {
+      const allocations = await TeacherAllocation.find({ teacherEmail: req.user.email, status: 'Active' }).select('className');
+      query.gradeClass = { $in: [...new Set(allocations.map((item) => item.className))] };
+    } else if (!ADMIN_ROLES.includes(req.user?.role)) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view exam results.' });
+    }
     if (examTerm && examTerm !== 'ALL') query.examTerm = examTerm;
-    if (gradeClass && gradeClass !== 'ALL') query.gradeClass = gradeClass;
+    if (gradeClass && gradeClass !== 'ALL' && ADMIN_ROLES.includes(req.user?.role)) query.gradeClass = gradeClass;
 
     const results = await ExamResult.find(query).sort({ percentage: -1, createdAt: -1 });
     const ranked = results.map((r, idx) => ({

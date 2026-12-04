@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/layout/Layout';
 
@@ -104,6 +104,7 @@ import { InstitutionSettingsPage } from './pages/admin/InstitutionSettingsPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading, logout } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -118,6 +119,39 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  const pathRoleRules: Array<[string, string[]]> = [
+    ['/dashboard/super-admin', ['SUPER_ADMIN']],
+    ['/dashboard/admin', ['INSTITUTION_ADMIN']],
+    ['/dashboard/principal', ['PRINCIPAL']],
+    ['/dashboard/teacher', ['TEACHER']],
+    ['/dashboard/student', ['STUDENT']],
+    ['/dashboard/parent', ['PARENT']],
+    ['/dashboard/accountant', ['ACCOUNTANT']],
+    ['/dashboard/librarian', ['LIBRARIAN']],
+    ['/dashboard/hostel', ['WARDEN']],
+    ['/admin', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/audit-logs', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/settings', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/reports', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
+    ['/finance', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
+    ['/students', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN']],
+    ['/faculty', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
+    ['/academics', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
+    ['/attendance', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
+    ['/assignments', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
+    ['/exams', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
+    ['/library', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN']],
+    ['/transport', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/hostel', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
+    ['/communication/messages', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']],
+    ['/admissions/applications', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/documents', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT', 'PARENT']],
+  ];
+  const pathRule = pathRoleRules.find(([prefix]) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));
+  if (pathRule && !pathRule[1].includes(user.role)) {
+    return <Navigate to="/" replace />;
   }
 
   return <Layout user={user} onLogout={logout}>{children}</Layout>;
