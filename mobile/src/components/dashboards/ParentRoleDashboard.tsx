@@ -20,6 +20,16 @@ export const ParentRoleDashboard: React.FC = () => {
     queryFn: async () => {
       const stuRes = await API.get('/students/me');
       const student: StudentRecord | null = stuRes.data?.student || null;
+      const awaitingApproval = Boolean(stuRes.data?.awaitingApproval) || !student;
+      if (awaitingApproval || !student) {
+        return {
+          awaitingApproval: true,
+          student: null,
+          assignmentsCount: 0,
+          submissionsCount: 0,
+          messagesCount: 0,
+        };
+      }
       if (student?.studentType) {
         await setStudentTypeMode(student.studentType);
       }
@@ -28,11 +38,12 @@ export const ParentRoleDashboard: React.FC = () => {
         API.get('/assignments'),
         API.get('/assignments/my-submissions'),
         API.get('/communication/messages', {
-          params: { studentEmail: student?.email || user?.studentEmail || user?.email },
+          params: { studentEmail: student.email },
         }),
       ]);
 
       return {
+        awaitingApproval: false,
         student,
         assignmentsCount:
           asgRes.status === 'fulfilled' ? (asgRes.value.data?.assignments || []).length : 0,
@@ -43,6 +54,23 @@ export const ParentRoleDashboard: React.FC = () => {
       };
     },
   });
+
+  if (!isLoading && data?.awaitingApproval) {
+    return (
+      <View style={styles.container}>
+        <ElevatedCard
+          title="Parent Account Pending Approval"
+          subtitle="Child linking required by Administration"
+        >
+          <Text style={styles.rowSub}>
+            Your parent account ({user?.email}) has not been linked to a student profile yet. Once
+            Administration approves and links your child&apos;s roll number on the Web Portal, their
+            attendance, homework, fee invoices, and teacher messages will appear automatically here.
+          </Text>
+        </ElevatedCard>
+      </View>
+    );
+  }
 
   const stu = data?.student;
   const isHostel = stu?.studentType === 'Hostel';

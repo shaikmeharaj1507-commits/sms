@@ -26,6 +26,8 @@ export default function AssignmentsModuleScreen() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [gradeMap, setGradeMap] = useState<Record<string, { score: string; feedback: string }>>({});
   const [notes, setNotes] = useState('');
   const [form, setForm] = useState({
     title: '',
@@ -51,6 +53,34 @@ export default function AssignmentsModuleScreen() {
       const res = await API.get('/assignments/my-submissions');
       return (res.data?.submissions || []) as Array<{ assignmentId?: { _id?: string } | string }>;
     },
+  });
+
+  const reviewSubsQ = useQuery({
+    queryKey: ['assignment-review-submissions', reviewingId],
+    enabled: canManage && Boolean(reviewingId),
+    queryFn: async () => {
+      const res = await API.get(`/assignments/${reviewingId}`);
+      return (res.data?.submissions || []) as Array<{
+        _id: string;
+        studentName: string;
+        rollNo?: string;
+        notes?: string;
+        fileName?: string;
+        score?: number;
+        maxScore?: number;
+        status: string;
+      }>;
+    },
+  });
+
+  const gradeM = useMutation({
+    mutationFn: ({ subId, score, feedback }: { subId: string; score: number; feedback: string }) =>
+      API.put(`/assignments/submissions/${subId}/grade`, { score, feedback }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assignment-review-submissions', reviewingId] });
+      showToast('Submission graded and published!', 'success');
+    },
+    onError: () => showToast('Failed to grade submission.', 'error'),
   });
 
   const createM = useMutation({
@@ -211,6 +241,86 @@ export default function AssignmentsModuleScreen() {
                 </View>
               </View>
               {asg.description ? <Text style={styles.desc}>{asg.description}</Text> : null}
+
+              {canManage && (
+                <View style={{ marginTop: 10, gap: 8 }}>
+                  <PillButton
+                    label={reviewingId === asg._id ? 'Hide Submissions' : 'Review & Grade Submissions'}
+                    variant="outline"
+                    size="sm"
+                    onPress={() => setReviewingId(reviewingId === asg._id ? null : asg._id)}
+                  />
+                  {reviewingId === asg._id && (
+                    <View style={{ gap: 8 }}>
+                      {(reviewSubsQ.data || []).length === 0 ? (
+                        <Text style={styles.sub}>
+                          {reviewSubsQ.isLoading ? 'Loading submissions...' : 'No student submissions yet.'}
+                        </Text>
+                      ) : (
+                        (reviewSubsQ.data || []).map((sub) => {
+                          const entry = gradeMap[sub._id] || {
+                            score: sub.score !== undefined ? String(sub.score) : '',
+                            feedback: '',
+                          };
+                          return (
+                            <View
+                              key={sub._id}
+                              style={{
+                                backgroundColor: Colors.surfaceMuted,
+                                borderRadius: 12,
+                                padding: 10,
+                                gap: 6,
+                              }}
+                            >
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <Text style={styles.title}>
+                                  {sub.studentName} {sub.rollNo ? `(${sub.rollNo})` : ''}
+                                </Text>
+                                <Badge label={sub.status} tone={sub.status === 'GRADED' ? 'green' : 'amber'} />
+                              </View>
+                              {sub.notes ? <Text style={styles.sub}>{sub.notes}</Text> : null}
+                              <View style={{ flexDirection: 'row', gap: 8 }}>
+                                <View style={{ flex: 1 }}>
+                                  <FormField
+                                    label={`Score / ${sub.maxScore || 100}`}
+                                    value={entry.score}
+                                    keyboardType="numeric"
+                                    onChangeText={(v) =>
+                                      setGradeMap((p) => ({ ...p, [sub._id]: { ...entry, score: v } }))
+                                    }
+                                  />
+                                </View>
+                                <View style={{ flex: 2 }}>
+                                  <FormField
+                                    label="Feedback"
+                                    value={entry.feedback}
+                                    onChangeText={(v) =>
+                                      setGradeMap((p) => ({ ...p, [sub._id]: { ...entry, feedback: v } }))
+                                    }
+                                  />
+                                </View>
+                              </View>
+                              <PillButton
+                                label="Publish Grade"
+                                variant="green"
+                                size="sm"
+                                loading={gradeM.isPending}
+                                onPress={() =>
+                                  gradeM.mutate({
+                                    subId: sub._id,
+                                    score: Number(entry.score) || 0,
+                                    feedback: entry.feedback,
+                                  })
+                                }
+                              />
+                            </View>
+                          );
+                        })
+                      )}
+                    </View>
+                  )}
+                </View>
+              )}
 
               {isStudent && !isDone && (
                 <View style={{ marginTop: 10 }}>

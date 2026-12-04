@@ -13,6 +13,7 @@ dotenv.config();
 
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
+const { requireDb } = require('./middleware/requireDb');
 
 const app = express();
 
@@ -117,6 +118,7 @@ app.get('/api/v1/institutions', protect, async (req, res, next) => {
   }
 });
 
+app.use('/api/v1', requireDb);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/students', studentRoutes);
 app.use('/api/v1/teachers', teacherRoutes);

@@ -13,7 +13,7 @@ import { PillButton } from '../../src/components/ui/PillButton';
 import { EmptyState, SearchBar } from '../../src/components/ui/Common';
 import { Colors, Radii } from '../../src/theme/tokens';
 import { formatDate, getStatusTone } from '../../src/utils/formatters';
-import type { NoticeRecord, TeacherRecord } from '../../src/types';
+import type { NoticeRecord } from '../../src/types';
 
 export default function NoticesTab() {
   const { user } = useAuth();
@@ -28,10 +28,11 @@ export default function NoticesTab() {
   const [noticeContent, setNoticeContent] = useState('');
   const [noticeAudience, setNoticeAudience] = useState('All Users');
 
-  const [selectedTeacher, setSelectedTeacher] = useState<TeacherRecord | null>(null);
+  const [selectedThreadKey, setSelectedThreadKey] = useState<string>('');
   const [messageText, setMessageText] = useState('');
 
   const canManageNotices = user?.role === 'PRINCIPAL';
+  const isStaffSender = ['PRINCIPAL', 'TEACHER'].includes(user?.role || '');
 
   const noticesQ = useQuery({
     queryKey: ['notices'],
@@ -41,28 +42,55 @@ export default function NoticesTab() {
     },
   });
 
-  const teachersQ = useQuery({
-    queryKey: ['teachers-for-chat'],
+  interface ThreadItem {
+    id: string;
+    studentEmail: string;
+    studentName: string;
+    gradeClass?: string;
+    section?: string;
+    teacherEmail: string;
+    teacherName: string;
+    subject?: string;
+    lastMessage?: string;
+    unread?: number;
+  }
+
+  const threadsQ = useQuery({
+    queryKey: ['comm-threads', user?.email, user?.role],
     enabled: tab === 'MESSAGES',
     queryFn: async () => {
-      const res = await API.get('/teachers');
-      return (res.data?.teachers || []) as TeacherRecord[];
+      const res = await API.get('/communication/threads');
+      return {
+        awaitingApproval: Boolean(res.data?.awaitingApproval),
+        threads: (res.data?.threads || []) as ThreadItem[],
+      };
     },
   });
 
+  const threads = threadsQ.data?.threads || [];
+  const activeThread =
+    threads.find((t) => `${t.studentEmail}::${t.teacherEmail}` === selectedThreadKey) ||
+    threads[0] ||
+    null;
+
   const messagesQ = useQuery({
-    queryKey: ['comm-messages', user?.email, selectedTeacher?.email],
-    enabled: tab === 'MESSAGES',
+    queryKey: ['comm-messages', activeThread?.studentEmail, activeThread?.teacherEmail],
+    enabled: tab === 'MESSAGES' && Boolean(activeThread?.studentEmail),
+    refetchInterval: tab === 'MESSAGES' ? 5000 : false,
     queryFn: async () => {
       const params: Record<string, string> = {};
-      if (user?.role === 'PARENT' || user?.role === 'STUDENT') {
-        params.studentEmail = user?.studentEmail || user?.email;
+      if (activeThread?.studentEmail) {
+        params.studentEmail = activeThread.studentEmail;
+      }
+      if (!isStaffSender && activeThread?.teacherEmail) {
+        params.teacherEmail = activeThread.teacherEmail;
       }
       const res = await API.get('/communication/messages', { params });
       return (res.data?.messages || []) as Array<{
         _id: string;
         senderName?: string;
         senderRole?: string;
+        studentName?: string;
         teacherName?: string;
         subject?: string;
         message: string;
@@ -120,20 +148,31 @@ export default function NoticesTab() {
 
   const sendMsgM = useMutation({
     mutationFn: async () => {
+      if (!activeThread?.studentEmail) {
+        throw new Error('Please select a conversation thread first.');
+      }
       return API.post('/communication/messages', {
-        studentEmail: user?.studentEmail || user?.email,
-        teacherEmail: selectedTeacher?.email || teachersQ.data?.[0]?.email || '',
-        teacherName: selectedTeacher?.name || teachersQ.data?.[0]?.name || 'Faculty',
-        subject: selectedTeacher?.subject || 'General Consultation',
+        studentEmail: activeThread.studentEmail,
+        teacherEmail: activeThread.teacherEmail || '',
+        teacherName: activeThread.teacherName || user?.name || 'Faculty',
+        subject: activeThread.subject || 'General Consultation',
         message: messageText.trim(),
       });
     },
     onSuccess: () => {
       setMessageText('');
       queryClient.invalidateQueries({ queryKey: ['comm-messages'] });
+      queryClient.invalidateQueries({ queryKey: ['comm-threads'] });
       showToast('Message delivered!', 'success');
     },
-    onError: () => showToast('Failed to send message.', 'error'),
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data
+          ?.message ||
+        (err as { message?: string })?.message ||
+        'Failed to send message.';
+      showToast(msg, 'error');
+    },
   });
 
   const handleDeleteNotice = async (item: NoticeRecord) => {
@@ -256,67 +295,97 @@ export default function NoticesTab() {
 
       {tab === 'MESSAGES' && (
         <View style={{ gap: 12 }}>
-          <ElevatedCard title="Send Message" subtitle="Consultative Parent-Teacher Desk">
-            <View style={{ gap: 10 }}>
-              {(teachersQ.data || []).length > 0 && (
-                <View style={styles.teacherChips}>
-                  {(teachersQ.data || []).slice(0, 6).map((tch) => {
-                    const active = (selectedTeacher?._id || teachersQ.data?.[0]?._id) === tch._id;
-                    return (
-                      <TouchableOpacity
-                        key={tch._id}
-                        onPress={() => setSelectedTeacher(tch)}
-                        style={[styles.chip, active && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                          {tch.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              )}
-              <FormField
-                label="Message"
-                multiline
-                value={messageText}
-                onChangeText={setMessageText}
-                placeholder="Write your question or update..."
-              />
-              <PillButton
-                label="Send Message"
-                variant="blue"
-                icon={<Send size={15} color="#FFFFFF" />}
-                loading={sendMsgM.isPending}
-                onPress={() => {
-                  if (!messageText.trim()) {
-                    showToast('Please enter a message.', 'error');
-                    return;
-                  }
-                  sendMsgM.mutate();
-                }}
-              />
-            </View>
-          </ElevatedCard>
-
-          {(messagesQ.data || []).length === 0 ? (
-            <EmptyState
-              icon={<MessageSquare size={22} color={Colors.textMuted} />}
-              title="No Messages Yet"
-              description="Start a conversation with faculty using the form above."
-            />
+          {threadsQ.data?.awaitingApproval ? (
+            <ElevatedCard title="Account Pending Administration Approval">
+              <Text style={styles.noticeBody}>
+                Direct parent-teacher messaging unlocks automatically once Administration approves
+                and links your account to your child&apos;s student profile.
+              </Text>
+            </ElevatedCard>
           ) : (
-            (messagesQ.data || []).map((m) => (
-              <ElevatedCard key={m._id}>
-                <View style={styles.noticeTop}>
-                  <Text style={styles.noticeTitle}>
-                    {m.senderName || 'User'} {m.teacherName ? `→ ${m.teacherName}` : ''}
-                  </Text>
-                  <Text style={styles.dateText}>{formatDate(m.createdAt)}</Text>
+            <>
+              <ElevatedCard
+                title="Send Message"
+                subtitle={
+                  isStaffSender
+                    ? 'Select a student thread to message'
+                    : 'Consultative Parent-Teacher Desk'
+                }
+              >
+                <View style={{ gap: 10 }}>
+                  {threads.length === 0 ? (
+                    <Text style={styles.dateText}>No conversation threads available yet.</Text>
+                  ) : (
+                    <View style={styles.teacherChips}>
+                      {threads.slice(0, 8).map((th) => {
+                        const key = `${th.studentEmail}::${th.teacherEmail}`;
+                        const active =
+                          activeThread &&
+                          `${activeThread.studentEmail}::${activeThread.teacherEmail}` === key;
+                        return (
+                          <TouchableOpacity
+                            key={th.id || key}
+                            onPress={() => setSelectedThreadKey(key)}
+                            style={[styles.chip, active && styles.chipActive]}
+                          >
+                            <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                              {isStaffSender
+                                ? `${th.studentName}${th.gradeClass ? ` (${th.gradeClass})` : ''}`
+                                : th.teacherName}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                  <FormField
+                    label="Message"
+                    multiline
+                    value={messageText}
+                    onChangeText={setMessageText}
+                    placeholder="Write your question or update..."
+                  />
+                  <PillButton
+                    label="Send Message"
+                    variant="blue"
+                    icon={<Send size={15} color="#FFFFFF" />}
+                    loading={sendMsgM.isPending}
+                    onPress={() => {
+                      if (!activeThread) {
+                        showToast('Select a conversation thread first.', 'error');
+                        return;
+                      }
+                      if (!messageText.trim()) {
+                        showToast('Please enter a message.', 'error');
+                        return;
+                      }
+                      sendMsgM.mutate();
+                    }}
+                  />
                 </View>
-                <Text style={styles.noticeBody}>{m.message}</Text>
               </ElevatedCard>
-            ))
+
+              {(messagesQ.data || []).length === 0 ? (
+                <EmptyState
+                  icon={<MessageSquare size={22} color={Colors.textMuted} />}
+                  title="No Messages Yet"
+                  description="Start a conversation using the form above."
+                />
+              ) : (
+                (messagesQ.data || []).map((m) => (
+                  <ElevatedCard key={m._id}>
+                    <View style={styles.noticeTop}>
+                      <Text style={styles.noticeTitle}>
+                        {m.senderName || 'User'}{' '}
+                        {m.teacherName ? `→ ${m.teacherName}` : m.studentName ? `(${m.studentName})` : ''}
+                      </Text>
+                      <Text style={styles.dateText}>{formatDate(m.createdAt)}</Text>
+                    </View>
+                    <Text style={styles.noticeBody}>{m.message}</Text>
+                  </ElevatedCard>
+                ))
+              )}
+            </>
           )}
         </View>
       )}

@@ -24,9 +24,26 @@ export default function FinanceModuleScreen() {
 
   const isStaff = ['PRINCIPAL', 'ACCOUNTANT'].includes(user?.role || '');
 
-  const [tab, setTab] = useState<'invoices' | 'receipts' | 'collect' | 'dues' | 'structures'>(
-    (params.tab as 'invoices' | 'receipts' | 'collect' | 'dues' | 'structures') || 'invoices'
+  const [tab, setTab] = useState<
+    'invoices' | 'receipts' | 'collect' | 'dues' | 'structures' | 'expenses' | 'scholarships' | 'refunds'
+  >(
+    (params.tab as
+      | 'invoices'
+      | 'receipts'
+      | 'collect'
+      | 'dues'
+      | 'structures'
+      | 'expenses'
+      | 'scholarships'
+      | 'refunds') || 'invoices'
   );
+
+  const [expenseForm, setExpenseForm] = useState({
+    title: '',
+    category: 'Campus Utilities',
+    amount: '',
+    vendorName: '',
+  });
 
   const [collectForm, setCollectForm] = useState({
     studentName: '',
@@ -43,6 +60,7 @@ export default function FinanceModuleScreen() {
     queryFn: async () => {
       const res = await API.get('/finance/my-invoices');
       return {
+        awaitingApproval: Boolean(res.data?.awaitingApproval),
         invoices: (res.data?.invoices || res.data?.data?.invoices || []) as FeeInvoiceRecord[],
         payments: (res.data?.payments || res.data?.data?.payments || []) as FeePaymentRecord[],
       };
@@ -50,7 +68,7 @@ export default function FinanceModuleScreen() {
   });
 
   const staffInvoicesQ = useQuery({
-    queryKey: ['staff-invoices'],
+    queryKey: ['staff-invoices', tab],
     enabled: isStaff && (tab === 'invoices' || tab === 'dues'),
     queryFn: async () => {
       const res = await API.get(tab === 'dues' ? '/finance/dues' : '/finance/student-fees');
@@ -80,6 +98,80 @@ export default function FinanceModuleScreen() {
         frequency?: string;
       }>;
     },
+  });
+
+  const expensesQ = useQuery({
+    queryKey: ['finance-expenses'],
+    enabled: isStaff && tab === 'expenses',
+    queryFn: async () => {
+      const res = await API.get('/finance/expenses');
+      return (res.data?.data || []) as Array<{
+        _id: string;
+        voucherNumber?: string;
+        title: string;
+        category?: string;
+        vendorName?: string;
+        amount: number;
+        status: string;
+      }>;
+    },
+  });
+
+  const scholarshipsQ = useQuery({
+    queryKey: ['finance-scholarships'],
+    enabled: tab === 'scholarships',
+    queryFn: async () => {
+      const res = await API.get('/finance/scholarships');
+      return (res.data?.data || []) as Array<{
+        _id: string;
+        name: string;
+        code?: string;
+        type: string;
+        value: number;
+        status: string;
+      }>;
+    },
+  });
+
+  const refundsQ = useQuery({
+    queryKey: ['finance-refunds'],
+    enabled: tab === 'refunds',
+    queryFn: async () => {
+      const res = await API.get('/finance/refunds');
+      return (res.data?.data || []) as Array<{
+        _id: string;
+        refundNumber?: string;
+        studentName: string;
+        refundType?: string;
+        amount: number;
+        reason?: string;
+        status: string;
+      }>;
+    },
+  });
+
+  const addExpenseM = useMutation({
+    mutationFn: () =>
+      API.post('/finance/expenses', {
+        ...expenseForm,
+        amount: Number(expenseForm.amount),
+      }),
+    onSuccess: () => {
+      setExpenseForm({ title: '', category: 'Campus Utilities', amount: '', vendorName: '' });
+      queryClient.invalidateQueries({ queryKey: ['finance-expenses'] });
+      showToast('Expense voucher recorded!', 'success');
+    },
+    onError: () => showToast('Failed to record expense.', 'error'),
+  });
+
+  const processRefundM = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'APPROVED' | 'DISBURSED' | 'REJECTED' }) =>
+      API.put(`/finance/refunds/${id}/process`, { status, processedBy: user?.name || 'Accounts Desk' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['finance-refunds'] });
+      showToast('Refund status updated!', 'success');
+    },
+    onError: () => showToast('Failed to process refund.', 'error'),
   });
 
   const collectM = useMutation({
@@ -135,8 +227,8 @@ export default function FinanceModuleScreen() {
   const receiptsList = isStaff ? receiptsQ.data || [] : myInvoicesQ.data?.payments || [];
 
   const availableTabs = isStaff
-    ? (['invoices', 'collect', 'receipts', 'dues', 'structures'] as const)
-    : (['invoices', 'receipts'] as const);
+    ? (['invoices', 'collect', 'receipts', 'dues', 'structures', 'expenses', 'scholarships', 'refunds'] as const)
+    : (['invoices', 'receipts', 'scholarships', 'refunds'] as const);
 
   return (
     <ScreenShell
@@ -163,6 +255,15 @@ export default function FinanceModuleScreen() {
           </TouchableOpacity>
         ))}
       </ScrollView>
+
+      {!isStaff && myInvoicesQ.data?.awaitingApproval && (
+        <ElevatedCard title="Account Pending Administration Approval">
+          <Text style={styles.sub}>
+            Your child&apos;s fee invoices and payment receipts will appear here once an administrator
+            links your parent account to your child&apos;s student record.
+          </Text>
+        </ElevatedCard>
+      )}
 
       {(tab === 'invoices' || tab === 'dues') &&
         (invoicesList.length === 0 ? (
@@ -320,6 +421,128 @@ export default function FinanceModuleScreen() {
                 </View>
                 <Text style={styles.paidAmt}>{formatINR(st.totalAmount)}</Text>
               </View>
+            </ElevatedCard>
+          ))
+        ))}
+
+      {tab === 'expenses' && isStaff && (
+        <View style={{ gap: 12 }}>
+          <ElevatedCard title="Record Expense Voucher">
+            <View style={{ gap: 10 }}>
+              <FormField
+                label="Expense Title"
+                required
+                value={expenseForm.title}
+                onChangeText={(v) => setExpenseForm({ ...expenseForm, title: v })}
+              />
+              <FormField
+                label="Vendor Name"
+                value={expenseForm.vendorName}
+                onChangeText={(v) => setExpenseForm({ ...expenseForm, vendorName: v })}
+              />
+              <FormField
+                label="Amount (INR)"
+                required
+                keyboardType="numeric"
+                value={expenseForm.amount}
+                onChangeText={(v) => setExpenseForm({ ...expenseForm, amount: v })}
+              />
+              <PillButton
+                label="Record Expense"
+                variant="green"
+                loading={addExpenseM.isPending}
+                onPress={() => {
+                  if (!expenseForm.title.trim() || Number(expenseForm.amount) <= 0) {
+                    showToast('Title and positive amount are required.', 'error');
+                    return;
+                  }
+                  addExpenseM.mutate();
+                }}
+              />
+            </View>
+          </ElevatedCard>
+          {(expensesQ.data || []).map((ex) => (
+            <ElevatedCard key={ex._id}>
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.title}>{ex.title}</Text>
+                  <Text style={styles.sub}>
+                    {ex.voucherNumber || 'EXP'} • {ex.category || 'Expense'}
+                    {ex.vendorName ? ` • ${ex.vendorName}` : ''}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  <Text style={styles.dueAmt}>{formatINR(ex.amount)}</Text>
+                  <Badge label={ex.status} tone={getStatusTone(ex.status)} />
+                </View>
+              </View>
+            </ElevatedCard>
+          ))}
+        </View>
+      )}
+
+      {tab === 'scholarships' &&
+        ((scholarshipsQ.data || []).length === 0 ? (
+          <EmptyState
+            icon={<IndianRupee size={22} color={Colors.textMuted} />}
+            title="No Scholarships"
+            description="Configured scholarship schemes will appear here."
+          />
+        ) : (
+          (scholarshipsQ.data || []).map((sch) => (
+            <ElevatedCard key={sch._id}>
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.title}>{sch.name}</Text>
+                  <Text style={styles.sub}>
+                    {sch.code || 'SCH'} • {sch.type === 'PERCENTAGE' ? `${sch.value}%` : formatINR(sch.value)}
+                  </Text>
+                </View>
+                <Badge label={sch.status} tone={getStatusTone(sch.status)} />
+              </View>
+            </ElevatedCard>
+          ))
+        ))}
+
+      {tab === 'refunds' &&
+        ((refundsQ.data || []).length === 0 ? (
+          <EmptyState
+            icon={<IndianRupee size={22} color={Colors.textMuted} />}
+            title="No Refund Requests"
+            description="Fee refund requests appear here."
+          />
+        ) : (
+          (refundsQ.data || []).map((rf) => (
+            <ElevatedCard key={rf._id}>
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.title}>{rf.studentName}</Text>
+                  <Text style={styles.sub}>
+                    {rf.refundNumber || 'REF'} • {rf.refundType || 'Refund'}
+                  </Text>
+                  {rf.reason ? <Text style={styles.sub}>{rf.reason}</Text> : null}
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  <Text style={styles.paidAmt}>{formatINR(rf.amount)}</Text>
+                  <Badge label={rf.status} tone={getStatusTone(rf.status)} />
+                </View>
+              </View>
+              {isStaff && rf.status === 'REQUESTED' && (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <PillButton
+                    label="Approve"
+                    size="sm"
+                    variant="green"
+                    onPress={() => processRefundM.mutate({ id: rf._id, status: 'APPROVED' })}
+                  />
+                  <PillButton
+                    label="Reject"
+                    size="sm"
+                    variant="danger"
+                    onPress={() => processRefundM.mutate({ id: rf._id, status: 'REJECTED' })}
+                  />
+                </View>
+              )}
             </ElevatedCard>
           ))
         ))}

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
-const { protect } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
+const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
 const {
   getMetadata,
   checkAllocationConflict,
@@ -10,18 +11,18 @@ const {
 } = require('../controllers/allocationController');
 
 // Metadata route (academic structure: classes, sections per class, subjects)
-router.get('/meta', getMetadata);
+router.get('/meta', protect, getMetadata);
 
 // Conflict checking endpoint
-router.get('/check', checkAllocationConflict);
+router.get('/check', protect, checkAllocationConflict);
 
 // Main allocation endpoints
 router.route('/')
-  .get(getAllocations)
-  .post(protect, createAllocation);
+  .get(protect, getAllocations)
+  .post(protect, authorize(...ADMIN_ROLES), createAllocation);
 
 router.route('/:id')
-  .delete(protect, deleteAllocation);
+  .delete(protect, authorize(...ADMIN_ROLES), deleteAllocation);
 
 module.exports = router;
 

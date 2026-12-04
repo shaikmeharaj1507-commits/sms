@@ -23,6 +23,7 @@ export default function AttendanceModuleScreen() {
 
   const canMark = ['PRINCIPAL', 'TEACHER'].includes(user?.role || '');
 
+  const [tab, setTab] = useState<'mark' | 'history'>('mark');
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [gradeClass, setGradeClass] = useState('');
   const [section, setSection] = useState('');
@@ -35,6 +36,7 @@ export default function AttendanceModuleScreen() {
     queryFn: async () => {
       const res = await API.get('/attendance/my-attendance');
       return res.data as {
+        awaitingApproval?: boolean;
         studentName: string;
         totalDays: number;
         presentCount: number;
@@ -43,6 +45,29 @@ export default function AttendanceModuleScreen() {
         percentage: number | null;
         records: Array<{ _id: string; date: string; status: string; markedBy?: string }>;
       };
+    },
+  });
+
+  const sessionsQ = useQuery({
+    queryKey: ['attendance-sessions', gradeClass, section],
+    enabled: canMark && tab === 'history',
+    queryFn: async () => {
+      const res = await API.get('/attendance/dates', {
+        params: {
+          ...(gradeClass.trim() ? { gradeClass: gradeClass.trim() } : {}),
+          ...(section.trim() ? { section: section.trim() } : {}),
+        },
+      });
+      return (res.data?.sessions || []) as Array<{
+        date: string;
+        gradeClass: string;
+        section: string;
+        totalStudents: number;
+        presentCount: number;
+        absentCount: number;
+        lateCount: number;
+        attendanceRate: number;
+      }>;
     },
   });
 
@@ -99,6 +124,24 @@ export default function AttendanceModuleScreen() {
 
   if (!canMark) {
     const d = myAttQ.data;
+    if (d?.awaitingApproval) {
+      return (
+        <ScreenShell
+          title="My Attendance"
+          subtitle="Real-time attendance log"
+          showBack
+          refreshing={myAttQ.isRefetching}
+          onRefresh={() => myAttQ.refetch()}
+        >
+          <ElevatedCard title="Account Pending Administration Approval">
+            <Text style={styles.sub}>
+              Your child&apos;s attendance logs will appear automatically once Administration links
+              your parent account to your child&apos;s student profile.
+            </Text>
+          </ElevatedCard>
+        </ScreenShell>
+      );
+    }
     return (
       <ScreenShell
         title="My Attendance"
@@ -148,16 +191,60 @@ export default function AttendanceModuleScreen() {
 
   return (
     <ScreenShell
-      title="Mark Attendance"
-      subtitle="Batch class attendance marker"
+      title="Attendance Desk"
+      subtitle="Mark Roll Call & Daily Session Logs"
       showBack
-      refreshing={classStudentsQ.isRefetching}
+      refreshing={classStudentsQ.isRefetching || sessionsQ.isRefetching}
       onRefresh={() => {
-        classStudentsQ.refetch();
-        existingAttQ.refetch();
+        if (tab === 'history') {
+          sessionsQ.refetch();
+        } else {
+          classStudentsQ.refetch();
+          existingAttQ.refetch();
+        }
       }}
     >
-      <ElevatedCard title="Class Filter">
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {(['mark', 'history'] as const).map((t) => (
+          <TouchableOpacity
+            key={t}
+            onPress={() => setTab(t)}
+            style={[styles.tabChip, tab === t && styles.tabChipActive]}
+          >
+            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
+              {t === 'mark' ? 'Mark Attendance' : 'Daily Logs'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {tab === 'history' ? (
+        (sessionsQ.data || []).length === 0 ? (
+          <EmptyState
+            icon={<CheckSquare size={22} color={Colors.textMuted} />}
+            title="No Daily Logs Yet"
+            description="Saved class attendance sessions appear here grouped by date."
+          />
+        ) : (
+          (sessionsQ.data || []).map((s, idx) => (
+            <ElevatedCard key={`${s.date}-${s.gradeClass}-${idx}`}>
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.title}>
+                    {formatDate(s.date)} • {s.gradeClass} {s.section}
+                  </Text>
+                  <Text style={styles.sub}>
+                    Present: {s.presentCount} • Late: {s.lateCount} • Absent: {s.absentCount} (Total {s.totalStudents})
+                  </Text>
+                </View>
+                <Badge label={`${s.attendanceRate}%`} tone={s.attendanceRate >= 75 ? 'green' : 'amber'} />
+              </View>
+            </ElevatedCard>
+          ))
+        )
+      ) : (
+        <>
+          <ElevatedCard title="Class Filter">
         <View style={{ gap: 10 }}>
           <FormField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -222,11 +309,26 @@ export default function AttendanceModuleScreen() {
           />
         </View>
       )}
+        </>
+      )}
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
+  tabChip: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabChipActive: { backgroundColor: Colors.emeraldBrand, borderColor: Colors.emeraldBrand },
+  tabText: { fontSize: 12, fontWeight: '800', color: Colors.textSecondary },
+  tabTextActive: { color: '#FFFFFF' },
   statsRow: { flexDirection: 'row', gap: 12 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 15, fontWeight: '800', color: Colors.textPrimary },

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, Check, Home, Plus, Utensils, X } from 'lucide-react-native';
+import { BarChart3, CalendarCheck, Check, CheckSquare, Home, Plus, Utensils, X } from 'lucide-react-native';
 import API from '../../src/services/api';
 import { useAuth } from '../../src/context/AuthContext';
 import { useToast } from '../../src/context/ToastContext';
@@ -23,11 +23,13 @@ export default function HostelModuleScreen() {
 
   const isWarden = ['PRINCIPAL', 'WARDEN'].includes(user?.role || '');
 
-  const [tab, setTab] = useState<'rooms' | 'residents' | 'outpass' | 'attendance' | 'mess'>(
-    (params.tab as 'rooms' | 'residents' | 'outpass' | 'attendance' | 'mess') || 'rooms'
+  const [tab, setTab] = useState<'rooms' | 'residents' | 'attendance' | 'outpass' | 'mess' | 'reports'>(
+    (params.tab as 'rooms' | 'residents' | 'attendance' | 'outpass' | 'mess' | 'reports') || 'rooms'
   );
   const [showAddRoom, setShowAddRoom] = useState(false);
   const [showOutpassForm, setShowOutpassForm] = useState(false);
+  const [attendanceDate, setAttendanceDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [rollStatusMap, setRollStatusMap] = useState<Record<string, 'PRESENT' | 'ABSENT' | 'ON_LEAVE'>>({});
 
   const [roomForm, setRoomForm] = useState({
     blockName: '',
@@ -38,10 +40,13 @@ export default function HostelModuleScreen() {
   });
 
   const [outpassForm, setOutpassForm] = useState({
-    destination: '',
+    outpassType: 'DAY_OUT' as 'DAY_OUT' | 'WEEKEND' | 'HOME_VISIT',
+    blockName: '',
+    roomNo: '',
     reason: '',
     departureDate: new Date().toISOString().split('T')[0],
-    returnDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+    expectedReturnDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+    guardianContact: '',
   });
 
   const roomsQ = useQuery({
@@ -76,10 +81,12 @@ export default function HostelModuleScreen() {
       return (res.data?.outpasses || []) as Array<{
         _id: string;
         studentName: string;
-        destination?: string;
+        outpassType?: string;
+        blockName?: string;
+        roomNo?: string;
         reason: string;
         departureDate?: string;
-        returnDate?: string;
+        expectedReturnDate?: string;
         status: string;
       }>;
     },
@@ -90,14 +97,59 @@ export default function HostelModuleScreen() {
     enabled: tab === 'mess',
     queryFn: async () => {
       const res = await API.get('/hostel/mess');
-      return (res.data?.menu || res.data?.mess || []) as Array<{
-        _id?: string;
-        day: string;
-        breakfast?: string;
-        lunch?: string;
-        snacks?: string;
-        dinner?: string;
+      const mess = (res.data?.mess || res.data?.data || null) as {
+        weekLabel?: string;
+        timings?: { breakfast?: string; lunch?: string; snacks?: string; dinner?: string };
+        schedule?: Array<{
+          _id?: string;
+          day: string;
+          breakfast?: string;
+          lunch?: string;
+          snacks?: string;
+          dinner?: string;
+        }>;
+      } | null;
+      return mess;
+    },
+  });
+
+  const hostelAttQ = useQuery({
+    queryKey: ['hostel-attendance', attendanceDate],
+    enabled: isWarden && tab === 'attendance',
+    queryFn: async () => {
+      const res = await API.get('/hostel/attendance', { params: { date: attendanceDate } });
+      return (res.data?.records || []) as Array<{
+        studentName: string;
+        studentRoll: string;
+        roomNo: string;
+        status: 'PRESENT' | 'ABSENT' | 'ON_LEAVE';
       }>;
+    },
+  });
+
+  const hostelReportsQ = useQuery({
+    queryKey: ['hostel-reports'],
+    enabled: isWarden && tab === 'reports',
+    queryFn: async () => {
+      const res = await API.get('/hostel/reports');
+      return res.data as {
+        metrics?: {
+          totalResidents?: number;
+          totalRooms?: number;
+          occupancyRate?: number;
+          curfewComplianceRate?: number | null;
+          totalOutpasses?: number;
+          totalComplaints?: number;
+          resolvedComplaints?: number;
+        };
+        savedReports?: Array<{
+          _id: string;
+          reportId?: string;
+          title: string;
+          reportType?: string;
+          generatedAt?: string;
+        }>;
+      };
     },
   });
 
@@ -120,16 +172,61 @@ export default function HostelModuleScreen() {
     mutationFn: () =>
       API.post('/hostel/outpass', {
         studentName: user?.name || 'Student',
-        studentEmail: user?.email,
-        ...outpassForm,
+        outpassType: outpassForm.outpassType,
+        blockName: outpassForm.blockName.trim(),
+        roomNo: outpassForm.roomNo.trim(),
+        departureDate: outpassForm.departureDate.trim(),
+        expectedReturnDate: outpassForm.expectedReturnDate.trim(),
+        reason: outpassForm.reason.trim(),
+        guardianContact: outpassForm.guardianContact.trim(),
       }),
     onSuccess: () => {
       setShowOutpassForm(false);
-      setOutpassForm({ ...outpassForm, destination: '', reason: '' });
+      setOutpassForm({ ...outpassForm, reason: '' });
       queryClient.invalidateQueries({ queryKey: ['hostel-outpasses'] });
       showToast('Outpass request submitted!', 'success');
     },
-    onError: () => showToast('Failed to submit outpass.', 'error'),
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to submit outpass.';
+      showToast(msg, 'error');
+    },
+  });
+
+  const saveHostelAttM = useMutation({
+    mutationFn: () => {
+      const records = (hostelAttQ.data || []).map((r) => ({
+        studentName: r.studentName,
+        studentRoll: r.studentRoll,
+        roomNo: r.roomNo,
+        status: rollStatusMap[r.studentRoll] || r.status || 'PRESENT',
+      }));
+      return API.post('/hostel/attendance', {
+        date: attendanceDate,
+        records,
+        verifiedBy: user?.name || 'Hostel Warden',
+      });
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['hostel-attendance'] });
+      showToast(res.data?.message || 'Night roll call recorded!', 'success');
+    },
+    onError: () => showToast('Failed to save night roll call.', 'error'),
+  });
+
+  const saveSnapshotM = useMutation({
+    mutationFn: () =>
+      API.post('/hostel/reports', {
+        title: `Mobile Warden Snapshot (${new Date().toISOString().split('T')[0]})`,
+        reportType: 'COMPREHENSIVE',
+        generatedBy: user?.name || 'Hostel Warden',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hostel-reports'] });
+      showToast('Report snapshot saved to MongoDB!', 'success');
+    },
+    onError: () => showToast('Failed to save report snapshot.', 'error'),
   });
 
   const updateOutpassM = useMutation({
@@ -143,7 +240,7 @@ export default function HostelModuleScreen() {
   });
 
   const tabs = isWarden
-    ? (['rooms', 'residents', 'outpass', 'mess'] as const)
+    ? (['rooms', 'residents', 'attendance', 'outpass', 'mess', 'reports'] as const)
     : (['rooms', 'outpass', 'mess'] as const);
 
   return (
@@ -297,18 +394,102 @@ export default function HostelModuleScreen() {
         </View>
       )}
 
+      {tab === 'attendance' && isWarden && (
+        <View style={{ gap: 12 }}>
+          <ElevatedCard title="Night Roll Call">
+            <FormField
+              label="Roll Call Date (YYYY-MM-DD)"
+              value={attendanceDate}
+              onChangeText={setAttendanceDate}
+            />
+          </ElevatedCard>
+          {(hostelAttQ.data || []).length === 0 ? (
+            <EmptyState
+              icon={<CheckSquare size={22} color={Colors.textMuted} />}
+              title="No Active Residents"
+              description="Allocate residents to record night roll call."
+            />
+          ) : (
+            <>
+              {(hostelAttQ.data || []).map((rec) => {
+                const current = rollStatusMap[rec.studentRoll] || rec.status || 'PRESENT';
+                return (
+                  <ElevatedCard key={rec.studentRoll}>
+                    <Text style={styles.title}>{rec.studentName}</Text>
+                    <Text style={styles.sub}>
+                      Roll {rec.studentRoll} • {rec.roomNo}
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                      {(['PRESENT', 'ON_LEAVE', 'ABSENT'] as const).map((st) => {
+                        const active = current === st;
+                        return (
+                          <TouchableOpacity
+                            key={st}
+                            onPress={() =>
+                              setRollStatusMap((prev) => ({ ...prev, [rec.studentRoll]: st }))
+                            }
+                            style={[styles.tabChip, active && styles.tabChipActive, { flex: 1, alignItems: 'center' }]}
+                          >
+                            <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                              {st.replace('_', ' ')}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </ElevatedCard>
+                );
+              })}
+              <PillButton
+                label="Save Roll Call"
+                variant="green"
+                loading={saveHostelAttM.isPending}
+                onPress={() => saveHostelAttM.mutate()}
+              />
+            </>
+          )}
+        </View>
+      )}
+
       {tab === 'outpass' && (
         <View style={{ gap: 12 }}>
           {showOutpassForm && (
             <ElevatedCard title="Request Gate Pass / Outpass">
               <View style={{ gap: 10 }}>
-                <FormField
-                  label="Destination"
-                  required
-                  value={outpassForm.destination}
-                  onChangeText={(v) => setOutpassForm({ ...outpassForm, destination: v })}
-                  placeholder="e.g. Home / City Medical"
-                />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {(['DAY_OUT', 'WEEKEND', 'HOME_VISIT'] as const).map((tp) => {
+                    const active = outpassForm.outpassType === tp;
+                    return (
+                      <TouchableOpacity
+                        key={tp}
+                        onPress={() => setOutpassForm({ ...outpassForm, outpassType: tp })}
+                        style={[styles.tabChip, active && styles.tabChipActive, { flex: 1, alignItems: 'center' }]}
+                      >
+                        <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                          {tp.replace('_', ' ')}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <FormField
+                      label="Block Name"
+                      value={outpassForm.blockName}
+                      onChangeText={(v) => setOutpassForm({ ...outpassForm, blockName: v })}
+                      placeholder="Block"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <FormField
+                      label="Room No"
+                      value={outpassForm.roomNo}
+                      onChangeText={(v) => setOutpassForm({ ...outpassForm, roomNo: v })}
+                      placeholder="Room"
+                    />
+                  </View>
+                </View>
                 <FormField
                   label="Reason"
                   required
@@ -320,15 +501,19 @@ export default function HostelModuleScreen() {
                   <View style={{ flex: 1 }}>
                     <FormField
                       label="Departure"
+                      required
                       value={outpassForm.departureDate}
                       onChangeText={(v) => setOutpassForm({ ...outpassForm, departureDate: v })}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
                     <FormField
-                      label="Return"
-                      value={outpassForm.returnDate}
-                      onChangeText={(v) => setOutpassForm({ ...outpassForm, returnDate: v })}
+                      label="Expected Return"
+                      required
+                      value={outpassForm.expectedReturnDate}
+                      onChangeText={(v) =>
+                        setOutpassForm({ ...outpassForm, expectedReturnDate: v })
+                      }
                     />
                   </View>
                 </View>
@@ -337,8 +522,12 @@ export default function HostelModuleScreen() {
                   variant="blue"
                   loading={createOutpassM.isPending}
                   onPress={() => {
-                    if (!outpassForm.destination.trim() || !outpassForm.reason.trim()) {
-                      showToast('Destination and reason are required.', 'error');
+                    if (
+                      !outpassForm.reason.trim() ||
+                      !outpassForm.departureDate.trim() ||
+                      !outpassForm.expectedReturnDate.trim()
+                    ) {
+                      showToast('Reason, departure date, and expected return date are required.', 'error');
                       return;
                     }
                     createOutpassM.mutate();
@@ -361,8 +550,13 @@ export default function HostelModuleScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.title}>{o.studentName}</Text>
                     <Text style={styles.sub}>
-                      {o.destination || 'Outpass'} • {o.reason}
+                      {(o.outpassType || 'OUTPASS').replace('_', ' ')} • {o.reason}
                     </Text>
+                    {o.departureDate && o.expectedReturnDate ? (
+                      <Text style={styles.sub}>
+                        {o.departureDate} → {o.expectedReturnDate}
+                      </Text>
+                    ) : null}
                   </View>
                   <Badge label={o.status} tone={getStatusTone(o.status)} />
                 </View>
@@ -391,22 +585,88 @@ export default function HostelModuleScreen() {
       )}
 
       {tab === 'mess' &&
-        ((messQ.data || []).length === 0 ? (
+        ((messQ.data?.schedule || []).length === 0 ? (
           <EmptyState
             icon={<Utensils size={22} color={Colors.textMuted} />}
             title="No Mess Menu Published"
             description="Weekly hostel dining schedules will appear here."
           />
         ) : (
-          (messQ.data || []).map((m, idx) => (
-            <ElevatedCard key={m._id || idx} title={m.day}>
-              <Text style={styles.sub}>Breakfast: {m.breakfast || 'Not set'}</Text>
-              <Text style={styles.sub}>Lunch: {m.lunch || 'Not set'}</Text>
-              <Text style={styles.sub}>Snacks: {m.snacks || 'Not set'}</Text>
-              <Text style={styles.sub}>Dinner: {m.dinner || 'Not set'}</Text>
-            </ElevatedCard>
-          ))
+          <View style={{ gap: 10 }}>
+            {messQ.data?.weekLabel ? (
+              <ElevatedCard title={messQ.data.weekLabel}>
+                {messQ.data.timings ? (
+                  <Text style={styles.sub}>
+                    Breakfast: {messQ.data.timings.breakfast || '—'} • Lunch:{' '}
+                    {messQ.data.timings.lunch || '—'} • Dinner: {messQ.data.timings.dinner || '—'}
+                  </Text>
+                ) : null}
+              </ElevatedCard>
+            ) : null}
+            {(messQ.data?.schedule || []).map((m, idx) => (
+              <ElevatedCard key={m._id || idx} title={m.day}>
+                <Text style={styles.sub}>Breakfast: {m.breakfast || 'Not set'}</Text>
+                <Text style={styles.sub}>Lunch: {m.lunch || 'Not set'}</Text>
+                <Text style={styles.sub}>Snacks: {m.snacks || 'Not set'}</Text>
+                <Text style={styles.sub}>Dinner: {m.dinner || 'Not set'}</Text>
+              </ElevatedCard>
+            ))}
+          </View>
         ))}
+
+      {tab === 'reports' && isWarden && (
+        <View style={{ gap: 12 }}>
+          <ElevatedCard
+            title="Live Hostel Analytics"
+            rightAction={
+              <PillButton
+                label="Save Snapshot"
+                size="sm"
+                variant="green"
+                loading={saveSnapshotM.isPending}
+                onPress={() => saveSnapshotM.mutate()}
+              />
+            }
+          >
+            <Text style={styles.sub}>
+              Residents: {hostelReportsQ.data?.metrics?.totalResidents ?? 0} • Rooms:{' '}
+              {hostelReportsQ.data?.metrics?.totalRooms ?? 0} • Occupancy:{' '}
+              {hostelReportsQ.data?.metrics?.occupancyRate ?? 0}%
+            </Text>
+            <Text style={styles.sub}>
+              Curfew Compliance:{' '}
+              {hostelReportsQ.data?.metrics?.curfewComplianceRate !== null &&
+              hostelReportsQ.data?.metrics?.curfewComplianceRate !== undefined
+                ? `${hostelReportsQ.data.metrics.curfewComplianceRate}%`
+                : 'N/A'}{' '}
+              • Complaints Resolved: {hostelReportsQ.data?.metrics?.resolvedComplaints ?? 0}/
+              {hostelReportsQ.data?.metrics?.totalComplaints ?? 0}
+            </Text>
+          </ElevatedCard>
+
+          {(hostelReportsQ.data?.savedReports || []).length === 0 ? (
+            <EmptyState
+              icon={<BarChart3 size={22} color={Colors.textMuted} />}
+              title="No Saved Snapshots"
+              description="Tap Save Snapshot to archive hostel analytics in MongoDB."
+            />
+          ) : (
+            (hostelReportsQ.data?.savedReports || []).map((rep) => (
+              <ElevatedCard key={rep._id}>
+                <View style={styles.rowBetween}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.title}>{rep.title}</Text>
+                    <Text style={styles.sub}>
+                      {rep.reportId || 'HRP'} • {rep.reportType || 'COMPREHENSIVE'}
+                    </Text>
+                  </View>
+                  <Badge label="Archived" tone="blue" />
+                </View>
+              </ElevatedCard>
+            ))
+          )}
+        </View>
+      )}
     </ScreenShell>
   );
 }

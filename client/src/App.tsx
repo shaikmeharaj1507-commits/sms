@@ -66,7 +66,6 @@ import { LibraryCirculationPage } from './pages/library/LibraryCirculationPage';
 
 // Module 9: Transport & Hostel Views
 import { TransportPage } from './pages/transport/TransportPage';
-import { VehicleTrackingPage } from './pages/transport/VehicleTrackingPage';
 import { HostelPage } from './pages/hostel/HostelPage';
 import { HostelAllocationPage } from './pages/hostel/HostelAllocationPage';
 import { HostelStudentsPage } from './pages/hostel/HostelStudentsPage';
@@ -219,7 +218,6 @@ export const AppContent: React.FC = () => {
 
       {/* Module 9: Transport & Hostel */}
       <Route path="/transport/routes" element={<ProtectedRoute><TransportPage /></ProtectedRoute>} />
-      <Route path="/transport/vehicles" element={<ProtectedRoute><VehicleTrackingPage /></ProtectedRoute>} />
       <Route path="/hostel/buildings" element={<ProtectedRoute><HostelPage /></ProtectedRoute>} />
       <Route path="/hostel/allocations" element={<ProtectedRoute><HostelAllocationPage /></ProtectedRoute>} />
       <Route path="/hostel/students" element={<ProtectedRoute><HostelStudentsPage /></ProtectedRoute>} />

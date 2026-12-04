@@ -98,7 +98,7 @@ export const StudentProfilePage: React.FC = () => {
       populateEditForm(s);
 
       const [attRes, asgRes, exmRes, feeRes, recRes, rRes, hRes] = await Promise.allSettled([
-        API.get('/attendance/class', { params: { studentEmail: s.email } }),
+        API.get('/attendance', { params: { studentEmail: s.email } }),
         API.get('/assignments'),
         API.get('/exams/results'),
         API.get('/finance/student-fees'),

@@ -6,6 +6,7 @@ const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
 const User = require('../models/User');
 const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
+const { getAccessSecret } = require('../config/jwt');
 
 const chatEmitter = new EventEmitter();
 chatEmitter.setMaxListeners(100);
@@ -34,10 +35,7 @@ exports.streamMessages = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Authentication token required.' });
     }
 
-    const decoded = jwt.verify(
-      String(rawToken),
-      process.env.JWT_ACCESS_SECRET || 'super_secret_jwt_access_key_sms_2026_dev_env_only'
-    );
+    const decoded = jwt.verify(String(rawToken), getAccessSecret());
     const user = await User.findById(decoded.id).select('-password');
     if (!user) {
       return res.status(401).json({ success: false, message: 'User not found.' });
