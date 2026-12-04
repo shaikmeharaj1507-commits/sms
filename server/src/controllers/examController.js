@@ -22,7 +22,7 @@ exports.createExam = async (req, res, next) => {
       subject: subject.trim(),
       gradeClass: gradeClass.trim(),
       date,
-      room: room || 'Hall A',
+      room: (room || '').trim(),
       totalMarks: Number(totalMarks) || 100,
       status: status || 'Scheduled',
     });
@@ -82,11 +82,11 @@ exports.createExamResult = async (req, res, next) => {
     const status = percentage >= 75 ? 'Passed with Distinction' : percentage >= 40 ? 'Passed' : 'Needs Improvement';
 
     const result = await ExamResult.create({
-      examTerm: examTerm || 'Mid-Term Examinations 2026',
+      examTerm: (examTerm || '').trim(),
       rollNo: rollNo.trim(),
       studentName: studentName.trim(),
       studentEmail: (studentEmail || '').toLowerCase(),
-      gradeClass: gradeClass || 'Grade 10-A',
+      gradeClass: (gradeClass || '').trim(),
       marks: { math, science, english, social, cs },
       total,
       max,

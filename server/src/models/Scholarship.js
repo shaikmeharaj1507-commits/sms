@@ -1,5 +1,10 @@
 const mongoose = require('mongoose');
 
+const currentAcademicYear = () => {
+  const y = new Date().getFullYear();
+  return `${y}-${y + 1}`;
+};
+
 const scholarshipSchema = new mongoose.Schema(
   {
     institutionId: {
@@ -33,7 +38,7 @@ const scholarshipSchema = new mongoose.Schema(
     },
     academicYear: {
       type: String,
-      default: '2026-2027',
+      default: currentAcademicYear,
     },
     status: {
       type: String,

@@ -4,39 +4,42 @@ const institutionSettingSchema = new mongoose.Schema(
   {
     institutionName: {
       type: String,
-      default: 'Delhi Public Academy & Senior Secondary College',
+      default: '',
     },
     institutionCode: {
       type: String,
-      default: 'DPA-2026',
+      default: '',
     },
     affiliation: {
       type: String,
-      default: 'CBSE / State University Affiliated (Reg: 2026/ED/8912)',
+      default: '',
     },
     principalName: {
       type: String,
-      default: 'Dr. Ramesh Sharma, M.Sc, Ph.D',
+      default: '',
     },
     contactEmail: {
       type: String,
-      default: 'admin@dpa.edu.in',
+      default: '',
     },
     contactPhone: {
       type: String,
-      default: '+91 (011) 2891-4920',
+      default: '',
     },
     address: {
       type: String,
-      default: 'Plot 42, Institutional Institutional Area, Knowledge Park II, New Delhi - 110025',
+      default: '',
     },
     website: {
       type: String,
-      default: 'https://dpa.edu.in',
+      default: '',
     },
     academicYear: {
       type: String,
-      default: '2026-2027',
+      default: () => {
+        const y = new Date().getFullYear();
+        return `${y}-${y + 1}`;
+      },
     },
     curfewTime: {
       type: String,
@@ -44,11 +47,11 @@ const institutionSettingSchema = new mongoose.Schema(
     },
     gradingSystem: {
       type: String,
-      default: '10-Point GPA Scale (CBSE Standard)',
+      default: '',
     },
     shifts: {
       type: String,
-      default: 'Morning Shift: 08:00 AM - 02:30 PM',
+      default: '',
     },
     currencySymbol: {
       type: String,

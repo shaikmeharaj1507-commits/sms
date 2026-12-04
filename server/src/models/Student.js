@@ -21,15 +21,15 @@ const studentSchema = new mongoose.Schema({
   },
   rollNo: {
     type: String,
-    default: '1001',
+    default: '',
   },
   gradeClass: {
     type: String,
-    default: 'Grade 10',
+    default: '',
   },
   section: {
     type: String,
-    default: 'A',
+    default: '',
   },
   parentName: {
     type: String,

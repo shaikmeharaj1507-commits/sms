@@ -1,5 +1,10 @@
 const mongoose = require('mongoose');
 
+const currentAcademicYear = () => {
+  const y = new Date().getFullYear();
+  return `${y}-${y + 1}`;
+};
+
 const feeStructureSchema = new mongoose.Schema(
   {
     institutionId: {
@@ -14,7 +19,7 @@ const feeStructureSchema = new mongoose.Schema(
     },
     academicYear: {
       type: String,
-      default: '2026-2027',
+      default: currentAcademicYear,
     },
     gradeClass: {
       type: String,
@@ -39,7 +44,7 @@ const feeStructureSchema = new mongoose.Schema(
     },
     dueDate: {
       type: String,
-      default: '2026-12-31',
+      default: '',
     },
     lateFinePerDay: {
       type: Number,

@@ -301,7 +301,7 @@ exports.createIssue = async (req, res, next) => {
         resolvedClass = resolvedClass || stu.gradeClass;
         resolvedSection = resolvedSection || stu.section;
       } else {
-        resolvedEmail = `${studentName.toLowerCase().replace(/\s+/g, '')}@student.apexacademy.edu`;
+        resolvedEmail = '';
       }
     }
 
@@ -313,9 +313,9 @@ exports.createIssue = async (req, res, next) => {
       isbn: isbn ? isbn.trim() : '',
       studentName: studentName.trim(),
       studentEmail: resolvedEmail,
-      rollNo: resolvedRoll || '1041',
-      gradeClass: resolvedClass || 'Grade 10',
-      section: resolvedSection || 'A',
+      rollNo: resolvedRoll || '',
+      gradeClass: resolvedClass || '',
+      section: resolvedSection || '',
       issueDate: issueDate || new Date().toISOString().split('T')[0],
       dueDate: dueDate || (() => {
         const d = new Date();

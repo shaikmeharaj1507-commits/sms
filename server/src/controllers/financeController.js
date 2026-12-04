@@ -100,13 +100,14 @@ exports.getStudentFees = async (req, res) => {
 
 exports.assignFeePlan = async (req, res) => {
   try {
-    const { studentName, studentRoll, gradeClass, section, feeStructureName, totalAmount, discountAmount, dueDate, breakdown } = req.body;
+    const { studentName, studentRoll, gradeClass, section, feeStructureName, totalAmount, discountAmount, dueDate, academicYear, breakdown } = req.body;
 
+    const currentYear = new Date().getFullYear();
     let invSeq = (await FeeInvoice.countDocuments()) + 1;
-    let invoiceNumber = `INV-2026-${String(invSeq).padStart(3, '0')}`;
+    let invoiceNumber = `INV-${currentYear}-${String(invSeq).padStart(3, '0')}`;
     while (await FeeInvoice.exists({ invoiceNumber })) {
       invSeq += 1;
-      invoiceNumber = `INV-2026-${String(invSeq).padStart(3, '0')}`;
+      invoiceNumber = `INV-${currentYear}-${String(invSeq).padStart(3, '0')}`;
     }
 
     const matchedStudent = studentRoll
@@ -122,16 +123,16 @@ exports.assignFeePlan = async (req, res) => {
       studentId: matchedStudent?._id || null,
       studentName: studentName || matchedStudent?.name,
       studentRoll: studentRoll || matchedStudent?.rollNo,
-      gradeClass: gradeClass || matchedStudent?.gradeClass || 'Grade 10',
-      section: section || matchedStudent?.section || 'A',
+      gradeClass: gradeClass || matchedStudent?.gradeClass || '',
+      section: section || matchedStudent?.section || '',
       feeStructureName: feeStructureName || 'Annual Standard Fee',
-      academicYear: '2026-2027',
+      academicYear: academicYear || `${currentYear}-${currentYear + 1}`,
       totalAmount: total,
       discountAmount: discount,
       paidAmount: 0,
       dueAmount: due,
       status: due === 0 ? 'PAID' : 'UNPAID',
-      dueDate: dueDate || '2026-12-31',
+      dueDate: dueDate || `${currentYear}-12-31`,
       breakdown: breakdown || [{ head: 'Tuition Fee', amount: total }],
       remarks: 'Assigned via fee management desk',
     });
@@ -162,14 +163,15 @@ exports.createFeeStructure = async (req, res) => {
     const parsedHeads = Array.isArray(heads) ? heads : [];
     const totalAmount = parsedHeads.reduce((sum, h) => sum + (Number(h.amount) || 0), 0);
 
+    const currentYear = new Date().getFullYear();
     const structure = new FeeStructure({
       name,
-      academicYear: academicYear || '2026-2027',
+      academicYear: academicYear || `${currentYear}-${currentYear + 1}`,
       gradeClass,
       frequency: frequency || 'ANNUAL',
       heads: parsedHeads,
       totalAmount,
-      dueDate: dueDate || '2026-12-31',
+      dueDate: dueDate || `${currentYear}-12-31`,
       lateFinePerDay: Number(lateFinePerDay) || 50,
       isActive: true,
     });
@@ -214,12 +216,13 @@ exports.collectPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Student name and roll number are required.' });
     }
 
+    const currentYear = new Date().getFullYear();
     // Generate collision-proof unique receipt number
     let seq = (await FeePayment.countDocuments()) + 1;
-    let receiptNumber = `REC-2026-${String(seq).padStart(4, '0')}`;
+    let receiptNumber = `REC-${currentYear}-${String(seq).padStart(4, '0')}`;
     while (await FeePayment.exists({ receiptNumber })) {
       seq += 1;
-      receiptNumber = `REC-2026-${String(seq).padStart(4, '0')}`;
+      receiptNumber = `REC-${currentYear}-${String(seq).padStart(4, '0')}`;
     }
 
     const validInvoiceId = invoiceId && mongoose.Types.ObjectId.isValid(String(invoiceId)) ? invoiceId : null;
@@ -235,20 +238,20 @@ exports.collectPayment = async (req, res) => {
 
     if (!invoice) {
       let invSeq = (await FeeInvoice.countDocuments()) + 1;
-      let invoiceNumber = `INV-2026-${String(invSeq).padStart(3, '0')}`;
+      let invoiceNumber = `INV-${currentYear}-${String(invSeq).padStart(3, '0')}`;
       while (await FeeInvoice.exists({ invoiceNumber })) {
         invSeq += 1;
-        invoiceNumber = `INV-2026-${String(invSeq).padStart(3, '0')}`;
+        invoiceNumber = `INV-${currentYear}-${String(invSeq).padStart(3, '0')}`;
       }
       invoice = new FeeInvoice({
         invoiceNumber,
         studentId: matchedStudent?._id || null,
         studentName: String(studentName).trim(),
         studentRoll: String(studentRoll).trim(),
-        gradeClass: gradeClass || matchedStudent?.gradeClass || 'Grade 10',
-        section: section || matchedStudent?.section || 'A',
+        gradeClass: gradeClass || matchedStudent?.gradeClass || '',
+        section: section || matchedStudent?.section || '',
         feeStructureName: 'Counter Direct Fee Collection',
-        academicYear: '2026-2027',
+        academicYear: `${currentYear}-${currentYear + 1}`,
         totalAmount: amount,
         discountAmount: 0,
         paidAmount: amount,
@@ -508,13 +511,14 @@ exports.createScholarship = async (req, res) => {
   try {
     const { name, code, type, value, eligibilityCriteria, academicYear } = req.body;
 
+    const curYear = new Date().getFullYear();
     const scholarship = new Scholarship({
       name,
       code: code || `SCH-${Date.now().toString().slice(-4)}`,
       type: type || 'PERCENTAGE',
       value: Number(value) || 0,
       eligibilityCriteria: eligibilityCriteria || 'Merit / Criteria based',
-      academicYear: academicYear || '2026-2027',
+      academicYear: academicYear || `${curYear}-${curYear + 1}`,
       status: 'ACTIVE',
       recipients: [],
     });
@@ -603,7 +607,7 @@ exports.createExpense = async (req, res) => {
     const { category, title, amount, paymentMode, vendorName, paidDate, recordedBy, remarks } = req.body;
 
     const count = await Expense.countDocuments();
-    const voucherNumber = `EXP-2026-${String(count + 1).padStart(3, '0')}`;
+    const voucherNumber = `EXP-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
 
     const expense = new Expense({
       voucherNumber,
@@ -668,7 +672,7 @@ exports.createRefundRequest = async (req, res) => {
     const { studentName, studentRoll, gradeClass, refundType, amount, reason, paymentMode, accountDetails, remarks } = req.body;
 
     const count = await FeeRefund.countDocuments();
-    const refundNumber = `REF-2026-${String(count + 1).padStart(3, '0')}`;
+    const refundNumber = `REF-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
 
     const refund = new FeeRefund({
       refundNumber,

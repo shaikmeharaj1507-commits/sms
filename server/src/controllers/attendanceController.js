@@ -37,8 +37,8 @@ exports.markClassAttendance = async (req, res, next) => {
           studentName: item.studentName,
           studentEmail: item.studentEmail,
           rollNo: item.rollNo || '',
-          gradeClass: gradeClass || item.gradeClass || 'Grade 10',
-          section: section || item.section || 'A',
+          gradeClass: gradeClass || item.gradeClass || '',
+          section: section || item.section || '',
           date,
           status: item.status || 'Present',
           markedBy,
@@ -202,8 +202,8 @@ exports.getMyAttendance = async (req, res, next) => {
     const records = await Attendance.find({ $or: attConditions }).sort({ date: -1 });
 
     const studentName = student?.name || req.user?.name || 'Student';
-    const studentClass = student?.gradeClass || 'Grade 10';
-    const section = student?.section || 'A';
+    const studentClass = student?.gradeClass || '';
+    const section = student?.section || '';
 
     const totalDays = records.length;
     const presentCount = records.filter(r => r.status === 'Present').length;

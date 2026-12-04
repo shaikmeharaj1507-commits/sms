@@ -1,5 +1,10 @@
 const mongoose = require('mongoose');
 
+const currentAcademicYear = () => {
+  const y = new Date().getFullYear();
+  return `${y}-${y + 1}`;
+};
+
 const teacherAllocationSchema = new mongoose.Schema({
   teacherId: {
     type: String,
@@ -39,12 +44,12 @@ const teacherAllocationSchema = new mongoose.Schema({
   },
   academicYear: {
     type: String,
-    default: '2026-2027',
+    default: currentAcademicYear,
     trim: true,
   },
   roomNumber: {
     type: String,
-    default: 'Room 101',
+    default: '',
     trim: true,
   },
   semester: {

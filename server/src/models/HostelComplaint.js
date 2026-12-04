@@ -25,7 +25,7 @@ const hostelComplaintSchema = new mongoose.Schema(
     },
     blockName: {
       type: String,
-      default: 'Tagore Boys Hostel (Block A)',
+      default: '',
       trim: true,
     },
     category: {

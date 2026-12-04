@@ -172,8 +172,8 @@ exports.createSubject = async (req, res, next) => {
       department: department.trim(),
       credits: Number(credits) || 4,
       hoursPerWeek: Number(hoursPerWeek) || 4,
-      faculty: faculty || 'Assigned Faculty',
-      grade: grade || 'Grade 10',
+      faculty: faculty || '',
+      grade: grade || '',
       type: type || 'Core',
     });
     res.status(201).json({ success: true, message: 'Subject created successfully!', data: subject });

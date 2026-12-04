@@ -22,7 +22,7 @@ const examSchema = new mongoose.Schema({
   },
   room: {
     type: String,
-    default: 'Hall A',
+    default: '',
   },
   totalMarks: {
     type: Number,

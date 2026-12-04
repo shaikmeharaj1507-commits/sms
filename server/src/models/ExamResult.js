@@ -4,7 +4,7 @@ const examResultSchema = new mongoose.Schema({
   examTerm: {
     type: String,
     required: true,
-    default: 'Mid-Term Examinations 2026',
+    default: '',
   },
   rollNo: {
     type: String,
@@ -24,7 +24,7 @@ const examResultSchema = new mongoose.Schema({
   gradeClass: {
     type: String,
     required: true,
-    default: 'Grade 10-A',
+    default: '',
   },
   marks: {
     math: { type: Number, default: 0 },

@@ -23,7 +23,7 @@ const hostelAttendanceSchema = new mongoose.Schema(
     blockName: {
       type: String,
       required: [true, 'Hostel block is required'],
-      default: 'Tagore Boys Hostel (Block A)',
+      default: '',
     },
     records: [hostelAttendanceRecordSchema],
     verifiedBy: {

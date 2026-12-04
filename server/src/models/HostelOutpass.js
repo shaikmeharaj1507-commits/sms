@@ -20,12 +20,12 @@ const hostelOutpassSchema = new mongoose.Schema(
     },
     roomNo: {
       type: String,
-      default: 'Room 204',
+      default: '',
       trim: true,
     },
     blockName: {
       type: String,
-      default: 'Tagore Boys Hostel (Block A)',
+      default: '',
       trim: true,
     },
     outpassType: {
@@ -64,7 +64,7 @@ const hostelOutpassSchema = new mongoose.Schema(
     },
     guardianContact: {
       type: String,
-      default: '+91 98765 43210',
+      default: '',
     },
     status: {
       type: String,
