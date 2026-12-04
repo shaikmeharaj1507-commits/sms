@@ -34,9 +34,7 @@ export default function LibraryModuleScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ tab?: string }>();
 
-  const isStaff = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN'].includes(
-    user?.role || ''
-  );
+  const isStaff = ['PRINCIPAL', 'LIBRARIAN'].includes(user?.role || '');
 
   const [tab, setTab] = useState<'catalog' | 'circulation' | 'fines'>(
     (params.tab as 'catalog' | 'circulation' | 'fines') || 'catalog'

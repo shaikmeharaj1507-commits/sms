@@ -11,7 +11,7 @@ export default function IndexGate() {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={Colors.emeraldBrand} />
-        <Text style={styles.label}>Connecting to EduOS...</Text>
+        <Text style={styles.label}>Connecting to Edu Sync AI...</Text>
       </View>
     );
   }

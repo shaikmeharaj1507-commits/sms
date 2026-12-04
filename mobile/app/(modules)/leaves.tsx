@@ -32,7 +32,7 @@ export default function LeavesModuleScreen() {
   const { confirm } = useConfirm();
   const queryClient = useQueryClient();
 
-  const canApprove = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+  const canApprove = user?.role === 'PRINCIPAL';
   const [showForm, setShowForm] = useState(false);
 
   const today = new Date().toISOString().split('T')[0];

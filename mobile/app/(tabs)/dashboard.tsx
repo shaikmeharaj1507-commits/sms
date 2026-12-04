@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { User as UserIcon } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { ScreenShell } from '../../src/components/ui/ScreenShell';
-import { AdminRoleDashboard } from '../../src/components/dashboards/AdminRoleDashboard';
+import { PrincipalRoleDashboard } from '../../src/components/dashboards/PrincipalRoleDashboard';
 import { TeacherRoleDashboard } from '../../src/components/dashboards/TeacherRoleDashboard';
 import { StudentRoleDashboard } from '../../src/components/dashboards/StudentRoleDashboard';
 import { ParentRoleDashboard } from '../../src/components/dashboards/ParentRoleDashboard';
@@ -35,10 +35,8 @@ export default function DashboardTab() {
 
   const renderByRole = () => {
     switch (user?.role) {
-      case 'SUPER_ADMIN':
-      case 'INSTITUTION_ADMIN':
       case 'PRINCIPAL':
-        return <AdminRoleDashboard />;
+        return <PrincipalRoleDashboard />;
       case 'TEACHER':
         return <TeacherRoleDashboard />;
       case 'STUDENT':
@@ -61,7 +59,7 @@ export default function DashboardTab() {
   return (
     <ScreenShell
       title={`Hi, ${user?.name?.split(' ')[0] || 'User'}`}
-      subtitle={`${formatRoleLabel(user?.role)} Portal • EduOS`}
+      subtitle={`${formatRoleLabel(user?.role)} Portal • Edu Sync AI`}
       refreshing={refreshing}
       onRefresh={handleRefresh}
       rightAction={

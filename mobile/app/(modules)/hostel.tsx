@@ -21,9 +21,7 @@ export default function HostelModuleScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ tab?: string }>();
 
-  const isWarden = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'].includes(
-    user?.role || ''
-  );
+  const isWarden = ['PRINCIPAL', 'WARDEN'].includes(user?.role || '');
 
   const [tab, setTab] = useState<'rooms' | 'residents' | 'outpass' | 'attendance' | 'mess'>(
     (params.tab as 'rooms' | 'residents' | 'outpass' | 'attendance' | 'mess') || 'rooms'
@@ -32,7 +30,7 @@ export default function HostelModuleScreen() {
   const [showOutpassForm, setShowOutpassForm] = useState(false);
 
   const [roomForm, setRoomForm] = useState({
-    blockName: 'Tagore Block A',
+    blockName: '',
     roomNo: '',
     capacity: '2',
     wardenName: '',

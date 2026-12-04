@@ -21,13 +21,11 @@ export default function AttendanceModuleScreen() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
-  const canMark = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'].includes(
-    user?.role || ''
-  );
+  const canMark = ['PRINCIPAL', 'TEACHER'].includes(user?.role || '');
 
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [gradeClass, setGradeClass] = useState('Grade 10');
-  const [section, setSection] = useState('A');
+  const [gradeClass, setGradeClass] = useState('');
+  const [section, setSection] = useState('');
   const [statusMap, setStatusMap] = useState<Record<string, AttStatus>>({});
 
   // Student / Parent personal attendance

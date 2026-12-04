@@ -18,11 +18,11 @@ export default function AdmissionsModuleScreen() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
-  const isAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+  const canReview = user?.role === 'PRINCIPAL';
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState({
     applicantName: '',
-    applyingFor: 'Grade 10',
+    applyingFor: '',
     previousSchool: '',
     parentName: '',
     parentEmail: '',
@@ -51,7 +51,7 @@ export default function AdmissionsModuleScreen() {
       setShowNew(false);
       setForm({
         applicantName: '',
-        applyingFor: 'Grade 10',
+        applyingFor: '',
         previousSchool: '',
         parentName: '',
         parentEmail: '',
@@ -165,7 +165,7 @@ export default function AdmissionsModuleScreen() {
               </View>
               <Badge label={app.status} tone={getStatusTone(app.status)} />
             </View>
-            {isAdmin && app.status !== 'OFFER_ACCEPTED' && app.status !== 'REJECTED' && (
+            {canReview && app.status !== 'OFFER_ACCEPTED' && app.status !== 'REJECTED' && (
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                 <PillButton
                   label="Approve"

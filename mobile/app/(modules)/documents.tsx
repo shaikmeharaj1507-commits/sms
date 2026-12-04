@@ -27,12 +27,12 @@ interface DocItem {
 }
 
 export default function DocumentsModuleScreen() {
-  const { user } = useAuth();
+  const { user, institutionName } = useAuth();
   const { showToast } = useToast();
   const { confirm } = useConfirm();
   const queryClient = useQueryClient();
 
-  const isAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+  const canIssue = user?.role === 'PRINCIPAL';
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({
     docName: '',
@@ -83,7 +83,7 @@ export default function DocumentsModuleScreen() {
       refreshing={docsQ.isRefetching}
       onRefresh={() => docsQ.refetch()}
       rightAction={
-        isAdmin ? (
+        canIssue ? (
           <PillButton
             label={showAdd ? 'Close' : 'Issue Doc'}
             size="sm"
@@ -94,7 +94,7 @@ export default function DocumentsModuleScreen() {
         ) : null
       }
     >
-      {showAdd && isAdmin && (
+      {showAdd && canIssue && (
         <ElevatedCard title="Issue Institutional Certificate">
           <View style={{ gap: 10 }}>
             <FormField
@@ -157,7 +157,7 @@ export default function DocumentsModuleScreen() {
               </View>
               <View style={{ alignItems: 'flex-end', gap: 8 }}>
                 <Badge label={doc.status || 'VERIFIED'} tone="green" />
-                {isAdmin && (
+                {canIssue && (
                   <TouchableOpacity
                     onPress={async () => {
                       const ok = await confirm({
@@ -188,6 +188,7 @@ export default function DocumentsModuleScreen() {
                       docType: doc.category,
                       serialNo: doc.docId,
                       issuedDate: doc.issueDate,
+                      institutionName,
                     });
                   } catch {
                     showToast('Failed to export PDF certificate.', 'error');

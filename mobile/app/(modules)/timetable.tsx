@@ -22,15 +22,15 @@ export default function TimetableModuleScreen() {
   const { confirm } = useConfirm();
   const queryClient = useQueryClient();
 
-  const isAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user?.role || '');
+  const isPrincipal = user?.role === 'PRINCIPAL';
   const [selectedDay, setSelectedDay] = useState(getTodayName());
   const [showAdd, setShowAdd] = useState(false);
 
   const [form, setForm] = useState({
-    timeSlot: '09:00 - 09:45 AM',
+    timeSlot: '',
     subject: '',
-    gradeClass: 'Grade 10',
-    section: 'A',
+    gradeClass: '',
+    section: '',
     room: '',
     teacherName: '',
   });
@@ -83,7 +83,7 @@ export default function TimetableModuleScreen() {
       refreshing={timetableQ.isRefetching}
       onRefresh={() => timetableQ.refetch()}
       rightAction={
-        isAdmin ? (
+        isPrincipal ? (
           <PillButton
             label={showAdd ? 'Close' : 'Add Slot'}
             size="sm"
@@ -109,7 +109,7 @@ export default function TimetableModuleScreen() {
         })}
       </ScrollView>
 
-      {showAdd && isAdmin && (
+      {showAdd && isPrincipal && (
         <ElevatedCard title={`Schedule for ${selectedDay}`}>
           <View style={{ gap: 10 }}>
             <FormField
@@ -193,7 +193,7 @@ export default function TimetableModuleScreen() {
                   {slot.teacherName ? ` • ${slot.teacherName}` : ''}
                 </Text>
               </View>
-              {isAdmin && (
+              {isPrincipal && (
                 <TouchableOpacity
                   onPress={async () => {
                     const ok = await confirm({

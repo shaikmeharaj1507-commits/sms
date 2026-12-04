@@ -51,9 +51,11 @@ export default function LoginScreen() {
       showToast('Signed in successfully', 'success');
       router.replace('/(tabs)/dashboard');
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { message?: string } } };
+      const axiosErr = err as { response?: { data?: { message?: string } }; message?: string };
       if (axiosErr.response?.data?.message) {
         setError(axiosErr.response.data.message);
+      } else if (axiosErr.message && axiosErr.message.includes('Web Dashboard')) {
+        setError(axiosErr.message);
       } else if (!axiosErr.response) {
         setError(
           `Cannot reach server at ${getActiveApiUrl()}. Check Server URL below or ensure backend is running.`
@@ -77,7 +79,7 @@ export default function LoginScreen() {
             <View style={styles.logoBox}>
               <Building2 size={30} color="#FFFFFF" />
             </View>
-            <Text style={styles.brandTitle}>EduOS Campus</Text>
+            <Text style={styles.brandTitle}>Edu Sync AI</Text>
             <Text style={styles.brandSub}>School & College Management System</Text>
           </View>
 

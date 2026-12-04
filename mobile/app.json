@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "EduOS Campus",
-    "slug": "eduos-sms",
-    "scheme": "eduos",
+    "name": "Edu Sync AI",
+    "slug": "edu-sync-ai",
+    "scheme": "edusyncai",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

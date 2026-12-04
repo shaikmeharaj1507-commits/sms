@@ -16,8 +16,6 @@ import {
   IndianRupee,
   Library,
   LogOut,
-  Settings,
-  ShieldCheck,
   User,
   UserPlus,
   Users,
@@ -30,12 +28,12 @@ import { PillButton } from '../../src/components/ui/PillButton';
 import { Badge } from '../../src/components/ui/StatCard';
 import { Colors, Radii } from '../../src/theme/tokens';
 import { formatRoleLabel } from '../../src/utils/formatters';
-import type { UserRole } from '../../src/types';
+import type { MobileUserRole } from '../../src/types';
 
 interface ModuleLink {
   label: string;
   route: string;
-  roles: UserRole[];
+  roles: MobileUserRole[];
   icon: React.ReactNode;
   residencyFilter?: 'Day Scholar' | 'Hostel';
 }
@@ -46,9 +44,7 @@ export default function MoreTab() {
   const router = useRouter();
 
   const role = user?.role || 'STUDENT';
-  const ALL_ROLES: UserRole[] = [
-    'SUPER_ADMIN',
-    'INSTITUTION_ADMIN',
+  const ALL_MOBILE_ROLES: MobileUserRole[] = [
     'PRINCIPAL',
     'TEACHER',
     'STUDENT',
@@ -63,106 +59,100 @@ export default function MoreTab() {
     {
       label: 'My Profile & Residency',
       route: '/(modules)/profile',
-      roles: ALL_ROLES,
+      roles: ALL_MOBILE_ROLES,
       icon: <User size={18} color={Colors.emeraldBrand} />,
     },
     {
       label: 'Students',
       route: '/(modules)/students',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'],
+      roles: ['PRINCIPAL', 'TEACHER'],
       icon: <Users size={18} color={Colors.emeraldBrand} />,
     },
     {
       label: 'Faculty & Allocations',
       route: '/(modules)/faculty',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'],
+      roles: ['PRINCIPAL', 'TEACHER'],
       icon: <GraduationCap size={18} color={Colors.blueBrand} />,
     },
     {
       label: 'Classes & Subjects',
       route: '/(modules)/academics',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'],
+      roles: ['PRINCIPAL', 'TEACHER'],
       icon: <BookOpen size={18} color={Colors.indigoBrand} />,
     },
     {
       label: 'Attendance',
       route: '/(modules)/attendance',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
       icon: <CheckSquare size={18} color={Colors.emeraldBrand} />,
     },
     {
       label: 'Timetable',
       route: '/(modules)/timetable',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
       icon: <Calendar size={18} color={Colors.blueBrand} />,
     },
     {
       label: 'Assignments',
       route: '/(modules)/assignments',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
       icon: <FileText size={18} color={Colors.indigoBrand} />,
     },
     {
       label: 'Exams & Results',
       route: '/(modules)/exams',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
       icon: <FileSearch size={18} color={Colors.amberBrand} />,
     },
     {
       label: 'Fees & Finance',
       route: '/(modules)/finance',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'ACCOUNTANT', 'STUDENT', 'PARENT'],
       icon: <IndianRupee size={18} color={Colors.emeraldBrand} />,
     },
     {
       label: 'Library',
       route: '/(modules)/library',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN', 'STUDENT'],
+      roles: ['PRINCIPAL', 'LIBRARIAN', 'STUDENT'],
       icon: <Library size={18} color={Colors.blueBrand} />,
     },
     {
-      label: 'Transport & Fleet',
+      label: 'Transport Routes',
       route: '/(modules)/transport',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TRANSPORT_MANAGER', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'TRANSPORT_MANAGER', 'STUDENT', 'PARENT'],
       residencyFilter: 'Day Scholar',
       icon: <Bus size={18} color={Colors.emeraldBrand} />,
     },
     {
       label: 'Hostel & Mess',
       route: '/(modules)/hostel',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'WARDEN', 'STUDENT', 'PARENT'],
       residencyFilter: 'Hostel',
       icon: <Home size={18} color={Colors.blueBrand} />,
     },
     {
       label: 'Admissions',
       route: '/(modules)/admissions',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'],
+      roles: ['PRINCIPAL'],
       icon: <UserPlus size={18} color={Colors.indigoBrand} />,
     },
     {
       label: 'Leave Requests',
       route: '/(modules)/leaves',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'],
+      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT'],
       icon: <CalendarCheck size={18} color={Colors.amberBrand} />,
     },
     {
       label: 'Documents & Vault',
       route: '/(modules)/documents',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT'],
+      roles: ['PRINCIPAL', 'STUDENT'],
       icon: <FileCheck size={18} color={Colors.emeraldDeep} />,
-    },
-    {
-      label: 'Admin Control & Logs',
-      route: '/(modules)/admin',
-      roles: ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'],
-      icon: <ShieldCheck size={18} color={Colors.blueDeep} />,
     },
   ];
 
   const isStudentOrParent = role === 'STUDENT' || role === 'PARENT';
   const visibleLinks = links.filter((item) => {
-    if (!item.roles.includes(role)) return false;
+    if (!item.roles.includes(role as MobileUserRole)) return false;
     if (isStudentOrParent && item.residencyFilter) {
       return item.residencyFilter === studentType;
     }
@@ -172,7 +162,7 @@ export default function MoreTab() {
   const handleSignOut = async () => {
     const ok = await confirm({
       title: 'Sign Out',
-      message: 'Are you sure you want to sign out of EduOS Campus?',
+      message: 'Are you sure you want to sign out of Edu Sync AI?',
       confirmLabel: 'Sign Out',
       destructive: true,
     });

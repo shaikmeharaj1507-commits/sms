@@ -31,9 +31,7 @@ export default function NoticesTab() {
   const [selectedTeacher, setSelectedTeacher] = useState<TeacherRecord | null>(null);
   const [messageText, setMessageText] = useState('');
 
-  const canManageNotices = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(
-    user?.role || ''
-  );
+  const canManageNotices = user?.role === 'PRINCIPAL';
 
   const noticesQ = useQuery({
     queryKey: ['notices'],

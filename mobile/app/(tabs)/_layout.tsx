@@ -34,8 +34,6 @@ export default function TabsLayout() {
         return { title: 'Rooms', icon: Home };
       case 'TRANSPORT_MANAGER':
         return { title: 'Routes', icon: Bus };
-      case 'SUPER_ADMIN':
-      case 'INSTITUTION_ADMIN':
       case 'PRINCIPAL':
         return { title: 'People', icon: GraduationCap };
       case 'TEACHER':
@@ -59,7 +57,7 @@ export default function TabsLayout() {
       case 'WARDEN':
         return { title: 'Hostel Ops', icon: Briefcase };
       case 'TRANSPORT_MANAGER':
-        return { title: 'Fleet', icon: Bus };
+        return { title: 'Routes', icon: Bus };
       case 'TEACHER':
         return { title: 'Coursework', icon: BookOpen };
       default:

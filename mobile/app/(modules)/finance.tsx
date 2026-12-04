@@ -17,14 +17,12 @@ import { formatDate, formatINR, getStatusTone } from '../../src/utils/formatters
 import type { FeeInvoiceRecord, FeePaymentRecord } from '../../src/types';
 
 export default function FinanceModuleScreen() {
-  const { user } = useAuth();
+  const { user, institutionName } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ tab?: string }>();
 
-  const isStaff = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'].includes(
-    user?.role || ''
-  );
+  const isStaff = ['PRINCIPAL', 'ACCOUNTANT'].includes(user?.role || '');
 
   const [tab, setTab] = useState<'invoices' | 'receipts' | 'collect' | 'dues' | 'structures'>(
     (params.tab as 'invoices' | 'receipts' | 'collect' | 'dues' | 'structures') || 'invoices'
@@ -33,7 +31,7 @@ export default function FinanceModuleScreen() {
   const [collectForm, setCollectForm] = useState({
     studentName: '',
     studentRoll: '',
-    gradeClass: 'Grade 10',
+    gradeClass: '',
     amountPaid: '',
     paymentMode: 'UPI',
     transactionReference: '',
@@ -94,7 +92,7 @@ export default function FinanceModuleScreen() {
       setCollectForm({
         studentName: '',
         studentRoll: '',
-        gradeClass: 'Grade 10',
+        gradeClass: '',
         amountPaid: '',
         paymentMode: 'UPI',
         transactionReference: '',
@@ -126,6 +124,7 @@ export default function FinanceModuleScreen() {
         paymentMode: p.paymentMode,
         transactionReference: p.transactionReference,
         collectedBy: p.collectedBy,
+        institutionName,
       });
     } catch {
       showToast('Unable to generate PDF receipt on this device.', 'error');
