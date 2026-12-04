@@ -372,6 +372,7 @@ export const ProfilePage: React.FC = () => {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">Current Password</label>
                 <input
                   type="password"
+                  autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="••••••••"
@@ -385,6 +386,7 @@ export const ProfilePage: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">New Password</label>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Min 6 characters"
@@ -397,6 +399,7 @@ export const ProfilePage: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">Confirm New Password</label>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-type new password"
