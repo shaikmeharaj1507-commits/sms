@@ -47,7 +47,14 @@ exports.getPrincipalDashboard = async (req, res, next) => {
       Teacher.countDocuments(),
       Department.countDocuments(),
       Attendance.find().sort({ date: -1, createdAt: -1 }).lean(),
-      LeaveRequest.find({ status: 'PENDING' }).sort({ createdAt: -1 }).limit(10).lean(),
+      LeaveRequest.find({
+        status: 'PENDING_APPROVAL',
+        $or: [
+          { targetRoles: 'PRINCIPAL' },
+          { targetRoles: { $exists: false } },
+          { targetRoles: { $size: 0 } },
+        ],
+      }).sort({ createdAt: -1 }).limit(10).lean(),
       Admission.find().sort({ createdAt: -1 }).lean(),
       HostelAllocation.countDocuments({ status: 'ACTIVE_RESIDENT' }),
       FeeInvoice.find().select('totalAmount paidAmount dueAmount status').lean(),

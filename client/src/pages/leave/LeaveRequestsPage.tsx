@@ -11,7 +11,7 @@ import {
   Clock,
   UserCheck,
   AlertCircle,
-  Sparkles,
+  ShieldCheck,
   X,
   Send,
   FileText,
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 interface LeaveRequestItem {
   _id: string;
@@ -33,6 +34,13 @@ interface LeaveRequestItem {
   days: number;
   reason: string;
   substitute?: string;
+  targetRoles?: string[];
+  targetLabel?: string;
+  assignedTeacherEmail?: string;
+  assignedTeacherName?: string;
+  studentType?: string;
+  gradeClass?: string;
+  section?: string;
   status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   reviewedBy?: string;
   decisionBy?: string;
@@ -40,6 +48,12 @@ interface LeaveRequestItem {
   reviewedAt?: string;
   remarks?: string;
   createdAt?: string;
+}
+
+interface RecipientOption {
+  key: string;
+  label: string;
+  targetRoles: string[];
 }
 
 const isCancelledByApplicant = (item: LeaveRequestItem) => {
@@ -71,25 +85,71 @@ export const LeaveRequestsPage: React.FC = () => {
   const [toDate, setToDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [reason, setReason] = useState('');
   const [substitute, setSubstitute] = useState('');
+  const [recipientOptions, setRecipientOptions] = useState<RecipientOption[]>([]);
+  const [recipientKey, setRecipientKey] = useState('');
+  const [classTeachers, setClassTeachers] = useState<Array<{ teacherEmail: string; teacherName: string; subject: string }>>([]);
+  const [selectedTeacherEmail, setSelectedTeacherEmail] = useState('');
+  const [recipientContext, setRecipientContext] = useState<{ studentType?: string; gradeClass?: string; section?: string }>({});
 
-  // Check if current user is an approver (Principal or Admin)
-  const isApprover = user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user.role);
+  const isExecutiveApprover = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user.role));
+  const isStaffReviewer = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN'].includes(user.role));
 
-  const fetchLeaves = async () => {
-    setLoading(true);
+  const isOwnLeave = (item: LeaveRequestItem) =>
+    Boolean(user?.email && item.applicantEmail?.toLowerCase().trim() === user.email.toLowerCase().trim());
+
+  const canReviewItem = (item: LeaveRequestItem) => {
+    if (!user || isOwnLeave(item)) return false;
+    const targets = item.targetRoles || [];
+    if (user.role === 'SUPER_ADMIN') return true;
+    if (user.role === 'PRINCIPAL') return targets.length === 0 || targets.includes('PRINCIPAL');
+    if (user.role === 'INSTITUTION_ADMIN') {
+      return targets.length === 0 ? item.role !== 'STUDENT' : targets.includes('INSTITUTION_ADMIN') || targets.includes('ADMIN');
+    }
+    if (user.role === 'TEACHER') return item.role === 'STUDENT' && targets.includes('TEACHER');
+    if (user.role === 'WARDEN') return item.role === 'STUDENT' && targets.includes('WARDEN');
+    return false;
+  };
+
+  const fetchLeaves = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await API.get('/leaves');
       setLeaves(res.data.leaves || []);
     } catch (err: any) {
       console.error('Error fetching leaves:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
+    }
+  };
+
+  const fetchRecipients = async () => {
+    try {
+      const res = await API.get('/leaves/recipients');
+      const opts: RecipientOption[] = res.data?.options || [];
+      setRecipientOptions(opts);
+      if (opts.length > 0) {
+        setRecipientKey((prev) => (opts.some((o) => o.key === prev) ? prev : opts[0].key));
+      }
+      setClassTeachers(res.data?.classTeachers || []);
+      setRecipientContext({
+        studentType: res.data?.studentType,
+        gradeClass: res.data?.gradeClass,
+        section: res.data?.section,
+      });
+    } catch (err) {
+      console.error('Error fetching leave recipients:', err);
     }
   };
 
   useEffect(() => {
     fetchLeaves();
+    fetchRecipients();
   }, []);
+
+  useRealtimeSync(['leave_updated', 'student_updated', 'allocation_updated'], () => {
+    fetchLeaves(true);
+    fetchRecipients();
+  });
 
   const handleApplyLeave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,18 +165,20 @@ export const LeaveRequestsPage: React.FC = () => {
         toDate,
         reason,
         substitute,
+        recipientKey,
+        selectedTeacherEmail,
         applicantName: user?.name,
         applicantEmail: user?.email,
       });
 
       setFeedback({
         type: 'success',
-        message: res.data.message || 'Leave application successfully submitted for Principal review!',
+        message: res.data.message || 'Leave application submitted successfully!',
       });
       setIsModalOpen(false);
       setReason('');
       setSubstitute('');
-      await fetchLeaves();
+      await fetchLeaves(true);
     } catch (err: any) {
       setFeedback({
         type: 'error',
@@ -153,9 +215,9 @@ export const LeaveRequestsPage: React.FC = () => {
         setSelectedLeave({
           ...selectedLeave,
           status: newStatus,
-          reviewedBy: newStatus === 'CANCELLED' ? (isApprover ? `${user?.name} (Principal)` : undefined) : `${user?.name} (Principal)`,
-          decisionBy: newStatus === 'CANCELLED' ? (isApprover ? 'Principal' : undefined) : 'Principal',
-          cancelledBy: newStatus === 'CANCELLED' ? (isApprover ? `${user?.name} (Principal)` : `${user?.name} (Applicant)`) : undefined,
+          reviewedBy: newStatus === 'CANCELLED' ? (selectedLeave && canReviewItem(selectedLeave) ? `${user?.name} (${user?.role})` : undefined) : `${user?.name} (${user?.role})`,
+          decisionBy: newStatus === 'CANCELLED' ? (selectedLeave && canReviewItem(selectedLeave) ? user?.role : undefined) : user?.role,
+          cancelledBy: newStatus === 'CANCELLED' ? (selectedLeave && canReviewItem(selectedLeave) ? `${user?.name} (${user?.role})` : `${user?.name} (Applicant)`) : undefined,
           reviewedAt: new Date().toISOString(),
           remarks: remarksText || principalRemarks,
         });
@@ -197,7 +259,7 @@ export const LeaveRequestsPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Leave Management & Approvals</h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Live
+              <ShieldCheck className="w-3 h-3 text-emerald-600" /> Live Role Routing
             </span>
           </div>
           <p className="text-xs font-semibold text-slate-500 mt-1">
@@ -244,14 +306,14 @@ export const LeaveRequestsPage: React.FC = () => {
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Review</span>
           <p className="text-2xl font-black text-amber-600 mt-1">{pendingCount} Application(s)</p>
           <span className="text-[11px] font-semibold text-amber-600 mt-0.5 block">
-            {isApprover ? 'Requires Principal decision' : 'Pending Principal review'}
+            {isStaffReviewer ? 'Assigned for your review' : 'Pending assigned reviewer decision'}
           </span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Approved Leaves</span>
           <p className="text-2xl font-black text-emerald-600 mt-1">{approvedCount} Leaves</p>
-          <span className="text-[11px] font-semibold text-emerald-700 mt-0.5 block">Approved by Principal</span>
+          <span className="text-[11px] font-semibold text-emerald-700 mt-0.5 block">Cleared & archived</span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
@@ -263,12 +325,30 @@ export const LeaveRequestsPage: React.FC = () => {
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Approval Authority</span>
+          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Routing Rule</span>
           <p className="text-lg font-black text-blue-700 mt-1">
-            {isApprover ? 'Principal / Admin' : 'Faculty Applicant'}
+            {isExecutiveApprover
+              ? user?.role === 'PRINCIPAL'
+                ? 'Principal Office'
+                : 'Institution Admin'
+              : user?.role === 'WARDEN'
+              ? 'Hostel Warden'
+              : user?.role === 'TEACHER'
+              ? 'Faculty / Class Teacher'
+              : recipientContext.studentType === 'Hostel'
+              ? 'Warden & Principal'
+              : 'Class Teacher & Principal'}
           </p>
           <span className="text-[11px] font-semibold text-slate-500 mt-0.5 block">
-            {isApprover ? 'You can approve, reject or cancel' : 'Submits directly to Principal'}
+            {user?.role === 'TEACHER'
+              ? 'Your leaves go to Principal & Admin; Day Scholar leaves come to you'
+              : user?.role === 'WARDEN'
+              ? 'Reviews Hostel student leave requests'
+              : isExecutiveApprover
+              ? 'Receives only role-targeted approvals'
+              : recipientContext.studentType === 'Hostel'
+              ? 'Hostel leaves route to Warden & Principal'
+              : 'Day Scholar leaves route to Class Teacher & Principal'}
           </span>
         </ElevatedCard>
       </div>
@@ -365,6 +445,11 @@ export const LeaveRequestsPage: React.FC = () => {
                       </td>
                       <td className="px-6 py-4 max-w-xs">
                         <p className="text-slate-700 line-clamp-2">{item.reason}</p>
+                        {item.targetLabel && (
+                          <p className="text-[10px] text-blue-700 font-bold mt-1">
+                            Submitted To: {item.targetLabel}
+                          </p>
+                        )}
                         {item.substitute && item.substitute !== 'N/A' && (
                           <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">
                             Substitute: {item.substitute}
@@ -384,26 +469,26 @@ export const LeaveRequestsPage: React.FC = () => {
                           }
                         >
                           {item.status === 'APPROVED'
-                            ? 'Approved by Principal'
+                            ? `Approved${item.decisionBy ? ` (${item.decisionBy})` : ''}`
                             : item.status === 'REJECTED'
-                            ? 'Rejected by Principal'
+                            ? `Rejected${item.decisionBy ? ` (${item.decisionBy})` : ''}`
                             : item.status === 'CANCELLED'
                             ? applicantCancelled
                               ? 'Cancelled by Applicant'
-                              : 'Cancelled by Principal'
-                            : 'Awaiting Principal Review'}
+                              : `Cancelled${item.decisionBy ? ` (${item.decisionBy})` : ''}`
+                            : 'Pending Assigned Review'}
                         </Badge>
                         {item.status === 'CANCELLED' ? (
                           <span className="block text-[10px] text-slate-400 mt-1 truncate max-w-[160px] mx-auto font-medium">
-                            {applicantCancelled ? 'Withdrawn by applicant' : `Cancelled by ${item.reviewedBy || 'Principal'}`}
+                            {applicantCancelled ? 'Withdrawn by applicant' : `Cancelled by ${item.reviewedBy || 'Authority'}`}
                           </span>
                         ) : item.reviewedBy ? (
                           <span className="block text-[10px] text-slate-400 mt-1 truncate max-w-[160px] mx-auto font-medium">
                             Decision by {item.reviewedBy}
                           </span>
                         ) : (
-                          <span className="block text-[10px] text-amber-600 mt-1 font-semibold">
-                            Pending Principal review
+                          <span className="block text-[10px] text-amber-600 mt-1 font-semibold truncate max-w-[180px] mx-auto">
+                            {item.targetLabel || 'Pending assigned review'}
                           </span>
                         )}
                       </td>
@@ -421,7 +506,7 @@ export const LeaveRequestsPage: React.FC = () => {
                             Details
                           </PillButton>
 
-                          {isApprover && item.status === 'PENDING_APPROVAL' && (
+                          {canReviewItem(item) && item.status === 'PENDING_APPROVAL' && (
                             <>
                               <PillButton
                                 variant="outline"
@@ -445,7 +530,7 @@ export const LeaveRequestsPage: React.FC = () => {
                             </>
                           )}
 
-                          {!isApprover && item.status === 'PENDING_APPROVAL' && (
+                          {isOwnLeave(item) && item.status === 'PENDING_APPROVAL' && (
                             <PillButton
                               variant="outline"
                               size="sm"
@@ -462,7 +547,7 @@ export const LeaveRequestsPage: React.FC = () => {
                             </PillButton>
                           )}
 
-                          {isApprover && item.status !== 'PENDING_APPROVAL' && (
+                          {canReviewItem(item) && item.status !== 'PENDING_APPROVAL' && (
                             <PillButton
                               variant="ghost"
                               size="sm"
@@ -670,16 +755,16 @@ export const LeaveRequestsPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Principal Decision Actions Panel */}
-            {isApprover ? (
+            {/* Decision Actions Panel */}
+            {canReviewItem(selectedLeave) ? (
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                     <UserCheck className="w-4 h-4 text-emerald-600" />
-                    Principal Decision Action Panel
+                    Reviewer Decision Action Panel
                   </h4>
                   <span className="text-[10px] text-slate-500 font-semibold">
-                    Authorized: {user?.name} (Principal / Admin)
+                    Authorized: {user?.name} ({user?.role})
                   </span>
                 </div>
 
@@ -731,10 +816,12 @@ export const LeaveRequestsPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              selectedLeave.status === 'PENDING_APPROVAL' && (
+              selectedLeave.status === 'PENDING_APPROVAL' && isOwnLeave(selectedLeave) && (
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs">
                   <div>
-                    <p className="font-bold text-amber-900">Submitted to Principal Office</p>
+                    <p className="font-bold text-amber-900">
+                      Submitted To: {selectedLeave.targetLabel || 'Assigned Reviewer'}
+                    </p>
                     <p className="text-[11px] text-amber-700 mt-0.5">Need to withdraw or cancel your request?</p>
                   </div>
                   <PillButton
@@ -779,6 +866,59 @@ export const LeaveRequestsPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleApplyLeave} className="space-y-4">
+              {recipientOptions.length > 0 && (
+                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Submit Leave Application To
+                    </label>
+                    <select
+                      value={recipientKey}
+                      onChange={(e) => setRecipientKey(e.target.value)}
+                      className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 focus:outline-none focus:border-emerald-500 bg-white"
+                    >
+                      {recipientOptions.map((opt) => (
+                        <option key={opt.key} value={opt.key}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      {user?.role === 'STUDENT'
+                        ? recipientContext.studentType === 'Hostel'
+                          ? 'Hostel students can submit only to their Hostel Warden and Principal.'
+                          : 'Day Scholars can submit only to their respective Class Teacher and Principal.'
+                        : user?.role === 'TEACHER'
+                        ? 'Faculty leave requests are routed strictly to Principal and Institution Admin only.'
+                        : 'Routed strictly to assigned approving authorities.'}
+                    </p>
+                  </div>
+
+                  {user?.role === 'STUDENT' &&
+                    recipientContext.studentType !== 'Hostel' &&
+                    classTeachers.length > 1 &&
+                    recipientKey !== 'PRINCIPAL' && (
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Select Assigned Class Teacher
+                        </label>
+                        <select
+                          value={selectedTeacherEmail}
+                          onChange={(e) => setSelectedTeacherEmail(e.target.value)}
+                          className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-emerald-500 bg-white"
+                        >
+                          <option value="">All Class Teachers ({classTeachers.map((t) => t.teacherName).join(', ')})</option>
+                          {classTeachers.map((t) => (
+                            <option key={t.teacherEmail} value={t.teacherEmail}>
+                              {t.teacherName} ({t.subject})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Leave Type</label>
                 <select

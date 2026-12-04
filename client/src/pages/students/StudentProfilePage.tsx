@@ -54,6 +54,8 @@ export const StudentProfilePage: React.FC = () => {
     rollNo: '',
     parentName: '',
     parentEmail: '',
+    studentPassword: '',
+    parentPassword: '',
     address: '',
     studentType: 'Day Scholar',
     busRoute: '',
@@ -74,6 +76,8 @@ export const StudentProfilePage: React.FC = () => {
       rollNo: s.rollNo || '',
       parentName: s.parentName === 'Not specified' ? '' : s.parentName || '',
       parentEmail: s.parentEmail || '',
+      studentPassword: '',
+      parentPassword: '',
       address: s.address || '',
       studentType: s.studentType || 'Day Scholar',
       busRoute: s.busRoute || '',
@@ -467,6 +471,28 @@ export const StudentProfilePage: React.FC = () => {
                   placeholder="parent@email.com"
                   value={editForm.parentEmail}
                   onChange={(e) => setEditForm({ ...editForm, parentEmail: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Set / Reset Student Password</label>
+                <input
+                  type="password"
+                  placeholder="Leave blank to keep existing"
+                  value={editForm.studentPassword}
+                  onChange={(e) => setEditForm({ ...editForm, studentPassword: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Set / Reset Parent Password</label>
+                <input
+                  type="password"
+                  placeholder="Leave blank to keep existing"
+                  value={editForm.parentPassword}
+                  onChange={(e) => setEditForm({ ...editForm, parentPassword: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                 />
               </div>

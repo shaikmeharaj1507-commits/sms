@@ -20,6 +20,7 @@ const Admission = require('../models/Admission');
 const BookIssue = require('../models/BookIssue');
 const HostelRoom = require('../models/HostelRoom');
 const { logAudit } = require('../utils/auditLogger');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 // Ensure baseline empty InstitutionSetting object exists if needed
 const ensureSettingsDoc = async () => {
@@ -424,6 +425,7 @@ exports.createEvent = async (req, res) => {
     });
 
     await event.save();
+    emitRealtimeEvent({ event: 'event_updated', roles: ['*'], data: { eventId: event._id } });
     res.status(201).json({ success: true, message: 'Calendar event published!', data: event });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to create event', error: err.message });
@@ -433,6 +435,7 @@ exports.createEvent = async (req, res) => {
 exports.deleteEvent = async (req, res) => {
   try {
     await InstitutionEvent.findByIdAndDelete(req.params.id);
+    emitRealtimeEvent({ event: 'event_updated', roles: ['*'], data: { eventId: req.params.id, deleted: true } });
     res.status(200).json({ success: true, message: 'Event removed from calendar.' });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to delete event', error: err.message });
@@ -467,6 +470,8 @@ exports.updateEvent = async (req, res) => {
       resource: `${event.title} (${event.startDate})`,
       req,
     });
+
+    emitRealtimeEvent({ event: 'event_updated', roles: ['*'], data: { eventId: event._id } });
 
     res.status(200).json({ success: true, message: 'Calendar event updated!', data: event });
   } catch (err) {

@@ -6,6 +6,7 @@ import { CheckCircle2, User, Loader2, Download, IndianRupee } from 'lucide-react
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { downloadReceiptPdf } from '../../utils/receiptPdf';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const FeeInvoicesPage: React.FC = () => {
   const { user } = useAuth();
@@ -49,6 +50,10 @@ export const FeeInvoicesPage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useRealtimeSync(['finance_updated', 'student_updated'], () => {
+    fetchFees();
+  });
 
   useEffect(() => {
     fetchFees();

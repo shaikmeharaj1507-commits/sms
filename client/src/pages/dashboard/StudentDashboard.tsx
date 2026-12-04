@@ -28,6 +28,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const StudentDashboard: React.FC = () => {
   const { user, updateUser } = useAuth();
@@ -202,6 +203,13 @@ export const StudentDashboard: React.FC = () => {
       window.removeEventListener('storage', handleProfileUpdate);
     };
   }, [user]);
+
+  useRealtimeSync(
+    ['student_updated', 'notice_updated', 'event_updated', 'finance_updated', 'hostel_updated', 'allocation_updated', 'leave_updated'],
+    () => {
+      fetchStudentData();
+    }
+  );
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();

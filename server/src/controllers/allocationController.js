@@ -3,6 +3,7 @@ const TeacherAllocation = require('../models/TeacherAllocation');
 const Teacher = require('../models/Teacher');
 const AcademicClass = require('../models/AcademicClass');
 const Subject = require('../models/Subject');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 const InstitutionSetting = require('../models/InstitutionSetting');
 
 const checkDbConnection = (res) => {
@@ -248,6 +249,12 @@ exports.createAllocation = async (req, res, next) => {
       success: true,
       message: `Successfully allocated ${className} (${section}) - ${subject} to ${teacherName}.`,
       allocation,
+    });
+    emitRealtimeEvent({
+      event: 'allocation_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
+      emails: [teacherEmail],
+      data: { allocationId: allocation._id, className: allocation.className, section: allocation.section },
     });
   } catch (error) {
     if (error.code === 11000) {

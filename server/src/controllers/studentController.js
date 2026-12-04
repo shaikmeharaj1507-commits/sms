@@ -5,8 +5,154 @@ const Attendance = require('../models/Attendance');
 const FeeInvoice = require('../models/FeeInvoice');
 const FeePayment = require('../models/FeePayment');
 const HostelAllocation = require('../models/HostelAllocation');
+const HostelRoom = require('../models/HostelRoom');
 const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
+
+const syncStudentAndParentCredentials = async ({
+  student,
+  studentPassword,
+  parentEmail,
+  parentPassword,
+  institutionId,
+}) => {
+  const normalizedStudentEmail = String(student.email || '').toLowerCase().trim();
+  const normalizedParentEmail = String(parentEmail || student.parentEmail || '').toLowerCase().trim();
+
+  if (normalizedStudentEmail) {
+    const existingStuUser = await User.findOne({ email: normalizedStudentEmail });
+    if (existingStuUser) {
+      if (existingStuUser.role !== 'STUDENT') {
+        const err = new Error(`Student email ${normalizedStudentEmail} already belongs to a ${existingStuUser.role} account.`);
+        err.statusCode = 400;
+        throw err;
+      }
+      existingStuUser.name = student.name || existingStuUser.name;
+      existingStuUser.phone = student.phone !== undefined ? student.phone : existingStuUser.phone;
+      existingStuUser.linkedStudentId = student._id;
+      existingStuUser.isActive = true;
+      if (studentPassword && String(studentPassword).trim()) {
+        if (String(studentPassword).trim().length < 6) {
+          const err = new Error('Student portal password must be at least 6 characters.');
+          err.statusCode = 400;
+          throw err;
+        }
+        existingStuUser.password = String(studentPassword).trim();
+      }
+      await existingStuUser.save();
+    } else if (studentPassword && String(studentPassword).trim()) {
+      if (String(studentPassword).trim().length < 6) {
+        const err = new Error('Student portal password must be at least 6 characters.');
+        err.statusCode = 400;
+        throw err;
+      }
+      await User.create({
+        name: student.name,
+        email: normalizedStudentEmail,
+        password: String(studentPassword).trim(),
+        role: 'STUDENT',
+        phone: student.phone || '',
+        institutionId: institutionId || student.institutionId || undefined,
+        linkedStudentId: student._id,
+        parentApproved: true,
+        isActive: true,
+      });
+    }
+  }
+
+  if (normalizedParentEmail) {
+    const existingParentUser = await User.findOne({ email: normalizedParentEmail });
+    if (existingParentUser) {
+      if (existingParentUser.role !== 'PARENT') {
+        const err = new Error(`Parent email ${normalizedParentEmail} already belongs to a ${existingParentUser.role} account.`);
+        err.statusCode = 400;
+        throw err;
+      }
+      existingParentUser.name = (student.parentName && student.parentName !== 'Not specified' ? student.parentName : existingParentUser.name) || `${student.name} Parent`;
+      existingParentUser.role = 'PARENT';
+      existingParentUser.parentApproved = true;
+      existingParentUser.isActive = true;
+      existingParentUser.linkedStudentId = student._id;
+      existingParentUser.linkedStudentEmail = normalizedStudentEmail;
+      if (parentPassword && String(parentPassword).trim()) {
+        if (String(parentPassword).trim().length < 6) {
+          const err = new Error('Parent portal password must be at least 6 characters.');
+          err.statusCode = 400;
+          throw err;
+        }
+        existingParentUser.password = String(parentPassword).trim();
+      }
+      await existingParentUser.save();
+      student.parentUserId = existingParentUser._id;
+      student.parentEmail = normalizedParentEmail;
+    } else if (parentPassword && String(parentPassword).trim()) {
+      if (String(parentPassword).trim().length < 6) {
+        const err = new Error('Parent portal password must be at least 6 characters.');
+        err.statusCode = 400;
+        throw err;
+      }
+      const createdParent = await User.create({
+        name: (student.parentName && student.parentName !== 'Not specified' ? student.parentName : '') || `${student.name} Guardian`,
+        email: normalizedParentEmail,
+        password: String(parentPassword).trim(),
+        role: 'PARENT',
+        phone: student.phone || '',
+        institutionId: institutionId || student.institutionId || undefined,
+        linkedStudentId: student._id,
+        linkedStudentEmail: normalizedStudentEmail,
+        parentApproved: true,
+        isActive: true,
+      });
+      student.parentUserId = createdParent._id;
+      student.parentEmail = normalizedParentEmail;
+    }
+  }
+};
+
+const syncHostelAllocationForStudent = async (student) => {
+  if (student.studentType !== 'Hostel' || !student.hostelBlock) return;
+  const existing = await HostelAllocation.findOne({
+    $or: [
+      { studentId: student._id, status: 'ACTIVE_RESIDENT' },
+      ...(student.rollNo ? [{ studentRoll: student.rollNo, status: 'ACTIVE_RESIDENT' }] : []),
+    ],
+  });
+
+  if (existing) {
+    existing.studentId = student._id;
+    existing.studentName = student.name;
+    existing.studentRoll = student.rollNo || existing.studentRoll;
+    existing.studentEmail = student.email || existing.studentEmail;
+    existing.gradeClass = student.gradeClass || existing.gradeClass;
+    existing.section = student.section || existing.section;
+    existing.blockName = student.hostelBlock;
+    if (student.hostelRoom) existing.roomNo = student.hostelRoom;
+    await existing.save().catch(() => {});
+  } else if (student.hostelRoom) {
+    await HostelAllocation.create({
+      studentId: student._id,
+      studentName: student.name,
+      studentRoll: student.rollNo || student.studentId,
+      studentEmail: student.email || '',
+      studentPhone: student.phone || '',
+      gradeClass: student.gradeClass || '',
+      section: student.section || '',
+      blockName: student.hostelBlock.trim(),
+      roomNo: student.hostelRoom.trim(),
+      bedNo: 'Bed 1',
+      checkInDate: new Date().toISOString().split('T')[0],
+      guardianName: student.parentName || '',
+      guardianPhone: student.phone || '',
+      guardianRelation: 'Parent / Guardian',
+      status: 'ACTIVE_RESIDENT',
+    }).catch(() => {});
+    await HostelRoom.findOneAndUpdate(
+      { blockName: student.hostelBlock.trim(), roomNo: student.hostelRoom.trim() },
+      { $inc: { occupied: 1 } }
+    ).catch(() => {});
+  }
+};
 
 const computeStudentAttendanceMap = async (emails) => {
   if (!emails || emails.length === 0) return {};
@@ -281,12 +427,15 @@ exports.updateStudentById = async (req, res, next) => {
     const {
       name,
       email,
+      studentPassword,
+      password,
       phone,
       gradeClass,
       section,
       rollNo,
       parentName,
       parentEmail,
+      parentPassword,
       address,
       studentType,
       busRoute,
@@ -316,33 +465,32 @@ exports.updateStudentById = async (req, res, next) => {
     if (status) student.status = status;
     if (attendancePercent !== undefined) student.attendancePercent = attendancePercent;
 
-    // If Admin assigned a parentEmail, link/approve that Parent User exclusively to this Student
-    if (student.parentEmail) {
-      const parentAccount = await User.findOne({
-        email: { $regex: new RegExp(`^${escapeRegex(student.parentEmail)}$`, 'i') },
+    // Sync / provision Student & Parent login credentials (including password updates if provided)
+    try {
+      await syncStudentAndParentCredentials({
+        student,
+        studentPassword: studentPassword || password,
+        parentEmail: student.parentEmail,
+        parentPassword,
+        institutionId: req.user?.institutionId,
       });
-      if (parentAccount) {
-        parentAccount.role = 'PARENT';
-        parentAccount.parentApproved = true;
-        parentAccount.isActive = true;
-        parentAccount.linkedStudentId = student._id;
-        parentAccount.linkedStudentEmail = student.email;
-        await parentAccount.save();
-        student.parentUserId = parentAccount._id;
-      }
+    } catch (credErr) {
+      return res.status(credErr.statusCode || 400).json({ success: false, message: credErr.message });
     }
 
     await student.save();
 
-    // Propagate Admin changes to Student User & Linked Parent Users
-    await User.updateMany(
-      { email: { $regex: new RegExp(`^${escapeRegex(oldEmail)}$`, 'i') } },
-      {
-        ...(name ? { name } : {}),
-        ...(phone ? { phone } : {}),
-        ...(email ? { email: student.email } : {}),
-      }
-    ).catch(() => {});
+    // Propagate Admin changes to old email Student User & Linked Parent Users
+    if (oldEmail && oldEmail !== student.email) {
+      await User.updateMany(
+        { email: { $regex: new RegExp(`^${escapeRegex(oldEmail)}$`, 'i') }, role: 'STUDENT' },
+        {
+          ...(name ? { name } : {}),
+          ...(phone ? { phone } : {}),
+          email: student.email,
+        }
+      ).catch(() => {});
+    }
 
     await User.updateMany(
       { linkedStudentId: student._id },
@@ -380,27 +528,18 @@ exports.updateStudentById = async (req, res, next) => {
     ).catch(() => {});
 
     // Propagate hostel details if resident
-    if (student.studentType === 'Hostel' && student.hostelBlock) {
-      await HostelAllocation.updateMany(
-        { $or: [{ studentId: student._id }, { studentRoll: oldRoll || student.rollNo }] },
-        {
-          $set: {
-            studentId: student._id,
-            studentName: student.name,
-            studentRoll: student.rollNo,
-            studentEmail: student.email,
-            gradeClass: student.gradeClass,
-            section: student.section,
-            blockName: student.hostelBlock,
-            ...(student.hostelRoom ? { roomNo: student.hostelRoom } : {}),
-          },
-        }
-      ).catch(() => {});
-    }
+    await syncHostelAllocationForStudent(student);
+
+    emitRealtimeEvent({
+      event: 'student_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'WARDEN', 'ACCOUNTANT'],
+      emails: [student.email, student.parentEmail, oldEmail],
+      data: { studentId: student._id, studentType: student.studentType },
+    });
 
     res.status(200).json({
       success: true,
-      message: 'Student record updated and synchronized across portals!',
+      message: 'Student record and portal credentials updated and synchronized across roles!',
       student,
     });
   } catch (error) {
@@ -422,6 +561,13 @@ exports.getStudentById = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Student not found in MongoDB' });
     }
 
+    if (req.user?.role === 'STUDENT' || req.user?.role === 'PARENT') {
+      const { student: ownStudent, awaitingApproval } = await resolveStudentForUser(req.user);
+      if ((req.user.role === 'PARENT' && awaitingApproval) || !ownStudent || String(ownStudent._id) !== String(student._id)) {
+        return res.status(403).json({ success: false, message: 'Access denied: you may only view your own student profile.' });
+      }
+    }
+
     const attMap = student.email ? await computeStudentAttendanceMap([student.email]) : {};
     const emailKey = (student.email || '').toLowerCase().trim();
     student.attendancePercent = Object.prototype.hasOwnProperty.call(attMap, emailKey) ? attMap[emailKey] : null;
@@ -439,10 +585,14 @@ exports.createStudent = async (req, res, next) => {
     const {
       name,
       email,
+      studentPassword,
+      password,
       gradeClass,
       section,
       rollNo,
       parentName,
+      parentEmail,
+      parentPassword,
       phone,
       address,
       studentType,
@@ -453,17 +603,44 @@ exports.createStudent = async (req, res, next) => {
       hostelRoom,
     } = req.body;
 
+    const normalizedStudentEmail = String(email || '').toLowerCase().trim();
+    const normalizedParentEmail = String(parentEmail || '').toLowerCase().trim();
+    const stuPass = String(studentPassword || password || '').trim();
+    const parPass = String(parentPassword || '').trim();
+
+    if (stuPass && stuPass.length < 6) {
+      return res.status(400).json({ success: false, message: 'Student portal password must be at least 6 characters.' });
+    }
+    if (normalizedParentEmail && parPass && parPass.length < 6) {
+      return res.status(400).json({ success: false, message: 'Parent portal password must be at least 6 characters.' });
+    }
+
+    // Validate email uniqueness against non-matching roles before creating student
+    if (normalizedStudentEmail) {
+      const clashStu = await User.findOne({ email: normalizedStudentEmail });
+      if (clashStu && clashStu.role !== 'STUDENT') {
+        return res.status(400).json({ success: false, message: `Email ${normalizedStudentEmail} is already used by a ${clashStu.role} account.` });
+      }
+    }
+    if (normalizedParentEmail) {
+      const clashPar = await User.findOne({ email: normalizedParentEmail });
+      if (clashPar && clashPar.role !== 'PARENT') {
+        return res.status(400).json({ success: false, message: `Parent email ${normalizedParentEmail} is already used by a ${clashPar.role} account.` });
+      }
+    }
+
     const count = await Student.countDocuments();
     const studentId = `STU-${1001 + count}-${Date.now().toString().slice(-3)}`;
 
     const student = await Student.create({
       studentId,
-      name,
-      email,
+      name: String(name || '').trim(),
+      email: normalizedStudentEmail,
       gradeClass: gradeClass || '',
       section: section || '',
       rollNo: rollNo || '',
       parentName: parentName || '',
+      parentEmail: normalizedParentEmail,
       phone: phone || '',
       address: address || '',
       studentType: studentType || 'Day Scholar',
@@ -474,7 +651,19 @@ exports.createStudent = async (req, res, next) => {
       hostelRoom: hostelRoom || '',
       attendancePercent: null,
       status: 'Active',
+      institutionId: req.user?.institutionId,
     });
+
+    await syncStudentAndParentCredentials({
+      student,
+      studentPassword: stuPass,
+      parentEmail: normalizedParentEmail,
+      parentPassword: parPass,
+      institutionId: req.user?.institutionId,
+    });
+    await student.save();
+
+    await syncHostelAllocationForStudent(student);
 
     await logAudit({
       actor: req.user?.name || 'Admin',
@@ -485,7 +674,18 @@ exports.createStudent = async (req, res, next) => {
       req,
     });
 
-    res.status(201).json({ success: true, student });
+    emitRealtimeEvent({
+      event: 'student_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'WARDEN', 'ACCOUNTANT'],
+      emails: [student.email, student.parentEmail],
+      data: { studentId: student._id, studentType: student.studentType, created: true },
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Student enrolled and portal login credentials provisioned!',
+      student,
+    });
   } catch (error) {
     next(error);
   }

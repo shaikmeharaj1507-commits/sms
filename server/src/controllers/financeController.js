@@ -8,6 +8,7 @@ const FinanceNotification = require('../models/FinanceNotification');
 const Student = require('../models/Student');
 const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 // -------------------------------------------------------------
 // 1. DASHBOARD STATS
@@ -138,6 +139,12 @@ exports.assignFeePlan = async (req, res) => {
     });
 
     await invoice.save();
+    emitRealtimeEvent({
+      event: 'finance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      emails: matchedStudent?.email ? [matchedStudent.email, matchedStudent.parentEmail] : [],
+      data: { invoiceNumber },
+    });
     res.status(201).json({ success: true, message: `Fee plan assigned with invoice #${invoiceNumber}`, data: invoice });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to assign fee plan', error: err.message });
@@ -184,6 +191,11 @@ exports.createFeeStructure = async (req, res) => {
       action: 'CREATE_FEE_STRUCTURE',
       resource: `${structure.name} (${structure.gradeClass} - ₹${totalAmount.toLocaleString()})`,
       req,
+    });
+    emitRealtimeEvent({
+      event: 'finance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT', 'STUDENT', 'PARENT'],
+      data: { structureId: structure._id, gradeClass: structure.gradeClass },
     });
     res.status(201).json({ success: true, message: 'Fee structure uploaded successfully!', data: structure });
   } catch (err) {
@@ -294,6 +306,13 @@ exports.collectPayment = async (req, res) => {
       action: 'COLLECT_FEE',
       resource: `${receiptNumber} (${studentName} - ₹${amount.toLocaleString('en-IN')})`,
       req,
+    });
+
+    emitRealtimeEvent({
+      event: 'finance_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'ACCOUNTANT'],
+      emails: matchedStudent?.email ? [matchedStudent.email, matchedStudent.parentEmail] : [],
+      data: { receiptNumber },
     });
 
     res.status(201).json({

@@ -7,6 +7,7 @@ import { Users, GraduationCap, CheckCircle2, IndianRupee, Plus, ArrowUpRight, Ca
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -28,45 +29,52 @@ export const AdminDashboard: React.FC = () => {
   const [systemAlerts, setSystemAlerts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      setLoading(true);
-      try {
-        const [stuRes, tchRes, statusRes, adminDashRes] = await Promise.allSettled([
-          API.get('/students'),
-          API.get('/teachers'),
-          API.get('/db-status'),
-          API.get('/admin/dashboard'),
-        ]);
+  const fetchDashboardData = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const [stuRes, tchRes, statusRes, adminDashRes] = await Promise.allSettled([
+        API.get('/students'),
+        API.get('/teachers'),
+        API.get('/db-status'),
+        API.get('/admin/dashboard'),
+      ]);
 
-        if (stuRes.status === 'fulfilled') {
-          setStudents(stuRes.value.data.students || []);
-        }
-        if (tchRes.status === 'fulfilled') {
-          setTeachers(tchRes.value.data.teachers || []);
-        }
-        if (statusRes.status === 'fulfilled') {
-          setDbStatus(statusRes.value.data);
-        }
-        if (adminDashRes.status === 'fulfilled' && adminDashRes.value.data?.data) {
-          const d = adminDashRes.value.data.data;
-          if (d.stats) setAdminStats(d.stats);
-          if (d.weeklyAttendance && d.weeklyAttendance.length > 0) {
-            setAttendanceData(d.weeklyAttendance);
-          }
-          if (Array.isArray(d.systemAlerts)) {
-            setSystemAlerts(d.systemAlerts);
-          }
-        }
-      } catch (err) {
-        console.error('Error fetching dashboard data:', err);
-      } finally {
-        setLoading(false);
+      if (stuRes.status === 'fulfilled') {
+        setStudents(stuRes.value.data.students || []);
       }
-    };
-
-    fetchDashboardData();
+      if (tchRes.status === 'fulfilled') {
+        setTeachers(tchRes.value.data.teachers || []);
+      }
+      if (statusRes.status === 'fulfilled') {
+        setDbStatus(statusRes.value.data);
+      }
+      if (adminDashRes.status === 'fulfilled' && adminDashRes.value.data?.data) {
+        const d = adminDashRes.value.data.data;
+        if (d.stats) setAdminStats(d.stats);
+        if (d.weeklyAttendance && d.weeklyAttendance.length > 0) {
+          setAttendanceData(d.weeklyAttendance);
+        }
+        if (Array.isArray(d.systemAlerts)) {
+          setSystemAlerts(d.systemAlerts);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching dashboard data:', err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
+
+  useRealtimeSync(
+    ['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated', 'finance_updated', 'hostel_updated'],
+    () => {
+      fetchDashboardData();
+    }
+  );
 
   return (
     <div className="space-y-8">

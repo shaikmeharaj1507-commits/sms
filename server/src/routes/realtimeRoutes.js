@@ -1,0 +1,81 @@
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { getAccessSecret } = require('../config/jwt');
+const { realtimeEmitter } = require('../utils/realtimeEvents');
+
+const router = express.Router();
+
+// GET /api/v1/realtime/stream?token=<jwt>
+router.get('/stream', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const token = req.query.token || (authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '');
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Authentication token required.' });
+    }
+
+    const decoded = jwt.verify(String(token), getAccessSecret());
+    const user = await User.findById(decoded.id).select('role email linkedStudentEmail parentApproved isActive').lean();
+    if (!user || user.isActive === false) {
+      return res.status(401).json({ success: false, message: 'User not active.' });
+    }
+
+    const userRole = String(user.role || '').toUpperCase().trim();
+    const userEmail = String(user.email || '').toLowerCase().trim();
+    const childEmail =
+      userRole === 'PARENT' && user.parentApproved !== false && user.linkedStudentEmail
+        ? String(user.linkedStudentEmail).toLowerCase().trim()
+        : '';
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    res.write(`data: ${JSON.stringify({ event: 'connected', role: userRole })}\n\n`);
+
+    const onEvent = (payload) => {
+      if (!payload) return;
+      const roleMatch =
+        payload.roles.includes('*') ||
+        payload.roles.includes(userRole) ||
+        (userRole === 'SUPER_ADMIN');
+      const emailMatch =
+        payload.emails.includes(userEmail) ||
+        (childEmail && payload.emails.includes(childEmail));
+
+      if (!roleMatch && !emailMatch) return;
+
+      // For TEACHER leave events scoped to specific assigned class teachers, enforce email match
+      if (
+        payload.event === 'leave_updated' &&
+        userRole === 'TEACHER' &&
+        !payload.emails.includes(userEmail) &&
+        Array.isArray(payload.data?.assignedTeacherEmails) &&
+        payload.data.assignedTeacherEmails.length > 0 &&
+        !payload.data.assignedTeacherEmails.includes(userEmail)
+      ) {
+        return;
+      }
+
+      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    realtimeEmitter.on('realtime_event', onEvent);
+    const keepAlive = setInterval(() => {
+      res.write(': ping\n\n');
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      realtimeEmitter.off('realtime_event', onEvent);
+    });
+  } catch (err) {
+    if (!res.headersSent) {
+      return res.status(401).json({ success: false, message: 'Invalid or expired stream token.' });
+    }
+  }
+});
+
+module.exports = router;

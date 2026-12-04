@@ -3,12 +3,15 @@ const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
 const {
   getLeaves,
+  getLeaveRecipients,
   applyForLeave,
   updateLeaveStatus,
   deleteLeave,
 } = require('../controllers/leaveController');
 
 router.use(protect);
+
+router.get('/recipients', getLeaveRecipients);
 
 router.route('/')
   .get(getLeaves)

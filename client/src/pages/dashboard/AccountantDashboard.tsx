@@ -20,6 +20,7 @@ import {
   Building2
 } from 'lucide-react';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const AccountantDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -53,6 +54,10 @@ export const AccountantDashboard: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useRealtimeSync(['finance_updated', 'student_updated'], () => {
+    fetchDashboardData();
+  });
 
   useEffect(() => {
     fetchDashboardData();

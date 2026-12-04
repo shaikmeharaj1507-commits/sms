@@ -25,6 +25,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const ParentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -215,6 +216,13 @@ export const ParentDashboard: React.FC = () => {
       clearInterval(timer);
     };
   }, [user?._id]);
+
+  useRealtimeSync(
+    ['student_updated', 'notice_updated', 'event_updated', 'finance_updated', 'hostel_updated', 'leave_updated', 'allocation_updated'],
+    () => {
+      fetchChildPortalData(true);
+    }
+  );
 
   const handleSendQuickReply = async (e: React.FormEvent) => {
     e.preventDefault();

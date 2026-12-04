@@ -25,6 +25,7 @@ import {
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const PrincipalDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -64,6 +65,13 @@ export const PrincipalDashboard: React.FC = () => {
   useEffect(() => {
     fetchDashboard();
   }, [fetchDashboard]);
+
+  useRealtimeSync(
+    ['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated', 'finance_updated', 'hostel_updated'],
+    () => {
+      fetchDashboard(true);
+    }
+  );
 
   const handleLeaveDecision = async (leaveId: string, status: 'APPROVED' | 'REJECTED') => {
     setProcessingLeaveId(leaveId);

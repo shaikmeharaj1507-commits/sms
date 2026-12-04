@@ -1,5 +1,14 @@
 const mongoose = require('mongoose');
 const Notice = require('../models/Notice');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
+
+const audienceToRoles = (audience) => {
+  const val = String(audience || '').toLowerCase();
+  if (val.includes('parent') && !val.includes('all')) return ['PARENT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN', 'SUPER_ADMIN'];
+  if (val.includes('faculty') && !val.includes('student') && !val.includes('all')) return ['TEACHER', 'WARDEN', 'LIBRARIAN', 'ACCOUNTANT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN', 'SUPER_ADMIN'];
+  if (val.includes('student') && !val.includes('faculty') && !val.includes('all')) return ['STUDENT', 'PARENT', 'PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN', 'SUPER_ADMIN'];
+  return ['*'];
+};
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -69,6 +78,11 @@ exports.createNotice = async (req, res, next) => {
       message: `Circular successfully posted for ${noticeDate}.`,
       notice,
     });
+    emitRealtimeEvent({
+      event: 'notice_updated',
+      roles: audienceToRoles(notice.audience),
+      data: { noticeId: notice._id, date: notice.date },
+    });
   } catch (error) {
     next(error);
   }
@@ -95,6 +109,12 @@ exports.updateNotice = async (req, res, next) => {
     if (date !== undefined && String(date).trim()) notice.date = String(date).trim();
 
     await notice.save();
+
+    emitRealtimeEvent({
+      event: 'notice_updated',
+      roles: audienceToRoles(notice.audience),
+      data: { noticeId: notice._id, date: notice.date },
+    });
 
     res.status(200).json({
       success: true,

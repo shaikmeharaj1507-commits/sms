@@ -57,6 +57,45 @@ const leaveRequestSchema = new mongoose.Schema({
     default: 'N/A',
     trim: true,
   },
+  targetRoles: {
+    type: [String],
+    default: ['PRINCIPAL', 'INSTITUTION_ADMIN'],
+  },
+  targetLabel: {
+    type: String,
+    default: 'Principal & Institution Admin',
+    trim: true,
+  },
+  assignedTeacherEmail: {
+    type: String,
+    default: '',
+    lowercase: true,
+    trim: true,
+  },
+  assignedTeacherEmails: {
+    type: [String],
+    default: [],
+  },
+  assignedTeacherName: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  studentType: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  gradeClass: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  section: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   status: {
     type: String,
     enum: ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCELLED'],

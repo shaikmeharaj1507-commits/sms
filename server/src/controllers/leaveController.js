@@ -1,5 +1,8 @@
 const mongoose = require('mongoose');
 const LeaveRequest = require('../models/LeaveRequest');
+const TeacherAllocation = require('../models/TeacherAllocation');
+const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -12,39 +15,334 @@ const checkDbConnection = (res) => {
   return true;
 };
 
-// Get leave requests
-exports.getLeaves = async (req, res, next) => {
+const normalizeGrade = (val) =>
+  String(val || '')
+    .toLowerCase()
+    .replace(/^(grade|class)\s+/i, '')
+    .replace(/-[a-z0-9]+$/i, '')
+    .trim();
+
+const normalizeSection = (val) =>
+  String(val || '')
+    .toLowerCase()
+    .replace(/^section\s+/i, '')
+    .trim();
+
+const findClassTeachersForStudent = async (student) => {
+  if (!student || !student.gradeClass) return [];
+  const stuGrade = normalizeGrade(student.gradeClass);
+  const stuSection = normalizeSection(student.section);
+
+  const allocations = await TeacherAllocation.find().lean();
+  const gradeMatches = allocations.filter((a) => normalizeGrade(a.className) === stuGrade);
+  const exactMatches = stuSection
+    ? gradeMatches.filter((a) => !a.section || normalizeSection(a.section) === stuSection)
+    : gradeMatches;
+
+  const chosen = exactMatches.length > 0 ? exactMatches : gradeMatches;
+  const seen = new Map();
+  for (const a of chosen) {
+    const email = String(a.teacherEmail || '').toLowerCase().trim();
+    if (!email) continue;
+    if (!seen.has(email)) {
+      seen.set(email, {
+        teacherEmail: email,
+        teacherName: a.teacherName || 'Class Teacher',
+        subject: a.subject || 'General',
+        className: a.className,
+        section: a.section,
+      });
+    }
+  }
+  return Array.from(seen.values());
+};
+
+const canUserReviewLeave = async (user, leave) => {
+  const userRole = String(user?.role || '').toUpperCase().trim();
+  const userEmail = String(user?.email || '').toLowerCase().trim();
+  const targets = Array.isArray(leave.targetRoles) && leave.targetRoles.length > 0
+    ? leave.targetRoles.map((r) => String(r).toUpperCase().trim())
+    : null;
+
+  if (userRole === 'SUPER_ADMIN') return true;
+
+  if (userRole === 'PRINCIPAL') {
+    return !targets || targets.includes('PRINCIPAL');
+  }
+
+  if (userRole === 'INSTITUTION_ADMIN' || userRole === 'ADMIN') {
+    if (!targets) return leave.role !== 'STUDENT';
+    return targets.includes('INSTITUTION_ADMIN') || targets.includes('ADMIN');
+  }
+
+  if (userRole === 'WARDEN') {
+    return leave.role === 'STUDENT' && (!targets || targets.includes('WARDEN')) && leave.studentType === 'Hostel';
+  }
+
+  if (userRole === 'TEACHER') {
+    if (leave.role !== 'STUDENT' || !targets || !targets.includes('TEACHER')) return false;
+    const assignedList = Array.isArray(leave.assignedTeacherEmails)
+      ? leave.assignedTeacherEmails.map((e) => String(e).toLowerCase().trim())
+      : [];
+    if (leave.assignedTeacherEmail && String(leave.assignedTeacherEmail).toLowerCase().trim() === userEmail) {
+      return true;
+    }
+    if (assignedList.includes(userEmail)) {
+      return true;
+    }
+    // Fallback if no explicit email was stored on the request: match teacher allocations for that student's class
+    if (!leave.assignedTeacherEmail && assignedList.length === 0 && leave.gradeClass) {
+      const myAllocations = await TeacherAllocation.find({
+        teacherEmail: { $regex: `^${userEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+      }).lean();
+      const lGrade = normalizeGrade(leave.gradeClass);
+      const lSec = normalizeSection(leave.section);
+      return myAllocations.some(
+        (a) =>
+          normalizeGrade(a.className) === lGrade &&
+          (!lSec || !a.section || normalizeSection(a.section) === lSec)
+      );
+    }
+    return false;
+  }
+
+  return false;
+};
+
+// Get permitted leave submission recipients for current user role
+exports.getLeaveRecipients = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const userRole = req.user?.role;
-    const userEmail = req.user?.email;
-    const { email } = req.query;
+    const userRole = String(req.user?.role || '').toUpperCase().trim();
 
-    const filter = {};
+    if (userRole === 'STUDENT') {
+      const { student } = await resolveStudentForUser(req.user);
+      const studentType = student?.studentType === 'Hostel' ? 'Hostel' : 'Day Scholar';
 
-    // Teachers and Students only see their own leaves unless Admin/Principal
-    const isAdminOrPrincipal = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(userRole);
+      if (studentType === 'Hostel') {
+        return res.status(200).json({
+          success: true,
+          applicantRole: 'STUDENT',
+          studentType: 'Hostel',
+          gradeClass: student?.gradeClass || '',
+          section: student?.section || '',
+          classTeachers: [],
+          options: [
+            {
+              key: 'WARDEN_AND_PRINCIPAL',
+              label: 'Hostel Warden & Principal',
+              targetRoles: ['WARDEN', 'PRINCIPAL'],
+            },
+            {
+              key: 'WARDEN',
+              label: 'Hostel Warden Only',
+              targetRoles: ['WARDEN'],
+            },
+            {
+              key: 'PRINCIPAL',
+              label: 'Principal Only',
+              targetRoles: ['PRINCIPAL'],
+            },
+          ],
+        });
+      }
 
-    if (!isAdminOrPrincipal) {
-      filter.applicantEmail = (userEmail || email || '').toLowerCase().trim();
-    } else if (email) {
-      filter.applicantEmail = email.toLowerCase().trim();
+      const classTeachers = await findClassTeachersForStudent(student);
+      const teacherNames = classTeachers.map((t) => t.teacherName).join(', ');
+      const teacherSuffix = teacherNames ? ` (${teacherNames})` : '';
+
+      return res.status(200).json({
+        success: true,
+        applicantRole: 'STUDENT',
+        studentType: 'Day Scholar',
+        gradeClass: student?.gradeClass || '',
+        section: student?.section || '',
+        classTeachers,
+        options: [
+          {
+            key: 'TEACHER_AND_PRINCIPAL',
+            label: `Respective Class Teacher${teacherSuffix} & Principal`,
+            targetRoles: ['TEACHER', 'PRINCIPAL'],
+          },
+          {
+            key: 'TEACHER',
+            label: `Respective Class Teacher${teacherSuffix}`,
+            targetRoles: ['TEACHER'],
+          },
+          {
+            key: 'PRINCIPAL',
+            label: 'Principal Only',
+            targetRoles: ['PRINCIPAL'],
+          },
+        ],
+      });
     }
 
-    const leaves = await LeaveRequest.find(filter).sort({ createdAt: -1 });
+    if (userRole === 'TEACHER') {
+      return res.status(200).json({
+        success: true,
+        applicantRole: 'TEACHER',
+        options: [
+          {
+            key: 'PRINCIPAL_AND_ADMIN',
+            label: 'Principal & Institution Admin',
+            targetRoles: ['PRINCIPAL', 'INSTITUTION_ADMIN'],
+          },
+          {
+            key: 'PRINCIPAL',
+            label: 'Principal Only',
+            targetRoles: ['PRINCIPAL'],
+          },
+          {
+            key: 'INSTITUTION_ADMIN',
+            label: 'Institution Admin Only',
+            targetRoles: ['INSTITUTION_ADMIN'],
+          },
+        ],
+      });
+    }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      count: leaves.length,
-      leaves,
+      applicantRole: userRole,
+      options: [
+        {
+          key: 'PRINCIPAL_AND_ADMIN',
+          label: 'Principal & Institution Admin',
+          targetRoles: ['PRINCIPAL', 'INSTITUTION_ADMIN'],
+        },
+        {
+          key: 'PRINCIPAL',
+          label: 'Principal Only',
+          targetRoles: ['PRINCIPAL'],
+        },
+      ],
     });
   } catch (error) {
     next(error);
   }
 };
 
-// Apply for leave (Teacher, Student, or Staff)
+// Get strictly role-scoped leave requests
+exports.getLeaves = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+
+    const userRole = String(req.user?.role || '').toUpperCase().trim();
+    const userEmail = String(req.user?.email || '').toLowerCase().trim();
+    const { email } = req.query;
+
+    if (userRole === 'PARENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (awaitingApproval || !student?.email) {
+        return res.status(200).json({ success: true, count: 0, leaves: [] });
+      }
+      const childLeaves = await LeaveRequest.find({ applicantEmail: student.email.toLowerCase().trim() }).sort({ createdAt: -1 });
+      return res.status(200).json({ success: true, count: childLeaves.length, leaves: childLeaves });
+    }
+
+    if (userRole === 'STUDENT') {
+      const myLeaves = await LeaveRequest.find({ applicantEmail: userEmail }).sort({ createdAt: -1 });
+      return res.status(200).json({ success: true, count: myLeaves.length, leaves: myLeaves });
+    }
+
+    if (userRole === 'SUPER_ADMIN') {
+      const filter = email ? { applicantEmail: String(email).toLowerCase().trim() } : {};
+      const allLeaves = await LeaveRequest.find(filter).sort({ createdAt: -1 });
+      return res.status(200).json({ success: true, count: allLeaves.length, leaves: allLeaves });
+    }
+
+    if (userRole === 'PRINCIPAL') {
+      const filter = {
+        $or: [
+          { applicantEmail: userEmail },
+          { targetRoles: 'PRINCIPAL' },
+          { targetRoles: { $exists: false } },
+          { targetRoles: { $size: 0 } },
+        ],
+      };
+      const leaves = await LeaveRequest.find(filter).sort({ createdAt: -1 });
+      return res.status(200).json({ success: true, count: leaves.length, leaves });
+    }
+
+    if (userRole === 'INSTITUTION_ADMIN' || userRole === 'ADMIN') {
+      const filter = {
+        $or: [
+          { applicantEmail: userEmail },
+          { targetRoles: { $in: ['INSTITUTION_ADMIN', 'ADMIN'] } },
+          { role: { $ne: 'STUDENT' }, targetRoles: { $exists: false } },
+          { role: { $ne: 'STUDENT' }, targetRoles: { $size: 0 } },
+        ],
+      };
+      const leaves = await LeaveRequest.find(filter).sort({ createdAt: -1 });
+      return res.status(200).json({ success: true, count: leaves.length, leaves });
+    }
+
+    if (userRole === 'WARDEN') {
+      const filter = {
+        $or: [
+          { applicantEmail: userEmail },
+          { role: 'STUDENT', studentType: 'Hostel', targetRoles: 'WARDEN' },
+        ],
+      };
+      const leaves = await LeaveRequest.find(filter).sort({ createdAt: -1 });
+      return res.status(200).json({ success: true, count: leaves.length, leaves });
+    }
+
+    if (userRole === 'TEACHER') {
+      const myAllocations = await TeacherAllocation.find({
+        teacherEmail: { $regex: `^${userEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+      }).lean();
+
+      const candidateLeaves = await LeaveRequest.find({
+        $or: [
+          { applicantEmail: userEmail },
+          { role: 'STUDENT', targetRoles: 'TEACHER' },
+        ],
+      }).sort({ createdAt: -1 });
+
+      const scopedLeaves = candidateLeaves.filter((l) => {
+        if (String(l.applicantEmail || '').toLowerCase().trim() === userEmail) return true;
+        if (l.role !== 'STUDENT') return false;
+        const assignedList = Array.isArray(l.assignedTeacherEmails)
+          ? l.assignedTeacherEmails.map((e) => String(e).toLowerCase().trim())
+          : [];
+        if (l.assignedTeacherEmail && String(l.assignedTeacherEmail).toLowerCase().trim() === userEmail) {
+          return true;
+        }
+        if (assignedList.includes(userEmail)) {
+          return true;
+        }
+        // Only fallback by class allocation if request was not pinned to other explicit teacher(s)
+        if (!l.assignedTeacherEmail && assignedList.length === 0 && l.gradeClass) {
+          const lGrade = normalizeGrade(l.gradeClass);
+          const lSec = normalizeSection(l.section);
+          return myAllocations.some(
+            (a) =>
+              normalizeGrade(a.className) === lGrade &&
+              (!lSec || !a.section || normalizeSection(a.section) === lSec)
+          );
+        }
+        return false;
+      });
+
+      return res.status(200).json({ success: true, count: scopedLeaves.length, leaves: scopedLeaves });
+    }
+
+    // Any other staff role (Accountant, Librarian) sees only their own leaves
+    const ownLeaves = await LeaveRequest.find({ applicantEmail: userEmail }).sort({ createdAt: -1 });
+    res.status(200).json({
+      success: true,
+      count: ownLeaves.length,
+      leaves: ownLeaves,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Apply for leave with strict server-enforced recipient routing
 exports.applyForLeave = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
@@ -55,6 +353,8 @@ exports.applyForLeave = async (req, res, next) => {
       toDate,
       reason,
       substitute = 'N/A',
+      recipientKey,
+      selectedTeacherEmail,
       applicantName: reqName,
       applicantEmail: reqEmail,
     } = req.body;
@@ -67,8 +367,8 @@ exports.applyForLeave = async (req, res, next) => {
     }
 
     const applicantEmail = (req.user?.email || reqEmail || '').toLowerCase().trim();
-    const applicantName = req.user?.name || reqName || 'Faculty Member';
-    const role = req.user?.role || 'TEACHER';
+    const applicantName = req.user?.name || reqName || 'Applicant';
+    const role = String(req.user?.role || 'TEACHER').toUpperCase().trim();
 
     if (!applicantEmail) {
       return res.status(400).json({
@@ -77,7 +377,86 @@ exports.applyForLeave = async (req, res, next) => {
       });
     }
 
-    // Calculate days
+    // Enforce recipient rules by applicant role & student residency
+    let targetRoles = ['PRINCIPAL', 'INSTITUTION_ADMIN'];
+    let targetLabel = 'Principal & Institution Admin';
+    let assignedTeacherEmail = '';
+    let assignedTeacherEmails = [];
+    let assignedTeacherName = '';
+    let studentType = '';
+    let gradeClass = '';
+    let section = '';
+
+    if (role === 'STUDENT') {
+      const { student } = await resolveStudentForUser(req.user);
+      studentType = student?.studentType === 'Hostel' ? 'Hostel' : 'Day Scholar';
+      gradeClass = student?.gradeClass || '';
+      section = student?.section || '';
+
+      if (studentType === 'Hostel') {
+        if (recipientKey === 'WARDEN') {
+          targetRoles = ['WARDEN'];
+          targetLabel = 'Hostel Warden Only';
+        } else if (recipientKey === 'PRINCIPAL') {
+          targetRoles = ['PRINCIPAL'];
+          targetLabel = 'Principal Only';
+        } else {
+          targetRoles = ['WARDEN', 'PRINCIPAL'];
+          targetLabel = 'Hostel Warden & Principal';
+        }
+      } else {
+        const classTeachers = await findClassTeachersForStudent(student);
+        const normalizedPick = selectedTeacherEmail ? String(selectedTeacherEmail).toLowerCase().trim() : '';
+        const matchedPicked = normalizedPick
+          ? classTeachers.find((t) => t.teacherEmail === normalizedPick)
+          : null;
+
+        if (matchedPicked) {
+          assignedTeacherEmail = matchedPicked.teacherEmail;
+          assignedTeacherEmails = [matchedPicked.teacherEmail];
+          assignedTeacherName = matchedPicked.teacherName;
+        } else {
+          assignedTeacherEmails = classTeachers.map((t) => t.teacherEmail);
+          assignedTeacherEmail = assignedTeacherEmails[0] || '';
+          assignedTeacherName = classTeachers.map((t) => t.teacherName).join(', ');
+        }
+
+        const teacherLabelPart = assignedTeacherName ? `Class Teacher (${assignedTeacherName})` : 'Class Teacher';
+
+        if (recipientKey === 'TEACHER') {
+          targetRoles = ['TEACHER'];
+          targetLabel = teacherLabelPart;
+        } else if (recipientKey === 'PRINCIPAL') {
+          targetRoles = ['PRINCIPAL'];
+          targetLabel = 'Principal Only';
+          assignedTeacherEmail = '';
+          assignedTeacherEmails = [];
+        } else {
+          targetRoles = ['TEACHER', 'PRINCIPAL'];
+          targetLabel = `${teacherLabelPart} & Principal`;
+        }
+      }
+    } else if (role === 'TEACHER') {
+      if (recipientKey === 'PRINCIPAL') {
+        targetRoles = ['PRINCIPAL'];
+        targetLabel = 'Principal Only';
+      } else if (recipientKey === 'INSTITUTION_ADMIN') {
+        targetRoles = ['INSTITUTION_ADMIN'];
+        targetLabel = 'Institution Admin Only';
+      } else {
+        targetRoles = ['PRINCIPAL', 'INSTITUTION_ADMIN'];
+        targetLabel = 'Principal & Institution Admin';
+      }
+    } else {
+      if (recipientKey === 'PRINCIPAL') {
+        targetRoles = ['PRINCIPAL'];
+        targetLabel = 'Principal Only';
+      } else {
+        targetRoles = ['PRINCIPAL', 'INSTITUTION_ADMIN'];
+        targetLabel = 'Principal & Institution Admin';
+      }
+    }
+
     const start = new Date(fromDate);
     const end = new Date(toDate);
     const diffTime = Math.abs(end - start);
@@ -85,7 +464,7 @@ exports.applyForLeave = async (req, res, next) => {
     const days = isNaN(diffDays) || diffDays < 1 ? 1 : diffDays;
 
     const count = await LeaveRequest.countDocuments();
-    const leaveId = `LV-${301 + count}`;
+    const leaveId = `LV-${301 + count}-${Date.now().toString().slice(-3)}`;
 
     const leave = await LeaveRequest.create({
       leaveId,
@@ -98,12 +477,32 @@ exports.applyForLeave = async (req, res, next) => {
       days,
       reason: reason.trim(),
       substitute: substitute.trim() || 'N/A',
+      targetRoles,
+      targetLabel,
+      assignedTeacherEmail,
+      assignedTeacherEmails,
+      assignedTeacherName,
+      studentType,
+      gradeClass,
+      section,
       status: 'PENDING_APPROVAL',
+    });
+
+    emitRealtimeEvent({
+      event: 'leave_updated',
+      roles: [...targetRoles, 'SUPER_ADMIN'],
+      emails: [applicantEmail, ...assignedTeacherEmails],
+      data: {
+        leaveId: leave.leaveId,
+        targetRoles,
+        assignedTeacherEmails,
+        status: leave.status,
+      },
     });
 
     res.status(201).json({
       success: true,
-      message: 'Leave application submitted successfully for Principal / Admin review.',
+      message: `Leave application submitted to ${targetLabel}.`,
       leave,
     });
   } catch (error) {
@@ -136,42 +535,49 @@ exports.updateLeaveStatus = async (req, res, next) => {
       });
     }
 
-    const userRole = req.user?.role;
-    const isPrincipalOrAdmin = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(userRole);
+    const userRole = String(req.user?.role || '').toUpperCase().trim();
+    const isPermittedReviewer = await canUserReviewLeave(req.user, existingLeave);
 
-    // Only Principal or Admins can approve or reject
-    if (['APPROVED', 'REJECTED'].includes(status) && !isPrincipalOrAdmin) {
+    if (['APPROVED', 'REJECTED'].includes(status) && !isPermittedReviewer) {
       return res.status(403).json({
         success: false,
-        message: 'Only the Principal or Institution Admin has permission to approve or reject leave applications.',
+        message: 'Only the assigned recipient authority (Principal / Admin / Assigned Teacher / Hostel Warden) can decide this leave request.',
       });
     }
 
-    // Cancellation can be done by Principal/Admin or the applicant who submitted the request
-    if (status === 'CANCELLED' && !isPrincipalOrAdmin && existingLeave.applicantEmail !== req.user?.email) {
+    if (status === 'CANCELLED' && !isPermittedReviewer && existingLeave.applicantEmail !== req.user?.email) {
       return res.status(403).json({
         success: false,
         message: 'You are only authorized to cancel your own leave requests.',
       });
     }
 
+    const roleDisplay =
+      userRole === 'PRINCIPAL'
+        ? 'Principal'
+        : userRole === 'WARDEN'
+        ? 'Hostel Warden'
+        : userRole === 'TEACHER'
+        ? 'Class Teacher'
+        : 'Admin';
+
     let reviewerName = null;
     let decisionBy = null;
     let cancelledBy = null;
 
     if (status === 'CANCELLED') {
-      if (!isPrincipalOrAdmin || existingLeave.applicantEmail === req.user?.email) {
+      if (!isPermittedReviewer || existingLeave.applicantEmail === req.user?.email) {
         cancelledBy = `${req.user?.name || 'Applicant'} (Applicant)`;
         reviewerName = null;
         decisionBy = null;
       } else {
-        cancelledBy = `${req.user?.name || 'Administrator'} (${req.user?.role === 'PRINCIPAL' ? 'Principal' : 'Admin'})`;
+        cancelledBy = `${req.user?.name || roleDisplay} (${roleDisplay})`;
         reviewerName = cancelledBy;
-        decisionBy = req.user?.role === 'PRINCIPAL' ? 'Principal' : 'Admin';
+        decisionBy = roleDisplay;
       }
     } else if (['APPROVED', 'REJECTED'].includes(status)) {
-      reviewerName = `${req.user?.name || 'Administrator'} (${req.user?.role === 'PRINCIPAL' ? 'Principal' : 'Admin'})`;
-      decisionBy = req.user?.role === 'PRINCIPAL' ? 'Principal' : 'Admin';
+      reviewerName = `${req.user?.name || roleDisplay} (${roleDisplay})`;
+      decisionBy = roleDisplay;
       cancelledBy = null;
     }
 
@@ -186,7 +592,19 @@ exports.updateLeaveStatus = async (req, res, next) => {
     await existingLeave.save();
 
     const decisionText = status === 'APPROVED' ? 'approved' : status === 'REJECTED' ? 'rejected' : status === 'CANCELLED' ? 'cancelled' : 'updated';
-    const actedBy = cancelledBy || reviewerName || 'Principal Office';
+    const actedBy = cancelledBy || reviewerName || roleDisplay;
+
+    emitRealtimeEvent({
+      event: 'leave_updated',
+      roles: [...(existingLeave.targetRoles || []), 'SUPER_ADMIN'],
+      emails: [existingLeave.applicantEmail, ...(existingLeave.assignedTeacherEmails || [])],
+      data: {
+        leaveId: existingLeave.leaveId,
+        targetRoles: existingLeave.targetRoles || [],
+        assignedTeacherEmails: existingLeave.assignedTeacherEmails || [],
+        status: existingLeave.status,
+      },
+    });
 
     res.status(200).json({
       success: true,
@@ -206,13 +624,27 @@ exports.deleteLeave = async (req, res, next) => {
     const { id } = req.params;
     const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { leaveId: id };
 
-    const leave = await LeaveRequest.findOneAndDelete(query);
+    const leave = await LeaveRequest.findOne(query);
     if (!leave) {
       return res.status(404).json({
         success: false,
         message: 'Leave request not found.',
       });
     }
+
+    const userEmail = String(req.user?.email || '').toLowerCase().trim();
+    const isPermitted = (await canUserReviewLeave(req.user, leave)) || leave.applicantEmail === userEmail;
+    if (!isPermitted) {
+      return res.status(403).json({ success: false, message: 'Not authorized to remove this leave request.' });
+    }
+
+    await LeaveRequest.findByIdAndDelete(leave._id);
+    emitRealtimeEvent({
+      event: 'leave_updated',
+      roles: [...(leave.targetRoles || []), 'SUPER_ADMIN'],
+      emails: [leave.applicantEmail, ...(leave.assignedTeacherEmails || [])],
+      data: { leaveId: leave.leaveId, deleted: true },
+    });
 
     res.status(200).json({
       success: true,
@@ -222,4 +654,3 @@ exports.deleteLeave = async (req, res, next) => {
     next(error);
   }
 };
-

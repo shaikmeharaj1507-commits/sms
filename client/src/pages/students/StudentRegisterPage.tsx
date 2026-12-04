@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
-import { ArrowLeft, CheckCircle2, User, Mail, Phone, BookOpen, MapPin, Bus, Home, Save, AlertCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, User, Mail, Phone, BookOpen, MapPin, Bus, Home, Save, AlertCircle, Lock, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 
@@ -9,10 +9,13 @@ export const StudentRegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [studentPassword, setStudentPassword] = useState('');
   const [gradeClass, setGradeClass] = useState('');
-  const [section, setSection] = useState('');
+  const [section, setSection] = useState('A');
   const [rollNo, setRollNo] = useState('');
   const [parentName, setParentName] = useState('');
+  const [parentEmail, setParentEmail] = useState('');
+  const [parentPassword, setParentPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [studentType, setStudentType] = useState<'Day Scholar' | 'Hostel'>('Day Scholar');
@@ -53,14 +56,28 @@ export const StudentRegisterPage: React.FC = () => {
     setSubmitting(true);
     setError('');
 
+    if (studentPassword && studentPassword.trim().length < 6) {
+      setError('Student portal password must be at least 6 characters.');
+      setSubmitting(false);
+      return;
+    }
+    if (parentEmail.trim() && (!parentPassword || parentPassword.trim().length < 6)) {
+      setError('Please enter a Parent portal password (minimum 6 characters) for the linked Parent account.');
+      setSubmitting(false);
+      return;
+    }
+
     try {
       await API.post('/students', {
         name: name.trim(),
         email: email.trim().toLowerCase(),
+        studentPassword: studentPassword.trim(),
         gradeClass: gradeClass.trim(),
-        section: section.replace(/^Section\s+/i, '').trim(),
+        section: section.replace(/^Section\s+/i, '').trim() || 'A',
         rollNo: rollNo.trim(),
         parentName: parentName.trim(),
+        parentEmail: parentEmail.trim().toLowerCase(),
+        parentPassword: parentPassword.trim(),
         phone: phone.trim(),
         address: address.trim(),
         studentType,
@@ -235,6 +252,68 @@ export const StudentRegisterPage: React.FC = () => {
                   onChange={(e) => setAddress(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white"
                 />
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200/80 space-y-4">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-700" />
+              <div>
+                <p className="text-xs font-black text-emerald-950">Student & Parent Portal Login Credentials</p>
+                <p className="text-[11px] text-emerald-800">
+                  Only the specified student and parent email/password credentials will be authorized to access their respective portals.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Student Portal Password *</label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    placeholder="Min 6 characters"
+                    value={studentPassword}
+                    onChange={(e) => setStudentPassword(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Parent Login Email</label>
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="email"
+                    placeholder="parent@email.com"
+                    value={parentEmail}
+                    onChange={(e) => setParentEmail(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Parent Portal Password {parentEmail.trim() ? '*' : '(Optional)'}
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="password"
+                    required={Boolean(parentEmail.trim())}
+                    minLength={6}
+                    placeholder="Min 6 characters"
+                    value={parentPassword}
+                    onChange={(e) => setParentPassword(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                  />
+                </div>
               </div>
             </div>
           </div>

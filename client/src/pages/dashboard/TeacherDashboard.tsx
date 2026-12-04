@@ -19,6 +19,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const TeacherDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -30,47 +31,53 @@ export const TeacherDashboard: React.FC = () => {
   const [allocationsCount, setAllocationsCount] = useState<number>(0);
   const [approvedLeaves, setApprovedLeaves] = useState<any[]>([]);
   const [pendingLeavesCount, setPendingLeavesCount] = useState<number>(0);
+  const [assignedStudentLeavesCount, setAssignedStudentLeavesCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchTeacherPortalData = async () => {
-      setLoading(true);
-      try {
-        const [stuRes, timeRes, asgRes, allocRes, leaveRes] = await Promise.allSettled([
-          API.get('/students'),
-          API.get('/timetable'),
-          API.get('/assignments'),
-          API.get('/allocations'),
-          API.get('/leaves'),
-        ]);
+  const fetchTeacherPortalData = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const [stuRes, timeRes, asgRes, allocRes, leaveRes] = await Promise.allSettled([
+        API.get('/students'),
+        API.get('/timetable'),
+        API.get('/assignments'),
+        API.get('/allocations'),
+        API.get('/leaves'),
+      ]);
 
-        if (stuRes.status === 'fulfilled') {
-          setStudentCount(stuRes.value.data.count || stuRes.value.data.students?.length || 0);
-        }
-        if (timeRes.status === 'fulfilled') {
-          setTimetableSlots(timeRes.value.data.timetable || []);
-        }
-        if (asgRes.status === 'fulfilled') {
-          setAssignmentsCount(asgRes.value.data.count || asgRes.value.data.assignments?.length || 0);
-        }
-        if (allocRes.status === 'fulfilled') {
-          const list = allocRes.value.data.allocations || [];
-          const my = user?.email ? list.filter((a: any) => a.teacherEmail?.toLowerCase() === user.email.toLowerCase()) : list;
-          setAllocationsCount(my.length);
-        }
-        if (leaveRes.status === 'fulfilled') {
-          const allLeaves = leaveRes.value.data.leaves || [];
-          const approved = allLeaves.filter((l: any) => l.status === 'APPROVED');
-          const pending = allLeaves.filter((l: any) => l.status === 'PENDING_APPROVAL');
-          setApprovedLeaves(approved);
-          setPendingLeavesCount(pending.length);
-        }
-      } catch (err) {
-        console.error('Error fetching teacher stats:', err);
-      } finally {
-        setLoading(false);
+      if (stuRes.status === 'fulfilled') {
+        setStudentCount(stuRes.value.data.count || stuRes.value.data.students?.length || 0);
       }
-    };
+      if (timeRes.status === 'fulfilled') {
+        setTimetableSlots(timeRes.value.data.timetable || []);
+      }
+      if (asgRes.status === 'fulfilled') {
+        setAssignmentsCount(asgRes.value.data.count || asgRes.value.data.assignments?.length || 0);
+      }
+      if (allocRes.status === 'fulfilled') {
+        const list = allocRes.value.data.allocations || [];
+        const my = user?.email ? list.filter((a: any) => a.teacherEmail?.toLowerCase() === user.email.toLowerCase()) : list;
+        setAllocationsCount(my.length);
+      }
+      if (leaveRes.status === 'fulfilled') {
+        const allLeaves = leaveRes.value.data.leaves || [];
+        const myEmail = (user?.email || '').toLowerCase().trim();
+        const ownLeaves = allLeaves.filter((l: any) => String(l.applicantEmail || '').toLowerCase().trim() === myEmail);
+        const studentPending = allLeaves.filter((l: any) => l.role === 'STUDENT' && l.status === 'PENDING_APPROVAL');
+        const approved = ownLeaves.filter((l: any) => l.status === 'APPROVED');
+        const pending = ownLeaves.filter((l: any) => l.status === 'PENDING_APPROVAL');
+        setApprovedLeaves(approved);
+        setPendingLeavesCount(pending.length);
+        setAssignedStudentLeavesCount(studentPending.length);
+      }
+    } catch (err) {
+      console.error('Error fetching teacher stats:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.email]);
+
+  useEffect(() => {
     fetchTeacherPortalData();
     const handleSync = () => fetchTeacherPortalData();
     window.addEventListener('eduos_notices_updated', handleSync);
@@ -83,7 +90,11 @@ export const TeacherDashboard: React.FC = () => {
       window.removeEventListener('eduos_academics_updated', handleSync);
       window.removeEventListener('focus', handleSync);
     };
-  }, [user?.email]);
+  }, [fetchTeacherPortalData]);
+
+  useRealtimeSync(['leave_updated', 'student_updated', 'notice_updated', 'event_updated', 'allocation_updated'], () => {
+    fetchTeacherPortalData();
+  });
 
   const teacherName = user?.name || 'Faculty Member';
 
@@ -253,7 +264,7 @@ export const TeacherDashboard: React.FC = () => {
             </PillButton>
           }
         >
-          {approvedLeaves.length === 0 && pendingLeavesCount === 0 ? (
+          {approvedLeaves.length === 0 && pendingLeavesCount === 0 && assignedStudentLeavesCount === 0 ? (
             <div className="py-6 text-center text-xs text-slate-500 space-y-1">
               <CalendarCheck className="w-8 h-8 text-slate-300 mx-auto mb-1" />
               <p className="font-semibold text-slate-700">No active leave requests.</p>
@@ -261,6 +272,20 @@ export const TeacherDashboard: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-3">
+              {assignedStudentLeavesCount > 0 && (
+                <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                    <span className="font-bold text-blue-900">
+                      {assignedStudentLeavesCount} Day Scholar Student Leave(s) Assigned to You
+                    </span>
+                  </div>
+                  <PillButton variant="outline" size="sm" onClick={() => navigate('/leave/requests')}>
+                    Review Requests
+                  </PillButton>
+                </div>
+              )}
+
               {pendingLeavesCount > 0 && (
                 <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">

@@ -9,6 +9,7 @@ const HostelMess = require('../models/HostelMess');
 const HostelAnnouncement = require('../models/HostelAnnouncement');
 const HostelReport = require('../models/HostelReport');
 const Student = require('../models/Student');
+const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -232,6 +233,13 @@ exports.allocateResident = async (req, res, next) => {
       { rollNo: studentRoll.trim() },
       { studentType: 'Hostel', hostelBlock: blockName.trim(), hostelRoom: roomNo.trim() }
     ).catch(() => {});
+
+    emitRealtimeEvent({
+      event: 'hostel_updated',
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'WARDEN'],
+      emails: resolvedEmail ? [resolvedEmail, matchedStudent?.parentEmail] : [],
+      data: { allocationId: allocation._id },
+    });
 
     res.status(201).json({
       success: true,
