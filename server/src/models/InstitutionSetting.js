@@ -21,6 +21,7 @@ const institutionSettingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    hostelName: { type: String, default: '' },
     affiliation: {
       type: String,
       default: '',
@@ -130,3 +131,4 @@ const institutionSettingSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model('InstitutionSetting', institutionSettingSchema);
+

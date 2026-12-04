@@ -1056,7 +1056,12 @@ exports.getAnnouncements = async (req, res, next) => {
     if (!isWarden(req)) {
       const { student, awaitingApproval } = await resolveResident(req);
       if (!student || awaitingApproval) return res.status(200).json({ success: true, count: 0, data: [], announcements: [] });
-      const blockName = student.hostelBlock || student.blockName || '';
+      const allocation = await HostelAllocation.findOne({
+        status: 'ACTIVE_RESIDENT',
+        $or: [{ studentId: student._id }, { studentRoll: student.studentId }],
+      });
+      if (!allocation) return res.status(200).json({ success: true, count: 0, data: [], announcements: [] });
+      const blockName = allocation.blockName;
       query.targetAudience = { $in: ['ALL_RESIDENTS', 'All Hostel Blocks', blockName] };
     }
     const announcements = await HostelAnnouncement.find(query).sort({ isPinned: -1, createdAt: -1 });
@@ -1092,7 +1097,7 @@ exports.deleteAnnouncement = async (req, res, next) => {
 // -------------------------------------------------------------
 // 10. REPORTS & EXPORTS
 // -------------------------------------------------------------
-const computeHostelReportStats = async () => {
+const computeHostelReportStats = async (blockFilter = 'ALL') => {
   const [residents, rooms, attendances, outpasses, complaints] = await Promise.all([
     HostelAllocation.find().sort({ studentName: 1 }),
     HostelRoom.find().sort({ blockName: 1, roomNo: 1 }),
@@ -1100,6 +1105,17 @@ const computeHostelReportStats = async () => {
     HostelOutpass.find().sort({ createdAt: -1 }),
     HostelComplaint.find().sort({ createdAt: -1 }),
   ]);
+
+  if (blockFilter && blockFilter !== 'ALL') {
+    rooms.splice(0, rooms.length, ...rooms.filter((room) => room.blockName === blockFilter));
+    residents.splice(0, residents.length, ...residents.filter((resident) => resident.blockName === blockFilter));
+    outpasses.splice(0, outpasses.length, ...outpasses.filter((pass) => pass.blockName === blockFilter));
+    complaints.splice(0, complaints.length, ...complaints.filter((complaint) => complaint.blockName === blockFilter));
+    attendances.splice(0, attendances.length, ...attendances.map((doc) => {
+      const filteredRecords = (doc.records || []).filter((record) => record.blockName === blockFilter || (record.roomNo && rooms.some((room) => room.roomNo === record.roomNo && room.blockName === blockFilter)));
+      return { ...doc.toObject(), records: filteredRecords };
+    }).filter((doc) => doc.records.length));
+  }
 
   const activeResidents = residents.filter((r) => r.status === 'ACTIVE_RESIDENT');
   const totalBeds = rooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
@@ -1177,7 +1193,8 @@ exports.saveReportSnapshot = async (req, res, next) => {
     if (!checkDbConnection(res)) return;
 
     const { title, reportType, blockFilter, notes } = req.body;
-    const computed = await computeHostelReportStats();
+    const scope = blockFilter || 'ALL';
+    const computed = await computeHostelReportStats(scope);
     const setting = await InstitutionSetting.findOne();
     const reportRooms = computed.rooms || [];
     const assignedWardens = [...new Set(reportRooms.map((room) => room.wardenName).filter(Boolean))];
@@ -1194,7 +1211,7 @@ exports.saveReportSnapshot = async (req, res, next) => {
       reportId,
       title: (title || `${reportType || 'FULL_AUDIT'} Hostel Report (${new Date().toISOString().split('T')[0]})`).trim(),
       reportType: reportType || 'FULL_AUDIT',
-      blockFilter: blockFilter || 'ALL',
+      blockFilter: scope,
       generatedBy: req.user?.name || 'Hostel Warden',
       generatedDate: new Date().toISOString().split('T')[0],
       summary: {

@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 export const HostelAnnouncementsPage: React.FC = () => {
   const { user } = useAuth();
   const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [hostelBlocks, setHostelBlocks] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [announcementCategoryFilter, setAnnouncementCategoryFilter] = useState('ALL');
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -29,7 +30,7 @@ export const HostelAnnouncementsPage: React.FC = () => {
     title: '',
     content: '',
     category: 'Curfew & Rules',
-    priority: 'MEDIUM',
+    priority: 'NORMAL',
     targetAudience: 'ALL_RESIDENTS',
     isPinned: false,
   });
@@ -53,6 +54,10 @@ export const HostelAnnouncementsPage: React.FC = () => {
 
   useEffect(() => {
     fetchAnnouncements();
+    API.get('/hostel/rooms').then((res) => {
+      const rooms = res.data?.rooms || res.data?.data || [];
+      setHostelBlocks(Array.from(new Set(rooms.map((room: any) => room.blockName).filter(Boolean))));
+    }).catch(() => setHostelBlocks([]));
   }, []);
 
   const handleCreateAnnouncementSubmit = async (e: React.FormEvent) => {
@@ -74,7 +79,7 @@ export const HostelAnnouncementsPage: React.FC = () => {
         title: '',
         content: '',
         category: 'Curfew & Rules',
-        priority: 'MEDIUM',
+        priority: 'NORMAL',
         targetAudience: 'ALL_RESIDENTS',
         isPinned: false,
       });
@@ -298,12 +303,19 @@ export const HostelAnnouncementsPage: React.FC = () => {
                     onChange={(e) => setAnnouncementForm({ ...announcementForm, priority: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                   >
-                    <option value="LOW">Low</option>
-                    <option value="MEDIUM">Medium</option>
+                    <option value="NORMAL">Normal</option>
                     <option value="HIGH">High</option>
                     <option value="URGENT">Urgent (Instant Pop-up)</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Resident Audience</label>
+                <select value={announcementForm.targetAudience} onChange={(e) => setAnnouncementForm({ ...announcementForm, targetAudience: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2">
+                  <option value="ALL_RESIDENTS">All hostel residents</option>
+                  {hostelBlocks.map((block) => <option key={block} value={block}>{block} residents</option>)}
+                </select>
               </div>
 
               <div>

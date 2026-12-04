@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { HostelWardenPortal } from './HostelWardenPortal';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const HostelPage: React.FC = () => {
   const { user } = useAuth();
@@ -23,6 +24,15 @@ export const HostelPage: React.FC = () => {
   const [student, setStudent] = useState<any>(null);
   const [hostels, setHostels] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hostelAnnouncements, setHostelAnnouncements] = useState<any[]>([]);
+  const [messMenu, setMessMenu] = useState<any>(null);
+
+  useRealtimeSync(['hostel_announcement_updated'], async () => {
+    if (!isStudentOrParent) return;
+    const [noticeResult, messResult] = await Promise.allSettled([API.get('/hostel/announcements'), API.get('/hostel/mess')]);
+    if (noticeResult.status === 'fulfilled') setHostelAnnouncements(noticeResult.value.data?.announcements || noticeResult.value.data?.data || []);
+    if (messResult.status === 'fulfilled') setMessMenu(messResult.value.data?.mess || messResult.value.data?.data || null);
+  });
 
   useEffect(() => {
     const fetchData = async () => {
@@ -58,7 +68,13 @@ export const HostelPage: React.FC = () => {
           setHostels(Object.values(blockMap));
         }
         if (isStudentOrParent && results[1] && results[1].status === 'fulfilled') {
-          setStudent(results[1].value.data?.student || null);
+          const resident = results[1].value.data?.student || null;
+          setStudent(resident);
+          if (resident?.studentType === 'Hostel') {
+            const [noticeResult, messResult] = await Promise.allSettled([API.get('/hostel/announcements'), API.get('/hostel/mess')]);
+            if (noticeResult.status === 'fulfilled') setHostelAnnouncements(noticeResult.value.data?.announcements || noticeResult.value.data?.data || []);
+            if (messResult.status === 'fulfilled') setMessMenu(messResult.value.data?.mess || messResult.value.data?.data || null);
+          }
         }
       } catch (err) {
         console.error('Error fetching hostel records:', err);
@@ -247,6 +263,16 @@ export const HostelPage: React.FC = () => {
         )}
       </ElevatedCard>
 
+      {student?.studentType === 'Hostel' && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <ElevatedCard hoverable={false} title="Hostel Announcements" subtitle="Updates for residents in your hostel block">
+            {hostelAnnouncements.length ? <div className="space-y-3">{hostelAnnouncements.slice(0, 6).map((notice) => <article key={notice._id} className="rounded-xl border border-slate-100 bg-slate-50 p-4"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold text-slate-900">{notice.title}</h3><Badge variant={notice.priority === 'URGENT' ? 'red' : 'blue'}>{notice.priority || 'NORMAL'}</Badge></div><p className="mt-2 text-xs leading-5 text-slate-600">{notice.content}</p><p className="mt-2 text-[11px] text-slate-400">{notice.date} | {notice.postedBy}</p></article>)}</div> : <p className="py-6 text-center text-xs text-slate-500">No announcements for your hostel yet.</p>}
+          </ElevatedCard>
+          <ElevatedCard hoverable={false} title="Weekly Mess Menu" subtitle={messMenu?.weekLabel || 'Meals and dining schedule'}>
+            {messMenu?.schedule?.length ? <div className="space-y-2">{messMenu.schedule.map((day: any) => <div key={day.day} className="grid grid-cols-[72px_1fr] gap-3 rounded-xl bg-slate-50 p-3"><strong className="text-xs text-emerald-800">{day.day}</strong><p className="text-xs text-slate-600">Breakfast: {day.breakfast || '-'} | Lunch: {day.lunch || '-'} | Snacks: {day.snacks || '-'} | Dinner: {day.dinner || '-'}</p></div>)}{(messMenu.specialNotices || []).map((note: string, index: number) => <p key={index} className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{note}</p>)}</div> : <p className="py-6 text-center text-xs text-slate-500">The weekly menu has not been published.</p>}
+          </ElevatedCard>
+        </div>
+      )}
       {/* Institutional Hostel Blocks Overview */}
       <div className="space-y-4">
         <div>
@@ -311,3 +337,4 @@ export const HostelPage: React.FC = () => {
     </div>
   );
 };
+

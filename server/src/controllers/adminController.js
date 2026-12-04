@@ -963,6 +963,7 @@ exports.updateSettings = async (req, res) => {
     const allowedFields = [
       'institutionName',
       'institutionCode',
+      'hostelName',
       'logo',
       'affiliation',
       'principalName',

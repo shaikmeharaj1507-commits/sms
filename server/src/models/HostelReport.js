@@ -43,6 +43,8 @@ const hostelReportSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    institutionSnapshot: { type: mongoose.Schema.Types.Mixed, default: {} },
+    analyticsSnapshot: { type: mongoose.Schema.Types.Mixed, default: {} },
     institutionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Institution',
@@ -56,3 +58,4 @@ const hostelReportSchema = new mongoose.Schema(
 hostelReportSchema.index({ institutionId: 1, reportId: 1 }, { unique: true });
 
 module.exports = mongoose.model('HostelReport', hostelReportSchema);
+

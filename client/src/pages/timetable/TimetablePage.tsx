@@ -18,9 +18,12 @@ import {
   CalendarDays,
   MapPin,
   RefreshCw,
+  FileDown,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { jsPDF } from 'jspdf';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 
 const normalizeSectionCode = (val: string) => {
   const raw = String(val || '').trim();
@@ -305,6 +308,30 @@ export const TimetablePage: React.FC = () => {
     return merged.sort((a, b) => parseTimeStartMinutes(a) - parseTimeStartMinutes(b));
   }, [timetable, isAdmin]);
 
+  const downloadTimetablePdf = () => {
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const brand = getActiveInstitutionBranding();
+    tryAddLogoToPdf(pdf, brand.logo, 14, 9, 18, 18);
+    const left = brand.logo ? 38 : 16;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.setTextColor(6, 78, 59); pdf.text(String(brand.name || 'Institution'), left, 16);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(71, 85, 105);
+    const address = [brand.address, brand.phone, brand.email].filter(Boolean).join(' · ');
+    if (address) pdf.text(address, left, 22, { maxWidth: 220 });
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12); pdf.setTextColor(15, 23, 42); pdf.text(isStudent ? `${studentDay} Class Timetable` : 'Class Timetable', 16, 37);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.text(`Class: ${selectedClass || 'All Classes'}${selectedSection ? `  |  Section: ${selectedSection}` : ''}    Generated: ${new Date().toLocaleDateString()}`, 16, 44);
+    const rows = (isStudent ? timetable.filter((slot) => String(slot.day || '').toLowerCase() === studentDay.toLowerCase()) : timetable)
+      .slice().sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || parseTimeStartMinutes(a.timeSlot) - parseTimeStartMinutes(b.timeSlot))
+      .map((slot) => [slot.day || '', slot.periodNumber || slot.period || '', slot.timeSlot || '', slot.subject || '', slot.teacherName || slot.teacher?.name || slot.teacherEmail || '', slot.roomNo || slot.room || '']);
+    const autoTable = (pdf as any).autoTable;
+    if (autoTable) autoTable.call(pdf, { startY: 51, head: [['Day', 'Period', 'Time', 'Subject', 'Teacher', 'Room']], body: rows, margin: { left: 16, right: 16 }, styles: { font: 'helvetica', fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [6, 78, 59] }, alternateRowStyles: { fillColor: [236, 253, 245] } });
+    else {
+      let y = 55; pdf.setFillColor(6, 78, 59); pdf.rect(16, y, 265, 8, 'F'); pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.text('DAY        PERIOD        TIME                         SUBJECT                        TEACHER                         ROOM', 19, y + 5); y += 10;
+      rows.forEach((row) => { if (y > 185) { pdf.addPage(); y = 18; } pdf.setTextColor(30, 41, 59); pdf.setFont('helvetica', 'normal'); pdf.text(row.map((x) => String(x).slice(0, 22)).join('    '), 19, y); y += 8; });
+    }
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(100, 116, 139); pdf.text('Official timetable generated from the institution schedule.', 16, 202);
+    pdf.save(`Timetable_${(selectedClass || 'All_Classes').replace(/\s+/g, '_')}_${isStudent ? studentDay : 'Weekly'}.pdf`);
+  };
+
   if (isStudent) {
     const daySlots = timetable
       .filter((slot) => String(slot.day || '').toLowerCase() === studentDay.toLowerCase())
@@ -325,9 +352,10 @@ export const TimetablePage: React.FC = () => {
                 {selectedClass ? `${selectedClass}${selectedSection ? ` · Section ${selectedSection}` : ''}` : 'Your class details are not assigned yet'}
               </p>
             </div>
-            <button type="button" onClick={fetchTimetable} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 active:scale-[0.98]">
+            <div className="flex gap-2"><button type="button" onClick={downloadTimetablePdf} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 active:scale-[0.98]"><FileDown className="h-4 w-4" /> Download PDF</button><button type="button" onClick={fetchTimetable} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 active:scale-[0.98]">
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh schedule
             </button>
+            </div>
           </div>
         </section>
 
@@ -461,7 +489,10 @@ export const TimetablePage: React.FC = () => {
             </span>
           )}
 
+          {!isStudent && <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4" />} onClick={downloadTimetablePdf}>Download PDF</PillButton>}
+
           {isAdmin && (
+            <>
             <PillButton
               variant="green"
               size="sm"
@@ -470,6 +501,7 @@ export const TimetablePage: React.FC = () => {
             >
               Allot Class & Faculty
             </PillButton>
+            </>
           )}
         </div>
       </div>

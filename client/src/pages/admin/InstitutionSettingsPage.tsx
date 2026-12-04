@@ -28,6 +28,7 @@ import { getGradeRangeMeta } from '../../utils/gradeConfig';
 interface SettingsState {
   institutionName: string;
   institutionCode: string;
+  hostelName: string;
   gradeRange: string;
   logo: string;
   affiliation: string;
@@ -64,6 +65,7 @@ export const InstitutionSettingsPage: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>({
     institutionName: '',
     institutionCode: '',
+    hostelName: '',
     gradeRange: institution?.gradeRange || '1-10',
     logo: '',
     affiliation: '',
@@ -92,6 +94,7 @@ export const InstitutionSettingsPage: React.FC = () => {
   const mapServerData = (d: any): SettingsState => ({
     institutionName: d.institutionName || '',
     institutionCode: d.institutionCode || '',
+    hostelName: d.hostelName || '',
     gradeRange: d.gradeRange || institution?.gradeRange || '1-10',
     logo: d.logo || '',
     affiliation: d.affiliation || '',
@@ -474,6 +477,11 @@ export const InstitutionSettingsPage: React.FC = () => {
                     className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">Hostel / Residence Name</label>
+                <input type="text" value={settings.hostelName} onChange={(e) => setSettings({ ...settings, hostelName: e.target.value })} placeholder="e.g. Greenfield Student Residence" className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500" />
               </div>
 
               <div className="md:col-span-2">

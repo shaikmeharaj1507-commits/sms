@@ -11,8 +11,13 @@ import {
   AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { jsPDF } from 'jspdf';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 
 export const HostelMessPage: React.FC = () => {
+  const { user } = useAuth();
+  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'].includes(user?.role || '');
   const [messMenu, setMessMenu] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [selectedMessDay, setSelectedMessDay] = useState<string>('Monday');
@@ -101,6 +106,40 @@ export const HostelMessPage: React.FC = () => {
     }
   };
 
+  const downloadMessTimetable = () => {
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const brand = getActiveInstitutionBranding();
+    tryAddLogoToPdf(pdf, brand.logo, 14, 9, 18, 18);
+    const left = brand.logo ? 38 : 16;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.setTextColor(6, 78, 59); pdf.text(String(brand.name || 'Institution'), left, 16);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(71, 85, 105);
+    if (brand.address) pdf.text(String(brand.address), left, 22, { maxWidth: 220 });
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12); pdf.setTextColor(15, 23, 42); pdf.text('HOSTEL WEEKLY MESS TIMETABLE', 16, 38);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.text(messMenu?.weekLabel || 'Current meal schedule', 16, 45);
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const schedule = days.map((day) => messMenu?.schedule?.find((entry: any) => entry.day === day) || { day });
+    const columns = [16, 43, 96, 149, 202];
+    pdf.setFillColor(6, 78, 59); pdf.rect(16, 52, 265, 10, 'F');
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.setTextColor(255, 255, 255);
+    ['Day', 'Breakfast', 'Lunch', 'Snacks', 'Dinner'].forEach((title, index) => pdf.text(title, columns[index] + 2, 58));
+    let y = 62;
+    schedule.forEach((entry: any, index: number) => {
+      if (index % 2 === 0) { pdf.setFillColor(236, 253, 245); pdf.rect(16, y, 265, 15, 'F'); }
+      pdf.setFont('helvetica', 'bold'); pdf.setTextColor(15, 23, 42); pdf.setFontSize(8); pdf.text(String(entry.day || ''), columns[0] + 2, y + 6);
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); pdf.setTextColor(51, 65, 85);
+      [entry.breakfast, entry.lunch, entry.snacks, entry.dinner].forEach((meal: string, mealIndex: number) => {
+        const wrapped = pdf.splitTextToSize(String(meal || '—'), 49);
+        pdf.text(wrapped.slice(0, 2), columns[mealIndex + 1] + 2, y + 5);
+      });
+      y += 15;
+    });
+    y += 8; pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.setTextColor(15, 23, 42); pdf.text('Service timings', 16, y); y += 6;
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
+    const timingLabels = ['breakfast', 'lunch', 'snacks', 'dinner'];
+    pdf.text(timingLabels.map((meal) => `${meal}: ${messMenu?.timings?.[meal] || '—'}`).join('   |   '), 16, y, { maxWidth: 265 });
+    pdf.save(`Hostel_Mess_Timetable_${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Toast Notification */}
@@ -130,7 +169,7 @@ export const HostelMessPage: React.FC = () => {
             <p className="text-xs text-slate-500 font-medium">Weekly rotational dining menu, meal schedules, and nutritional monitoring</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3">
           <PillButton
             variant="outline"
             size="sm"
@@ -143,22 +182,23 @@ export const HostelMessPage: React.FC = () => {
             variant="outline"
             size="sm"
             icon={<Printer className="w-3.5 h-3.5" />}
-            onClick={() => window.print()}
+            onClick={downloadMessTimetable}
           >
-            Print Timetable
+            Download PDF
           </PillButton>
-          <PillButton
+          {canManage && <PillButton
             variant="green"
             size="sm"
             icon={<Edit3 className="w-4 h-4" />}
             onClick={handleOpenEditMess}
           >
             Update {selectedMessDay} Menu
-          </PillButton>
+          </PillButton>}
         </div>
       </div>
 
       {/* Day Selector Pills */}
+      {messMenu?.weekLabel && <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900"><span className="font-black">Published menu:</span> {messMenu.weekLabel}</div>}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
         {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => (
           <button
@@ -187,7 +227,7 @@ export const HostelMessPage: React.FC = () => {
               <span className="text-[11px] font-black uppercase text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">
                 Breakfast
               </span>
-              <span className="text-[10px] text-slate-400 font-mono">07:30 AM - 09:00 AM</span>
+                <span className="text-[10px] text-slate-400 font-mono">{messMenu?.timings?.breakfast || 'Time to be announced'}</span>
             </div>
             <h4 className="text-sm font-bold text-slate-900 leading-snug">{currentDaySchedule.breakfast}</h4>
             <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
@@ -201,7 +241,7 @@ export const HostelMessPage: React.FC = () => {
               <span className="text-[11px] font-black uppercase text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full">
                 Lunch
               </span>
-              <span className="text-[10px] text-slate-400 font-mono">12:30 PM - 02:30 PM</span>
+                <span className="text-[10px] text-slate-400 font-mono">{messMenu?.timings?.lunch || 'Time to be announced'}</span>
             </div>
             <h4 className="text-sm font-bold text-slate-900 leading-snug">{currentDaySchedule.lunch}</h4>
             <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
@@ -215,7 +255,7 @@ export const HostelMessPage: React.FC = () => {
               <span className="text-[11px] font-black uppercase text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-full">
                 Snacks
               </span>
-              <span className="text-[10px] text-slate-400 font-mono">05:00 PM - 06:00 PM</span>
+                <span className="text-[10px] text-slate-400 font-mono">{messMenu?.timings?.snacks || 'Time to be announced'}</span>
             </div>
             <h4 className="text-sm font-bold text-slate-900 leading-snug">{currentDaySchedule.snacks}</h4>
             <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
@@ -229,7 +269,7 @@ export const HostelMessPage: React.FC = () => {
               <span className="text-[11px] font-black uppercase text-indigo-800 bg-indigo-50 px-2.5 py-0.5 rounded-full">
                 Dinner
               </span>
-              <span className="text-[10px] text-slate-400 font-mono">08:00 PM - 09:30 PM</span>
+                <span className="text-[10px] text-slate-400 font-mono">{messMenu?.timings?.dinner || 'Time to be announced'}</span>
             </div>
             <h4 className="text-sm font-bold text-slate-900 leading-snug">{currentDaySchedule.dinner}</h4>
             <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
@@ -240,6 +280,8 @@ export const HostelMessPage: React.FC = () => {
       ) : (
         <div className="py-12 text-center text-xs text-slate-400">No mess menu schedule found.</div>
       )}
+
+      {!!messMenu?.specialNotices?.length && <ElevatedCard hoverable={false} title="Dining notices" subtitle="Updates from hostel administration"><div className="space-y-2">{messMenu.specialNotices.map((notice: string, index: number) => <p key={index} className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-xs text-amber-900">{notice}</p>)}</div></ElevatedCard>}
 
       {/* Mess Timings & Notice Box */}
       <div className="p-5 rounded-3xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
