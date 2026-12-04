@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
+import { BlurTargetView } from 'expo-blur';
 import {
   Bell,
   BookOpen,
@@ -10,13 +12,38 @@ import {
   Home,
   LayoutDashboard,
 } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/context/AuthContext';
 import { Colors } from '../../src/theme/tokens';
+import { LiquidGlassTabBar, MobileTabBarProps } from '../../src/components/navigation/LiquidGlassTabBar';
+
+interface TabBarSyncProps {
+  tabProps: MobileTabBarProps;
+  onSync: (props: MobileTabBarProps) => void;
+}
+
+const TabBarSync: React.FC<TabBarSyncProps> = ({ tabProps, onSync }) => {
+  const latestPropsRef = useRef(tabProps);
+  latestPropsRef.current = tabProps;
+
+  const signature = `${tabProps.state.index}|${tabProps.insets.bottom}|${tabProps.state.routes
+    .map((r) => `${r.key}:${tabProps.descriptors[r.key]?.options?.title || ''}`)
+    .join(',')}`;
+
+  useEffect(() => {
+    onSync(latestPropsRef.current);
+  }, [signature, onSync]);
+
+  return null;
+};
 
 export default function TabsLayout() {
   const { user, studentType, isAuthenticated, loading } = useAuth();
-  const insets = useSafeAreaInsets();
+  const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
+  const [floatingTabProps, setFloatingTabProps] = useState<MobileTabBarProps | null>(null);
+
+  const handleTabSync = useCallback((nextProps: MobileTabBarProps) => {
+    setFloatingTabProps(nextProps);
+  }, []);
 
   if (!loading && !isAuthenticated) {
     return <Redirect href="/(auth)/login" />;
@@ -69,60 +96,57 @@ export default function TabsLayout() {
   const Tab3Icon = tab3.icon;
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: Colors.emeraldDeep,
-        tabBarInactiveTintColor: Colors.textSecondary,
-        tabBarStyle: {
-          backgroundColor: Colors.surface,
-          borderTopColor: Colors.border,
-          borderTopWidth: 1,
-          height: 60 + insets.bottom,
-          paddingBottom: Math.max(8, insets.bottom),
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="dashboard"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color, size }) => <LayoutDashboard size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="academics"
-        options={{
-          title: tab2.title,
-          tabBarIcon: ({ color, size }) => <Tab2Icon size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="operations"
-        options={{
-          title: tab3.title,
-          tabBarIcon: ({ color, size }) => <Tab3Icon size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="notices"
-        options={{
-          title: 'Notices',
-          tabBarIcon: ({ color, size }) => <Bell size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="more"
-        options={{
-          title: 'More',
-          tabBarIcon: ({ color, size }) => <Grid size={size - 2} color={color} />,
-        }}
-      />
-    </Tabs>
+    <View style={{ flex: 1, backgroundColor: Colors.bgMain }}>
+      <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
+        <Tabs
+          tabBar={(props) => <TabBarSync tabProps={props} onSync={handleTabSync} />}
+          screenOptions={{
+            headerShown: false,
+            tabBarActiveTintColor: Colors.emeraldDeep,
+            tabBarInactiveTintColor: Colors.textSecondary,
+          }}
+        >
+          <Tabs.Screen
+            name="dashboard"
+            options={{
+              title: 'Home',
+              tabBarIcon: ({ color, size }) => <LayoutDashboard size={size - 2} color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="academics"
+            options={{
+              title: tab2.title,
+              tabBarIcon: ({ color, size }) => <Tab2Icon size={size - 2} color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="operations"
+            options={{
+              title: tab3.title,
+              tabBarIcon: ({ color, size }) => <Tab3Icon size={size - 2} color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="notices"
+            options={{
+              title: 'Notices',
+              tabBarIcon: ({ color, size }) => <Bell size={size - 2} color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="more"
+            options={{
+              title: 'More',
+              tabBarIcon: ({ color, size }) => <Grid size={size - 2} color={color} />,
+            }}
+          />
+        </Tabs>
+      </BlurTargetView>
+
+      {floatingTabProps ? (
+        <LiquidGlassTabBar {...floatingTabProps} blurTarget={blurTargetRef} />
+      ) : null}
+    </View>
   );
 }
