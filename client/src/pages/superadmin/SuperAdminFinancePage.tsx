@@ -26,7 +26,7 @@ import {
   Lock,
 } from 'lucide-react';
 import API from '../../services/api';
-import { exportRowsToCsv, exportRowsToExcel, exportRowsToPdf } from '../../utils/exportUtils';
+import { exportRowsToCsv, exportSuperAdminExcel, exportSuperAdminStatementPdf } from '../../utils/exportUtils';
 
 interface SchoolFinanceRow {
   institutionId: string;
@@ -94,7 +94,20 @@ export const SuperAdminFinancePage: React.FC = () => {
     'Margin (%)',
   ];
 
+  const formatInrAscii = (val: number) => `INR ${Number(val || 0).toLocaleString('en-IN')}`;
+
   const summaryRows = schools.map((s) => [
+    s.name,
+    s.code,
+    `${s.planName} (${s.billingCycle})`,
+    Number(s.totalCollected || 0).toLocaleString('en-IN'),
+    Number(s.totalDue || 0).toLocaleString('en-IN'),
+    Number(s.totalExpenses || 0).toLocaleString('en-IN'),
+    Number(s.netProfitLoss || 0).toLocaleString('en-IN'),
+    `${s.profitMarginPercent}%`,
+  ]);
+
+  const rawCsvExcelRows = schools.map((s) => [
     s.name,
     s.code,
     `${s.planName} (${s.billingCycle})`,
@@ -104,6 +117,63 @@ export const SuperAdminFinancePage: React.FC = () => {
     s.netProfitLoss,
     `${s.profitMarginPercent}%`,
   ]);
+
+  const activeScopeLabel =
+    selectedInst === 'ALL'
+      ? `All Subscribed Schools (${schools.length})`
+      : schools[0]
+        ? `${schools[0].name} (${schools[0].code})`
+        : 'Selected School';
+
+  const summaryTotalsRow = [
+    'CONSOLIDATED TOTAL',
+    `${schools.length} School(s)`,
+    '-',
+    totals.totalCollected,
+    totals.totalDue,
+    totals.totalExpenses,
+    totals.netProfitLoss,
+    totals.totalCollected > 0 ? `${Math.round((totals.netProfitLoss / totals.totalCollected) * 100)}%` : '0%',
+  ];
+
+  const pdfTotalsRow = [
+    'CONSOLIDATED TOTAL',
+    `${schools.length} School(s)`,
+    '-',
+    Number(totals.totalCollected || 0).toLocaleString('en-IN'),
+    Number(totals.totalDue || 0).toLocaleString('en-IN'),
+    Number(totals.totalExpenses || 0).toLocaleString('en-IN'),
+    Number(totals.netProfitLoss || 0).toLocaleString('en-IN'),
+    totals.totalCollected > 0 ? `${Math.round((totals.netProfitLoss / totals.totalCollected) * 100)}%` : '0%',
+  ];
+
+  const buildSummaryPdf = (mode: 'download' | 'print' = 'download') =>
+    exportSuperAdminStatementPdf({
+      filename: 'school_wise_finance_statement',
+      statementType: 'FINANCIAL INVOICE & AUDIT STATEMENT',
+      title: 'School-Wise Fees & Profit/Loss Statement',
+      subtitle: 'Consolidated Multi-Tenant Fee Collection, Pending Dues, Expenses & Net Margin Audit',
+      scopeName: activeScopeLabel,
+      scopeDetails: [
+        `Platform Subscription Revenue: ${formatInrAscii(totals.subscriptionRevenue)}`,
+        `Audit Scope: ${schools.length} Institution Ledger(s) • Read-Only`,
+      ],
+      headers: summaryHeaders,
+      rows: summaryRows,
+      totalsRow: pdfTotalsRow,
+      metrics: [
+        { label: 'Total Collected', value: formatInrAscii(totals.totalCollected), accent: 'emerald' },
+        { label: 'Pending Dues', value: formatInrAscii(totals.totalDue), accent: 'amber' },
+        { label: 'Total Expenses', value: formatInrAscii(totals.totalExpenses), accent: 'blue' },
+        {
+          label: 'Net Profit / Loss',
+          value: formatInrAscii(totals.netProfitLoss),
+          accent: totals.netProfitLoss >= 0 ? 'emerald' : 'rose',
+        },
+      ],
+      rightAlignCols: [3, 4, 5, 6, 7],
+      mode,
+    });
 
   const chartData = schools.map((s) => ({
     name: s.code || s.name.slice(0, 10),
@@ -145,21 +215,38 @@ export const SuperAdminFinancePage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => exportRowsToPdf('school_wise_finance_pl', 'School-Wise Finance & Profit/Loss Report', 'Read-Only Multi-Tenant Audit', summaryHeaders, summaryRows)}
+            onClick={() => void buildSummaryPdf('download')}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
           >
-            <FileDown className="w-3.5 h-3.5" /> PDF
+            <FileDown className="w-3.5 h-3.5" /> Statement PDF
           </button>
           <button
             type="button"
-            onClick={() => exportRowsToCsv('school_wise_finance_pl', summaryHeaders, summaryRows)}
+            onClick={() => void buildSummaryPdf('print')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" /> Print
+          </button>
+          <button
+            type="button"
+            onClick={() => exportRowsToCsv('school_wise_finance_pl', summaryHeaders, rawCsvExcelRows, summaryTotalsRow)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
           >
             <FileDown className="w-3.5 h-3.5" /> CSV
           </button>
           <button
             type="button"
-            onClick={() => exportRowsToExcel('school_wise_finance_pl', 'School Finance', summaryHeaders, summaryRows)}
+            onClick={() =>
+              exportSuperAdminExcel(
+                'school_wise_finance_pl',
+                'School Finance',
+                'School-Wise Fees & Profit/Loss Statement',
+                activeScopeLabel,
+                summaryHeaders,
+                rawCsvExcelRows,
+                summaryTotalsRow
+              )
+            }
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
@@ -307,7 +394,62 @@ export const SuperAdminFinancePage: React.FC = () => {
                   {inspectSchool.totalExpenses.toLocaleString('en-IN')} • Margin: {inspectSchool.profitMarginPercent}%
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const headers = ['Receipt #', 'Student', 'Roll', 'Class', 'Mode', 'Amount (INR)', 'Date'];
+                    const rows = inspectSchool.recentPayments.map((p) => [
+                      p.receiptNumber,
+                      p.studentName,
+                      p.studentRoll,
+                      p.gradeClass,
+                      p.paymentMode,
+                      Number(p.amountPaid || 0).toLocaleString('en-IN'),
+                      p.paymentDate,
+                    ]);
+                    const totalPayments = inspectSchool.recentPayments.reduce(
+                      (acc, p) => acc + Number(p.amountPaid || 0),
+                      0
+                    );
+                    void exportSuperAdminStatementPdf({
+                      filename: `${inspectSchool.code}_financial_ledger`,
+                      statementType: 'INSTITUTION SETTLEMENT STATEMENT',
+                      title: `${inspectSchool.name} (${inspectSchool.code}) Ledger`,
+                      subtitle: `Read-Only School Financial Settlement & Fee Collection Breakdown`,
+                      scopeName: `${inspectSchool.name} (${inspectSchool.code})`,
+                      scopeDetails: [
+                        `Subscription Plan: ${inspectSchool.planName} (${inspectSchool.billingCycle})`,
+                        `Status: ${inspectSchool.status} (${inspectSchool.profitMarginPercent}% Margin)`,
+                      ],
+                      headers,
+                      rows,
+                      totalsRow: [
+                        'LEDGER TOTAL',
+                        `${inspectSchool.recentPayments.length} Payment(s)`,
+                        '-',
+                        '-',
+                        '-',
+                        Number(totalPayments).toLocaleString('en-IN'),
+                        '-',
+                      ],
+                      metrics: [
+                        { label: 'Total Collected', value: formatInrAscii(inspectSchool.totalCollected), accent: 'emerald' },
+                        { label: 'Pending Dues', value: formatInrAscii(inspectSchool.totalDue), accent: 'amber' },
+                        { label: 'Approved Expenses', value: formatInrAscii(inspectSchool.totalExpenses), accent: 'blue' },
+                        {
+                          label: 'Net Profit / Loss',
+                          value: formatInrAscii(inspectSchool.netProfitLoss),
+                          accent: inspectSchool.netProfitLoss >= 0 ? 'emerald' : 'rose',
+                        },
+                      ],
+                      rightAlignCols: [5],
+                    });
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+                >
+                  Statement PDF
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -321,11 +463,37 @@ export const SuperAdminFinancePage: React.FC = () => {
                       p.amountPaid,
                       p.paymentDate,
                     ]);
-                    exportRowsToExcel(`${inspectSchool.code}_payments`, 'Payments', headers, rows);
+                    exportSuperAdminExcel(
+                      `${inspectSchool.code}_payments`,
+                      'Payments',
+                      `${inspectSchool.name} (${inspectSchool.code}) Fee Ledger`,
+                      `Collected: INR ${inspectSchool.totalCollected} | Dues: INR ${inspectSchool.totalDue}`,
+                      headers,
+                      rows
+                    );
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer"
                 >
                   Export Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const headers = ['Receipt #', 'Student', 'Roll', 'Class', 'Mode', 'Amount (INR)', 'Date'];
+                    const rows = inspectSchool.recentPayments.map((p) => [
+                      p.receiptNumber,
+                      p.studentName,
+                      p.studentRoll,
+                      p.gradeClass,
+                      p.paymentMode,
+                      p.amountPaid,
+                      p.paymentDate,
+                    ]);
+                    exportRowsToCsv(`${inspectSchool.code}_payments`, headers, rows);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
+                >
+                  CSV
                 </button>
                 <button
                   type="button"

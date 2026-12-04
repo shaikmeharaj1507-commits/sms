@@ -13,7 +13,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import API from '../../services/api';
-import { exportRowsToCsv, exportRowsToExcel, exportRowsToPdf } from '../../utils/exportUtils';
+import { exportRowsToCsv, exportSuperAdminExcel, exportSuperAdminStatementPdf } from '../../utils/exportUtils';
+
+const resolveScopeLabel = (selectedInst: string, list: Array<{ _id: string; name: string; code: string }>) => {
+  if (selectedInst === 'ALL') return `All Registered Schools (${list.length})`;
+  const found = list.find((i) => i._id === selectedInst);
+  return found ? `${found.name} (${found.code})` : 'Selected School';
+};
 
 interface InstOption {
   _id: string;
@@ -153,9 +159,34 @@ export const SuperAdminStudentsPage: React.FC = () => {
           onSelectInst={setSelectedInst}
           search={search}
           onSearch={setSearch}
-          onExportPdf={() => exportRowsToPdf('school_wise_students', 'School-Wise Students Directory', 'Super Admin Read-Only Export', headers, rows)}
+          onExportPdf={() => {
+            const scope = resolveScopeLabel(selectedInst, institutionsList);
+            void exportSuperAdminStatementPdf({
+              filename: 'school_wise_students',
+              statementType: 'DIRECTORY AUDIT STATEMENT',
+              title: 'School-Wise Students Directory',
+              subtitle: 'Super Admin Read-Only Multi-Tenant Student Roster Statement',
+              scopeName: scope,
+              headers,
+              rows,
+              metrics: [
+                { label: 'Total Students', value: String(rows.length), accent: 'emerald' },
+                { label: 'Institutions Shown', value: String(groups.length), accent: 'blue' },
+                { label: 'Filter Applied', value: search.trim() ? `"${search.trim()}"` : 'None', accent: 'slate' },
+              ],
+            });
+          }}
           onExportCsv={() => exportRowsToCsv('school_wise_students', headers, rows)}
-          onExportExcel={() => exportRowsToExcel('school_wise_students', 'Students', headers, rows)}
+          onExportExcel={() =>
+            exportSuperAdminExcel(
+              'school_wise_students',
+              'Students',
+              'School-Wise Students Directory',
+              resolveScopeLabel(selectedInst, institutionsList),
+              headers,
+              rows
+            )
+          }
         />
       </div>
 
@@ -262,9 +293,34 @@ export const SuperAdminFacultyPage: React.FC = () => {
           onSelectInst={setSelectedInst}
           search={search}
           onSearch={setSearch}
-          onExportPdf={() => exportRowsToPdf('school_wise_faculty', 'School-Wise Faculty Directory', 'Super Admin Read-Only Export', headers, rows)}
+          onExportPdf={() => {
+            const scope = resolveScopeLabel(selectedInst, institutionsList);
+            void exportSuperAdminStatementPdf({
+              filename: 'school_wise_faculty',
+              statementType: 'DIRECTORY AUDIT STATEMENT',
+              title: 'School-Wise Faculty Directory',
+              subtitle: 'Super Admin Read-Only Multi-Tenant Teaching Staff Statement',
+              scopeName: scope,
+              headers,
+              rows,
+              metrics: [
+                { label: 'Total Faculty', value: String(rows.length), accent: 'blue' },
+                { label: 'Institutions Shown', value: String(groups.length), accent: 'emerald' },
+                { label: 'Filter Applied', value: search.trim() ? `"${search.trim()}"` : 'None', accent: 'slate' },
+              ],
+            });
+          }}
           onExportCsv={() => exportRowsToCsv('school_wise_faculty', headers, rows)}
-          onExportExcel={() => exportRowsToExcel('school_wise_faculty', 'Faculty', headers, rows)}
+          onExportExcel={() =>
+            exportSuperAdminExcel(
+              'school_wise_faculty',
+              'Faculty',
+              'School-Wise Faculty Directory',
+              resolveScopeLabel(selectedInst, institutionsList),
+              headers,
+              rows
+            )
+          }
         />
       </div>
 
@@ -362,9 +418,34 @@ export const SuperAdminClassesPage: React.FC = () => {
           institutionsList={institutionsList}
           selectedInst={selectedInst}
           onSelectInst={setSelectedInst}
-          onExportPdf={() => exportRowsToPdf('school_wise_classes', 'School-Wise Classes & Sections', 'Super Admin Read-Only Export', headers, rows)}
+          onExportPdf={() => {
+            const scope = resolveScopeLabel(selectedInst, institutionsList);
+            void exportSuperAdminStatementPdf({
+              filename: 'school_wise_classes',
+              statementType: 'ACADEMIC STRUCTURE STATEMENT',
+              title: 'School-Wise Classes & Sections',
+              subtitle: 'Super Admin Read-Only Academic Configuration Ledger',
+              scopeName: scope,
+              headers,
+              rows,
+              metrics: [
+                { label: 'Class Sections', value: String(rows.length), accent: 'emerald' },
+                { label: 'Institutions Shown', value: String(groups.length), accent: 'blue' },
+              ],
+              rightAlignCols: [4],
+            });
+          }}
           onExportCsv={() => exportRowsToCsv('school_wise_classes', headers, rows)}
-          onExportExcel={() => exportRowsToExcel('school_wise_classes', 'Classes', headers, rows)}
+          onExportExcel={() =>
+            exportSuperAdminExcel(
+              'school_wise_classes',
+              'Classes',
+              'School-Wise Classes & Sections',
+              resolveScopeLabel(selectedInst, institutionsList),
+              headers,
+              rows
+            )
+          }
         />
       </div>
 
@@ -456,9 +537,34 @@ export const SuperAdminAdmissionsPage: React.FC = () => {
           onSelectInst={setSelectedInst}
           search={search}
           onSearch={setSearch}
-          onExportPdf={() => exportRowsToPdf('school_wise_admissions', 'School-Wise Admitted Students & Applications', 'Super Admin Read-Only Export', headers, rows)}
+          onExportPdf={() => {
+            const scope = resolveScopeLabel(selectedInst, institutionsList);
+            void exportSuperAdminStatementPdf({
+              filename: 'school_wise_admissions',
+              statementType: 'ADMISSIONS AUDIT STATEMENT',
+              title: 'School-Wise Admitted Students & Applications',
+              subtitle: 'Super Admin Read-Only Multi-Tenant Admissions Ledger',
+              scopeName: scope,
+              headers,
+              rows,
+              metrics: [
+                { label: 'Total Records', value: String(rows.length), accent: 'emerald' },
+                { label: 'Institutions Shown', value: String(groups.length), accent: 'blue' },
+                { label: 'Filter Applied', value: search.trim() ? `"${search.trim()}"` : 'None', accent: 'slate' },
+              ],
+            });
+          }}
           onExportCsv={() => exportRowsToCsv('school_wise_admissions', headers, rows)}
-          onExportExcel={() => exportRowsToExcel('school_wise_admissions', 'Admissions', headers, rows)}
+          onExportExcel={() =>
+            exportSuperAdminExcel(
+              'school_wise_admissions',
+              'Admissions',
+              'School-Wise Admissions & Admitted Students',
+              resolveScopeLabel(selectedInst, institutionsList),
+              headers,
+              rows
+            )
+          }
         />
       </div>
 

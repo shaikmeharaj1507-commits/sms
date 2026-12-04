@@ -6,43 +6,83 @@ const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 exports.getPlatformNotices = async (req, res, next) => {
   try {
     const role = String(req.user?.role || '').toUpperCase();
-    const { institutionId, direction, category } = req.query;
+    const { institutionId, direction, category, status, search } = req.query;
 
-    let query = {};
+    const baseConditions = [];
+    const filterConditions = [];
+
     if (role === 'SUPER_ADMIN') {
-      if (institutionId && mongoose.Types.ObjectId.isValid(String(institutionId))) {
-        query.$or = [
-          { targetInstitutionId: new mongoose.Types.ObjectId(String(institutionId)) },
-          { targetAllInstitutions: true },
-        ];
-      }
-      if (direction && ['SUPER_ADMIN_TO_SCHOOL', 'SCHOOL_TO_SUPER_ADMIN'].includes(String(direction))) {
-        query.direction = direction;
-      }
-      if (category && category !== 'ALL') {
-        query.category = category;
+      const normalizedInst = String(institutionId || '').trim();
+      if (normalizedInst === 'BROADCAST') {
+        filterConditions.push({ targetAllInstitutions: true });
+      } else if (normalizedInst && normalizedInst !== 'ALL' && mongoose.Types.ObjectId.isValid(normalizedInst)) {
+        const instObjectId = new mongoose.Types.ObjectId(normalizedInst);
+        filterConditions.push({
+          $or: [
+            { targetInstitutionId: instObjectId },
+            { createdByInstitutionId: instObjectId },
+          ],
+        });
       }
     } else {
       const ownInstId = req.tenantId || req.user?.institutionId;
       if (!ownInstId) {
         return res.status(403).json({ success: false, message: 'No institution linked to your account.' });
       }
-      query.$or = [
-        { targetInstitutionId: ownInstId },
-        { direction: 'SUPER_ADMIN_TO_SCHOOL', targetAllInstitutions: true },
-      ];
-      if (direction && ['SUPER_ADMIN_TO_SCHOOL', 'SCHOOL_TO_SUPER_ADMIN'].includes(String(direction))) {
-        query.direction = direction;
-      }
-      if (category && category !== 'ALL') {
-        query.category = category;
-      }
+      baseConditions.push({
+        $or: [
+          { targetInstitutionId: ownInstId },
+          { direction: 'SUPER_ADMIN_TO_SCHOOL', targetAllInstitutions: true },
+        ],
+      });
     }
 
-    const notices = await PlatformNotice.find(query).sort({ createdAt: -1 }).lean();
+    if (direction && ['SUPER_ADMIN_TO_SCHOOL', 'SCHOOL_TO_SUPER_ADMIN'].includes(String(direction))) {
+      filterConditions.push({ direction: String(direction) });
+    }
+    if (category && String(category).toUpperCase() !== 'ALL') {
+      filterConditions.push({ category: String(category).toUpperCase() });
+    }
+    if (status && ['OPEN', 'ACKNOWLEDGED', 'RESOLVED'].includes(String(status).toUpperCase())) {
+      filterConditions.push({ status: String(status).toUpperCase() });
+    }
+
+    const searchText = String(search || '').trim();
+    if (searchText) {
+      const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
+      filterConditions.push({
+        $or: [
+          { title: regex },
+          { message: regex },
+          { targetInstitutionName: regex },
+          { targetInstitutionCode: regex },
+          { senderName: regex },
+        ],
+      });
+    }
+
+    const baseQuery = baseConditions.length > 0 ? { $and: baseConditions } : {};
+    const allConditions = [...baseConditions, ...filterConditions];
+    const query = allConditions.length > 0 ? { $and: allConditions } : {};
+
+    const [notices, summaryDocs] = await Promise.all([
+      PlatformNotice.find(query).sort({ createdAt: -1 }).lean(),
+      PlatformNotice.find(baseQuery).select('direction status category').lean(),
+    ]);
+
+    const summary = {
+      total: summaryDocs.length,
+      open: summaryDocs.filter((n) => n.status === 'OPEN').length,
+      toSchools: summaryDocs.filter((n) => n.direction === 'SUPER_ADMIN_TO_SCHOOL').length,
+      fromSchools: summaryDocs.filter((n) => n.direction === 'SCHOOL_TO_SUPER_ADMIN').length,
+      paymentDue: summaryDocs.filter((n) => n.category === 'PAYMENT_DUE' && n.status !== 'RESOLVED').length,
+    };
+
     res.status(200).json({
       success: true,
       count: notices.length,
+      summary,
       notices,
     });
   } catch (err) {

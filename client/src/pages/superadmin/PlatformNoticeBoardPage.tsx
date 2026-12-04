@@ -11,6 +11,9 @@ import {
   Building2,
   ShieldCheck,
   Inbox,
+  Search,
+  Filter,
+  RotateCcw,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -42,6 +45,11 @@ export const PlatformNoticeBoardPage: React.FC = () => {
   const [institutions, setInstitutions] = useState<Array<{ _id: string; name: string; code: string }>>([]);
   const [directionFilter, setDirectionFilter] = useState<'ALL' | 'SUPER_ADMIN_TO_SCHOOL' | 'SCHOOL_TO_SUPER_ADMIN'>('ALL');
   const [schoolFilter, setSchoolFilter] = useState<string>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [summary, setSummary] = useState({ total: 0, open: 0, toSchools: 0, fromSchools: 0, paymentDue: 0 });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
@@ -59,30 +67,59 @@ export const PlatformNoticeBoardPage: React.FC = () => {
     setTimeout(() => setToast(null), 4000);
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   const fetchNotices = useCallback(async () => {
     try {
       const res = await API.get('/platform-notices', {
         params: {
           direction: directionFilter !== 'ALL' ? directionFilter : undefined,
           institutionId: isSuperAdmin && schoolFilter !== 'ALL' ? schoolFilter : undefined,
+          category: categoryFilter !== 'ALL' ? categoryFilter : undefined,
+          status: statusFilter !== 'ALL' ? statusFilter : undefined,
+          search: debouncedSearch || undefined,
         },
       });
       setNotices(res.data?.notices || []);
+      if (res.data?.summary) {
+        setSummary(res.data.summary);
+      }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to load platform notices.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [directionFilter, schoolFilter, isSuperAdmin]);
+  }, [directionFilter, schoolFilter, categoryFilter, statusFilter, debouncedSearch, isSuperAdmin]);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    API.get('/institutions')
+      .then((res) => setInstitutions(res.data?.institutions || []))
+      .catch(() => {});
+  }, [isSuperAdmin]);
 
   useEffect(() => {
     fetchNotices();
-    if (isSuperAdmin) {
-      API.get('/institutions')
-        .then((res) => setInstitutions(res.data?.institutions || []))
-        .catch(() => {});
-    }
-  }, [fetchNotices, isSuperAdmin]);
+  }, [fetchNotices]);
+
+  const hasActiveFilters =
+    directionFilter !== 'ALL' ||
+    (isSuperAdmin && schoolFilter !== 'ALL') ||
+    categoryFilter !== 'ALL' ||
+    statusFilter !== 'ALL' ||
+    searchQuery.trim().length > 0;
+
+  const resetFilters = () => {
+    setDirectionFilter('ALL');
+    setSchoolFilter('ALL');
+    setCategoryFilter('ALL');
+    setStatusFilter('ALL');
+    setSearchQuery('');
+    setDebouncedSearch('');
+  };
 
   useRealtimeSync(['platform_notice_updated'], () => {
     fetchNotices();
@@ -149,18 +186,35 @@ export const PlatformNoticeBoardPage: React.FC = () => {
         </div>
       )}
 
-      <div>
-        <div className="flex items-center gap-2.5">
-          <BellRing className="w-6 h-6 text-emerald-600" />
-          <h1 className="text-2xl font-black text-slate-900">
-            {isSuperAdmin ? 'Super Admin ↔ Schools Notice Board' : 'Platform Admin Alerts & Support Board'}
-          </h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <BellRing className="w-6 h-6 text-emerald-600" />
+            <h1 className="text-2xl font-black text-slate-900">
+              {isSuperAdmin ? 'Super Admin ↔ Schools Notice Board' : 'Platform Admin Alerts & Support Board'}
+            </h1>
+          </div>
+          <p className="text-xs font-semibold text-slate-500 mt-1">
+            {isSuperAdmin
+              ? 'Two-way channel for subscription payment reminders, access alerts & incoming school requests — strictly separate from school-internal campus notices'
+              : 'Dedicated two-way channel between your school and Platform Super Admin (completely separate from your internal Student/Parent/Staff circulars)'}
+          </p>
         </div>
-        <p className="text-xs font-semibold text-slate-500 mt-1">
-          {isSuperAdmin
-            ? 'Two-way channel for subscription payment reminders, access alerts & incoming school requests — strictly separate from school-internal campus notices'
-            : 'Dedicated two-way channel between your school and Platform Super Admin (completely separate from your internal Student/Parent/Staff circulars)'}
-        </p>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+          <span className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700">
+            Total: <strong className="text-slate-900">{summary.total}</strong>
+          </span>
+          <span className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
+            Open: <strong>{summary.open}</strong>
+          </span>
+          <span className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">
+            Due Alerts: <strong>{summary.paymentDue}</strong>
+          </span>
+          <span className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800">
+            From Schools: <strong>{summary.fromSchools}</strong>
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -261,44 +315,105 @@ export const PlatformNoticeBoardPage: React.FC = () => {
 
         {/* Notices Stream */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-3.5 rounded-2xl border border-slate-200/80">
-            <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setDirectionFilter('ALL')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'ALL' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setDirectionFilter('SUPER_ADMIN_TO_SCHOOL')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'SUPER_ADMIN_TO_SCHOOL' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
-              >
-                From Super Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => setDirectionFilter('SCHOOL_TO_SUPER_ADMIN')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'SCHOOL_TO_SUPER_ADMIN' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
-              >
-                From Schools
-              </button>
+          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setDirectionFilter('ALL')}
+                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'ALL' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
+                >
+                  All ({summary.total})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDirectionFilter('SUPER_ADMIN_TO_SCHOOL')}
+                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'SUPER_ADMIN_TO_SCHOOL' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
+                >
+                  {isSuperAdmin ? `Sent to Schools (${summary.toSchools})` : `From Super Admin (${summary.toSchools})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDirectionFilter('SCHOOL_TO_SUPER_ADMIN')}
+                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${directionFilter === 'SCHOOL_TO_SUPER_ADMIN' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-600'}`}
+                >
+                  {isSuperAdmin ? `From Schools (${summary.fromSchools})` : `Sent by School (${summary.fromSchools})`}
+                </button>
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
+                </button>
+              )}
             </div>
 
-            {isSuperAdmin && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+              <div className={`relative ${isSuperAdmin ? 'sm:col-span-2 lg:col-span-1' : 'sm:col-span-2'}`}>
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search notice, school, code..."
+                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {isSuperAdmin && (
+                <select
+                  value={schoolFilter}
+                  onChange={(e) => setSchoolFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-700"
+                  aria-label="Filter by institution"
+                >
+                  <option value="ALL">All Institutions</option>
+                  <option value="BROADCAST">Broadcasts (All Schools)</option>
+                  {institutions.map((i) => (
+                    <option key={i._id} value={i._id}>
+                      {i.name} ({i.code})
+                    </option>
+                  ))}
+                </select>
+              )}
+
               <select
-                value={schoolFilter}
-                onChange={(e) => setSchoolFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-700"
+                aria-label="Filter by category"
               >
-                <option value="ALL">All Schools</option>
-                {institutions.map((i) => (
-                  <option key={i._id} value={i._id}>
-                    {i.name} ({i.code})
-                  </option>
-                ))}
+                <option value="ALL">All Categories</option>
+                <option value="PAYMENT_DUE">Payment Due</option>
+                <option value="ACCESS_WARNING">Access Warning</option>
+                <option value="SUBSCRIPTION">Subscription</option>
+                <option value="SUPPORT">Support</option>
+                <option value="ANNOUNCEMENT">Announcement</option>
+                <option value="GENERAL">General</option>
               </select>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-700"
+                aria-label="Filter by status"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="OPEN">Open</option>
+                <option value="ACKNOWLEDGED">Acknowledged</option>
+                <option value="RESOLVED">Resolved</option>
+              </select>
+            </div>
+
+            {hasActiveFilters && (
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                <Filter className="w-3.5 h-3.5" />
+                <span>Showing {notices.length} matching notice{notices.length === 1 ? '' : 's'}</span>
+              </div>
             )}
           </div>
 
@@ -308,7 +423,18 @@ export const PlatformNoticeBoardPage: React.FC = () => {
             <ElevatedCard>
               <div className="text-center py-10 space-y-2 text-xs text-slate-500">
                 <Inbox className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="font-bold">No platform notices yet in this channel.</p>
+                <p className="font-bold">
+                  {hasActiveFilters ? 'No platform notices match your active filters.' : 'No platform notices yet in this channel.'}
+                </p>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer mt-1"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Clear all filters
+                  </button>
+                )}
               </div>
             </ElevatedCard>
           ) : (
