@@ -21,9 +21,11 @@ import {
 } from 'lucide-react';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
+import { useAuth } from '../../context/AuthContext';
 
 export const HostelDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>({
     stats: {
@@ -165,7 +167,7 @@ export const HostelDashboard: React.FC = () => {
         />
       </div>
 
-      {/* Operational Modules Navigation Cards (Dedicated places) */}
+      {user?.role !== 'WARDEN' && <>{/* Operational Modules Navigation Cards (Dedicated places) */}
       <div>
         <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-3">Hostel Management Modules</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -224,7 +226,7 @@ export const HostelDashboard: React.FC = () => {
             <p className="text-[11px] text-slate-400 mt-0.5">Maintenance Log →</p>
           </button>
 
-          <button
+          {data.visitorManagementEnabled && <button
             onClick={() => navigate('/hostel/visitors')}
             className="p-4 rounded-2xl border border-slate-200 bg-white hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
           >
@@ -233,7 +235,7 @@ export const HostelDashboard: React.FC = () => {
             </div>
             <h4 className="text-xs font-bold text-slate-900">Visitor Desk</h4>
             <p className="text-[11px] text-slate-400 mt-0.5">Guest Check-In →</p>
-          </button>
+          </button>}
 
           <button
             onClick={() => navigate('/hostel/mess')}
@@ -269,6 +271,7 @@ export const HostelDashboard: React.FC = () => {
           </button>
         </div>
       </div>
+      </>}
 
       {/* Operational Widgets Feed */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -372,7 +375,7 @@ export const HostelDashboard: React.FC = () => {
       </div>
 
       {/* In-Campus Visitors Widget */}
-      {data.recentVisitors && data.recentVisitors.length > 0 && (
+      {data.visitorManagementEnabled && data.recentVisitors && data.recentVisitors.length > 0 && (
         <ElevatedCard
           hoverable={false}
           title="Visitors Inside Campus Residencies"

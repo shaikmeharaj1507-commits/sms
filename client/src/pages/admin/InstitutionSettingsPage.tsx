@@ -29,6 +29,8 @@ interface SettingsState {
   institutionName: string;
   institutionCode: string;
   hostelName: string;
+  enableHostelVisitors: boolean;
+  hostelVisitorRules: string;
   gradeRange: string;
   logo: string;
   affiliation: string;
@@ -66,6 +68,8 @@ export const InstitutionSettingsPage: React.FC = () => {
     institutionName: '',
     institutionCode: '',
     hostelName: '',
+    enableHostelVisitors: false,
+    hostelVisitorRules: 'Visitors must register a valid identity document, follow visiting hours, and leave the premises before curfew.',
     gradeRange: institution?.gradeRange || '1-10',
     logo: '',
     affiliation: '',
@@ -95,6 +99,8 @@ export const InstitutionSettingsPage: React.FC = () => {
     institutionName: d.institutionName || '',
     institutionCode: d.institutionCode || '',
     hostelName: d.hostelName || '',
+    enableHostelVisitors: Boolean(d.enableHostelVisitors),
+    hostelVisitorRules: d.hostelVisitorRules || 'Visitors must register a valid identity document, follow visiting hours, and leave the premises before curfew.',
     gradeRange: d.gradeRange || institution?.gradeRange || '1-10',
     logo: d.logo || '',
     affiliation: d.affiliation || '',
@@ -482,6 +488,15 @@ export const InstitutionSettingsPage: React.FC = () => {
               <div className="md:col-span-2">
                 <label className="block font-bold text-slate-700 mb-1">Hostel / Residence Name</label>
                 <input type="text" value={settings.hostelName} onChange={(e) => setSettings({ ...settings, hostelName: e.target.value })} placeholder="e.g. Greenfield Student Residence" className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500" />
+              </div>
+
+              <div className="md:col-span-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <label className="flex items-center gap-3 text-sm font-bold text-slate-800">
+                  <input type="checkbox" checked={settings.enableHostelVisitors} onChange={(e) => setSettings({ ...settings, enableHostelVisitors: e.target.checked })} className="h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500" />
+                  Enable hostel visitor management
+                </label>
+                <p className="text-[11px] text-slate-500">When disabled, the visitor desk is hidden from wardens and visitor actions are blocked.</p>
+                {settings.enableHostelVisitors && <textarea rows={3} value={settings.hostelVisitorRules} onChange={(e) => setSettings({ ...settings, hostelVisitorRules: e.target.value })} placeholder="Visitor registration and visiting-hour rules" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:outline-none focus:border-emerald-500" />}
               </div>
 
               <div className="md:col-span-2">

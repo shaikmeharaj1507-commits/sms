@@ -16,6 +16,19 @@ const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const WARDEN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'];
 const isWarden = (req) => WARDEN_ROLES.includes(req.user?.role);
+const isAssignedWarden = (req) => req.user?.role === 'WARDEN';
+const assignedRoomFilter = (req) => {
+  if (!isAssignedWarden(req)) return null;
+  const clauses = [];
+  if (req.user?.email) clauses.push({ wardenEmail: String(req.user.email).toLowerCase().trim() });
+  if (req.user?.name) clauses.push({ wardenName: req.user.name });
+  return clauses.length ? { $or: clauses } : { _id: null };
+};
+const getAssignedRooms = (req) => HostelRoom.find(assignedRoomFilter(req) || {}).lean();
+const isRoomAssignedToWarden = (req, room) => !isAssignedWarden(req) || (
+  (req.user?.email && String(room?.wardenEmail || '').toLowerCase() === String(req.user.email).toLowerCase()) ||
+  (req.user?.name && String(room?.wardenName || '') === String(req.user.name))
+);
 const resolveResident = async (req) => {
   if (!['STUDENT', 'PARENT'].includes(req.user?.role)) return { student: null, awaitingApproval: false };
   const resolved = await resolveStudentForUser(req.user);
@@ -43,15 +56,25 @@ exports.getDashboardStats = async (req, res, next) => {
 
     const todayStr = new Date().toISOString().split('T')[0];
 
-    const [residents, rooms, todayAtt, outpasses, complaints, visitors, announcements] = await Promise.all([
+    const [allResidents, allRooms, attendanceDocs, allOutpasses, allComplaints, allVisitors, announcements, institutionSettings] = await Promise.all([
       HostelAllocation.find({ status: 'ACTIVE_RESIDENT' }),
       HostelRoom.find(),
-      HostelAttendance.findOne({ date: todayStr }),
+      HostelAttendance.find({ date: todayStr }),
       HostelOutpass.find().sort({ createdAt: -1 }),
       HostelComplaint.find().sort({ createdAt: -1 }),
       HostelVisitor.find().sort({ createdAt: -1 }),
       HostelAnnouncement.find().sort({ isPinned: -1, createdAt: -1 }).limit(5),
+      InstitutionSetting.findOne(),
     ]);
+
+    const rooms = isAssignedWarden(req) ? allRooms.filter((room) => isRoomAssignedToWarden(req, room)) : allRooms;
+    const roomKeys = new Set(rooms.map((room) => `${room.blockName}::${room.roomNo}`));
+    const residents = allResidents.filter((resident) => roomKeys.has(`${resident.blockName}::${resident.roomNo}`));
+    const outpasses = allOutpasses.filter((pass) => roomKeys.has(`${pass.blockName}::${pass.roomNo}`));
+    const complaints = allComplaints.filter((complaint) => !isAssignedWarden(req) || roomKeys.has(`${complaint.blockName}::${complaint.roomNo}`));
+    const visitorsEnabled = Boolean(institutionSettings?.enableHostelVisitors);
+    const visitors = visitorsEnabled ? allVisitors.filter((visitor) => !isAssignedWarden(req) || roomKeys.has(`${visitor.blockName}::${visitor.roomNo}`)) : [];
+    const todayAttendance = isAssignedWarden(req) ? attendanceDocs.filter((doc) => String(doc.wardenEmail || '').toLowerCase() === String(req.user.email || '').toLowerCase()) : attendanceDocs;
 
     const totalRooms = rooms.length;
     const totalBeds = rooms.reduce((sum, r) => sum + (r.capacity || 0), 0);
@@ -67,14 +90,15 @@ exports.getDashboardStats = async (req, res, next) => {
     let presentCount = 0;
     let absentCount = 0;
     let onLeaveCount = 0;
-    if (todayAtt && todayAtt.records) {
-      presentCount = todayAtt.records.filter((r) => r.status === 'PRESENT').length;
-      absentCount = todayAtt.records.filter((r) => r.status === 'ABSENT').length;
-      onLeaveCount = todayAtt.records.filter((r) => r.status === 'ON_LEAVE').length;
-    }
+    const attendanceRecords = todayAttendance.flatMap((doc) => doc.records || []).filter((record) => !isAssignedWarden(req) || roomKeys.has(`${record.blockName}::${record.roomNo}`));
+    presentCount = attendanceRecords.filter((record) => record.status === 'PRESENT').length;
+    absentCount = attendanceRecords.filter((record) => record.status === 'ABSENT').length;
+    onLeaveCount = attendanceRecords.filter((record) => record.status === 'ON_LEAVE').length;
 
     res.status(200).json({
       success: true,
+      visitorManagementEnabled: visitorsEnabled,
+      visitorRules: institutionSettings?.hostelVisitorRules || '',
       stats: {
         totalResidents: residents.length,
         totalRooms,
@@ -131,128 +155,109 @@ exports.getResidents = async (req, res, next) => {
       query.status = status;
     }
 
+    if (isAssignedWarden(req)) {
+      const assignedRooms = await getAssignedRooms(req);
+      if (!assignedRooms.length) {
+        return res.status(200).json({ success: true, count: 0, data: [], residents: [], availableStudents: [] });
+      }
+      query.$and = [
+        ...(query.$and || []),
+        { $or: assignedRooms.map((room) => ({ blockName: room.blockName, roomNo: room.roomNo })) },
+      ];
+    }
+
     let residents = await HostelAllocation.find(query).sort({ createdAt: -1, studentName: 1 });
 
     // If zero allocations exist, check Student DB where studentType === 'Hostel' and auto-sync
-    if (isWarden(req) && residents.length === 0 && !search && (!block || block === 'ALL')) {
-      const hostelStudents = await Student.find({ studentType: 'Hostel' });
-      if (hostelStudents.length > 0) {
-        const toCreate = hostelStudents
-          .filter((s) => s.hostelBlock && s.hostelRoom)
-          .map((s) => ({
-            studentId: s._id,
-            studentName: s.name,
-            studentRoll: s.rollNo || '',
-            studentEmail: s.email,
-            studentPhone: s.phone || '',
-            gradeClass: s.gradeClass || '',
-            section: s.section || '',
-            blockName: s.hostelBlock,
-            roomNo: s.hostelRoom,
-            bedNo: '',
-            checkInDate: new Date().toISOString().split('T')[0],
-            guardianName: s.parentName && s.parentName !== 'Not specified' ? s.parentName : '',
-            guardianPhone: s.phone || '',
-            guardianRelation: 'Parent',
-            status: 'ACTIVE_RESIDENT',
-          }));
-        if (toCreate.length > 0) {
-          residents = await HostelAllocation.insertMany(toCreate);
-        }
-      }
-    }
+    const existingRolls = new Set((await HostelAllocation.find({ status: 'ACTIVE_RESIDENT' }).distinct('studentRoll')).map(String));
+    const availableStudents = isWarden(req)
+      ? await Student.find({ studentType: 'Hostel', status: { $ne: 'Inactive' } }).sort({ name: 1 }).lean()
+      : [];
+    const unallocatedStudents = availableStudents.filter((student) => !existingRolls.has(String(student.rollNo || student.studentId)));
 
     res.status(200).json({
       success: true,
       count: residents.length,
       data: residents,
       residents,
+      availableStudents: unallocatedStudents,
     });
   } catch (error) {
     next(error);
   }
 };
 
+exports.getAvailableHostelStudents = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+    const [students, allocations] = await Promise.all([
+      Student.find({ studentType: 'Hostel', status: { $ne: 'Inactive' } }).sort({ name: 1 }).lean(),
+      HostelAllocation.find({ status: 'ACTIVE_RESIDENT' }).select('studentId studentRoll').lean(),
+    ]);
+    const allocatedIds = new Set(allocations.map((item) => String(item.studentId || '')));
+    const allocatedRolls = new Set(allocations.map((item) => String(item.studentRoll || '')));
+    const availableStudents = students.filter((student) => !allocatedIds.has(String(student._id)) && !allocatedRolls.has(String(student.rollNo || student.studentId)));
+    res.status(200).json({ success: true, count: availableStudents.length, students: availableStudents, data: availableStudents });
+  } catch (error) { next(error); }
+};
+
 exports.allocateResident = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
-
-    const {
-      studentName,
-      studentRoll,
-      studentEmail,
-      studentPhone,
-      gradeClass,
-      section,
-      blockName,
-      roomNo,
-      bedNo,
-      checkInDate,
-      guardianName,
-      guardianPhone,
-      guardianRelation,
-    } = req.body;
-
-    if (!studentName || !studentRoll || !blockName || !roomNo) {
-      return res.status(400).json({
-        success: false,
-        message: 'Student Name, Roll Number, Hostel Block, and Room Number are required.',
-      });
+    const { studentId, blockName, roomNo } = req.body;
+    if (!studentId || !blockName || !roomNo) return res.status(400).json({ success: false, message: 'Select an enrolled hostel student and an assigned room.' });
+    const matchedStudent = await Student.findById(studentId).lean();
+    if (!matchedStudent || matchedStudent.studentType !== 'Hostel' || matchedStudent.status === 'Inactive') {
+      return res.status(404).json({ success: false, message: 'The selected student is not an active hostel student in this institution.' });
     }
-
-    // Check if student already has an active allocation
-    const existing = await HostelAllocation.findOne({
-      studentRoll: studentRoll.trim(),
-      status: 'ACTIVE_RESIDENT',
-    });
+    const studentRoll = String(matchedStudent.rollNo || matchedStudent.studentId || '').trim();
+    if (!studentRoll) return res.status(400).json({ success: false, message: 'The institution student record has no roll number or student ID.' });
+    const existing = await HostelAllocation.findOne({ $or: [{ studentId: matchedStudent._id }, { studentRoll }], status: 'ACTIVE_RESIDENT' });
     if (existing) {
       return res.status(400).json({
         success: false,
-        message: `Student ${studentName} (Roll: ${studentRoll}) is already allocated to ${existing.blockName} - ${existing.roomNo}.`,
+        message: `This student is already allocated to ${existing.blockName} - ${existing.roomNo}.`,
       });
     }
-
-    // Enrich with Student record if enrolled in DB
-    const matchedStudent = await Student.findOne({
-      rollNo: { $regex: `^${String(studentRoll).trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, $options: 'i' },
-    }).lean().catch(() => null);
-
-    const resolvedName = (studentName || matchedStudent?.name || '').trim();
-    const resolvedEmail = (studentEmail || matchedStudent?.email || '').trim();
-    const resolvedPhone = (studentPhone || matchedStudent?.phone || '').trim();
-    const resolvedGrade = (gradeClass || matchedStudent?.gradeClass || '').trim();
-    const resolvedSection = (section || matchedStudent?.section || '').trim();
-    const resolvedGuardian = (guardianName || (matchedStudent?.parentName && matchedStudent.parentName !== 'Not specified' ? matchedStudent.parentName : '')).trim();
-
+    const room = await HostelRoom.findOne({ blockName: String(blockName).trim(), roomNo: String(roomNo).trim() });
+    if (!room || room.status === 'MAINTENANCE') return res.status(404).json({ success: false, message: 'The selected room is unavailable.' });
+    if (!isRoomAssignedToWarden(req, room)) return res.status(403).json({ success: false, message: 'You can allocate students only to rooms assigned to you.' });
+    const roomResidents = await HostelAllocation.find({ blockName: room.blockName, roomNo: room.roomNo, status: 'ACTIVE_RESIDENT' }).select('bedNo').lean();
+    if (roomResidents.length >= Number(room.capacity || 0)) return res.status(409).json({ success: false, message: 'This room has no available beds.' });
+    const usedBeds = new Set(roomResidents.map((resident) => String(resident.bedNo || '').toLowerCase()));
+    const requestedBed = String(req.body.bedNo || '').trim();
+    const bedNo = requestedBed || Array.from({ length: Number(room.capacity || 0) }, (_, index) => `Bed ${index + 1}`).find((bed) => !usedBeds.has(bed.toLowerCase()));
+    if (!bedNo || usedBeds.has(bedNo.toLowerCase())) return res.status(409).json({ success: false, message: 'That bed is no longer available in this room.' });
+    const resolvedName = String(matchedStudent.name || '').trim();
+    const resolvedEmail = String(matchedStudent.email || '').trim();
+    const resolvedPhone = String(matchedStudent.phone || '').trim();
+    const resolvedGuardian = matchedStudent.parentName && matchedStudent.parentName !== 'Not specified' ? matchedStudent.parentName : '';
     const allocation = await HostelAllocation.create({
-      studentId: matchedStudent?._id || undefined,
+      studentId: matchedStudent._id,
       studentName: resolvedName,
-      studentRoll: studentRoll.trim(),
+      studentRoll,
       studentEmail: resolvedEmail,
       studentPhone: resolvedPhone,
-      gradeClass: resolvedGrade,
-      section: resolvedSection,
-      blockName: blockName.trim(),
-      roomNo: roomNo.trim(),
-      bedNo: bedNo ? bedNo.trim() : 'Bed 1',
-      checkInDate: checkInDate || new Date().toISOString().split('T')[0],
+      gradeClass: matchedStudent.gradeClass || '',
+      section: matchedStudent.section || '',
+      blockName: room.blockName,
+      roomNo: room.roomNo,
+      bedNo,
+      checkInDate: new Date().toISOString().split('T')[0],
       guardianName: resolvedGuardian,
-      guardianPhone: guardianPhone ? guardianPhone.trim() : resolvedPhone,
-      guardianRelation: guardianRelation || 'Parent / Guardian',
+      guardianPhone: matchedStudent.parentPhone || '',
+      guardianRelation: 'Parent / Guardian',
       status: 'ACTIVE_RESIDENT',
     });
 
     // Update Room occupancy
     await HostelRoom.findOneAndUpdate(
-      { blockName: blockName.trim(), roomNo: roomNo.trim() },
+      { blockName: room.blockName, roomNo: room.roomNo },
       { $inc: { occupied: 1 } }
     ).catch(() => {});
 
     // Update Student record if exists
-    await Student.findOneAndUpdate(
-      { rollNo: studentRoll.trim() },
-      { studentType: 'Hostel', hostelBlock: blockName.trim(), hostelRoom: roomNo.trim() }
-    ).catch(() => {});
+    await Student.findByIdAndUpdate(matchedStudent._id, { studentType: 'Hostel', hostelBlock: room.blockName, hostelRoom: room.roomNo, hostelBedNo: bedNo });
 
     emitRealtimeEvent({
       event: 'hostel_updated',
@@ -263,7 +268,7 @@ exports.allocateResident = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: `Resident ${resolvedName} successfully registered into ${blockName} (${roomNo})!`,
+      message: `Resident ${resolvedName} successfully allocated to ${room.blockName}, room ${room.roomNo}, ${bedNo}.`,
       data: allocation,
       allocation,
     });
@@ -282,16 +287,27 @@ exports.reallocateResident = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Resident allocation record not found.' });
     }
 
+    const currentRoom = await HostelRoom.findOne({ blockName: allocation.blockName, roomNo: allocation.roomNo });
+    if (isAssignedWarden(req) && !isRoomAssignedToWarden(req, currentRoom)) return res.status(403).json({ success: false, message: 'This resident is not assigned to your rooms.' });
+    const targetRoom = await HostelRoom.findOne({ blockName: String(blockName || allocation.blockName).trim(), roomNo: String(roomNo || allocation.roomNo).trim() });
+    if (!targetRoom || targetRoom.status === 'MAINTENANCE') return res.status(404).json({ success: false, message: 'The destination room is unavailable.' });
+    if (!isRoomAssignedToWarden(req, targetRoom)) return res.status(403).json({ success: false, message: 'You can transfer residents only to rooms assigned to you.' });
+
     const oldBlock = allocation.blockName;
     const oldRoom = allocation.roomNo;
 
-    allocation.blockName = blockName || allocation.blockName;
-    allocation.roomNo = roomNo || allocation.roomNo;
-    allocation.bedNo = bedNo || allocation.bedNo;
+    const targetOccupants = await HostelAllocation.find({ blockName: targetRoom.blockName, roomNo: targetRoom.roomNo, status: 'ACTIVE_RESIDENT', _id: { $ne: allocation._id } }).select('bedNo').lean();
+    if (targetOccupants.length >= Number(targetRoom.capacity || 0)) return res.status(409).json({ success: false, message: 'The destination room has no free beds.' });
+    const usedBeds = new Set(targetOccupants.map((occupant) => String(occupant.bedNo || '').toLowerCase()));
+    const nextBed = String(bedNo || '').trim() || Array.from({ length: Number(targetRoom.capacity || 0) }, (_, index) => `Bed ${index + 1}`).find((bed) => !usedBeds.has(bed.toLowerCase()));
+    if (!nextBed || usedBeds.has(nextBed.toLowerCase())) return res.status(409).json({ success: false, message: 'That bed is already occupied.' });
+    allocation.blockName = targetRoom.blockName;
+    allocation.roomNo = targetRoom.roomNo;
+    allocation.bedNo = nextBed;
     await allocation.save();
 
     // Adjust occupancy numbers
-    if (oldBlock && oldRoom && (oldBlock !== blockName || oldRoom !== roomNo)) {
+    if (oldBlock && oldRoom && (oldBlock !== allocation.blockName || oldRoom !== allocation.roomNo)) {
       await HostelRoom.findOneAndUpdate(
         { blockName: oldBlock, roomNo: oldRoom },
         { $inc: { occupied: -1 } }
@@ -303,10 +319,7 @@ exports.reallocateResident = async (req, res, next) => {
     }
 
     // Update Student model
-    await Student.findOneAndUpdate(
-      { rollNo: allocation.studentRoll },
-      { hostelBlock: allocation.blockName, hostelRoom: allocation.roomNo }
-    ).catch(() => {});
+    if (allocation.studentId) await Student.findByIdAndUpdate(allocation.studentId, { hostelBlock: allocation.blockName, hostelRoom: allocation.roomNo, hostelBedNo: allocation.bedNo }).catch(() => {});
 
     res.status(200).json({
       success: true,
@@ -327,6 +340,9 @@ exports.vacateResident = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Resident allocation record not found.' });
     }
 
+    const currentRoom = await HostelRoom.findOne({ blockName: allocation.blockName, roomNo: allocation.roomNo });
+    if (isAssignedWarden(req) && !isRoomAssignedToWarden(req, currentRoom)) return res.status(403).json({ success: false, message: 'This resident is not assigned to your rooms.' });
+
     allocation.status = 'VACATED';
     await allocation.save();
 
@@ -335,6 +351,8 @@ exports.vacateResident = async (req, res, next) => {
       { blockName: allocation.blockName, roomNo: allocation.roomNo },
       { $inc: { occupied: -1 } }
     ).catch(() => {});
+
+    if (allocation.studentId) await Student.findByIdAndUpdate(allocation.studentId, { hostelBlock: '', hostelRoom: '', hostelBedNo: '' }).catch(() => {});
 
     res.status(200).json({
       success: true,
@@ -368,6 +386,12 @@ exports.getRooms = async (req, res, next) => {
         { blockName: { $regex: search, $options: 'i' } },
         { floor: { $regex: search, $options: 'i' } },
       ];
+    }
+
+    if (isAssignedWarden(req)) {
+      const assignedRooms = await getAssignedRooms(req);
+      if (!assignedRooms.length) return res.status(200).json({ success: true, count: 0, data: [], rooms: [] });
+      query.$and = [...(query.$and || []), { $or: assignedRooms.map((room) => ({ blockName: room.blockName, roomNo: room.roomNo })) }];
     }
 
     const rooms = await HostelRoom.find(query).sort({ blockName: 1, roomNo: 1 });
@@ -505,54 +529,35 @@ exports.deleteRoom = async (req, res, next) => {
 exports.getAttendance = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
-
-    const { date = new Date().toISOString().split('T')[0], block } = req.query;
-
+    const { date = new Date().toISOString().split('T')[0], block, roomNo } = req.query;
     if (!isWarden(req)) {
       const { student, awaitingApproval } = await resolveResident(req);
-      if (!student || (req.user?.role === 'PARENT' && awaitingApproval)) {
-        return res.status(200).json({ success: true, date, totalResidents: 0, records: [], isSaved: false });
-      }
-      const attendanceRecord = await HostelAttendance.findOne({ date });
-      const records = (attendanceRecord?.records || []).filter((record) => String(record.studentRoll) === String(student.rollNo || student.studentId));
-      return res.status(200).json({ success: true, date, totalResidents: records.length, records, isSaved: Boolean(attendanceRecord) });
+      if (!student || (req.user?.role === 'PARENT' && awaitingApproval)) return res.status(200).json({ success: true, date, totalResidents: 0, records: [], isSaved: false });
+      const allocation = await HostelAllocation.findOne({ status: 'ACTIVE_RESIDENT', $or: [{ studentId: student._id }, { studentRoll: student.rollNo || student.studentId }] });
+      if (!allocation) return res.status(200).json({ success: true, date, totalResidents: 0, records: [], isSaved: false });
+      const docs = await HostelAttendance.find({ date });
+      const records = docs.flatMap((doc) => doc.records || []).filter((record) => String(record.studentRoll) === String(allocation.studentRoll));
+      return res.status(200).json({ success: true, date, totalResidents: records.length, records, isSaved: records.length > 0 });
     }
 
-    const attendanceRecord = await HostelAttendance.findOne({ date });
-
-    // Fetch active residents for template
-    const residentQuery = { status: 'ACTIVE_RESIDENT' };
-    if (block && block !== 'ALL') {
-      residentQuery.blockName = block;
-    }
-    const residents = await HostelAllocation.find(residentQuery);
-
-    let records = [];
-    if (attendanceRecord && attendanceRecord.records && attendanceRecord.records.length > 0) {
-      records = attendanceRecord.records;
-      if (block && block !== 'ALL') {
-        const blockRolls = new Set(residents.map((r) => r.studentRoll));
-        records = records.filter((r) => blockRolls.has(r.studentRoll));
-      }
-    } else {
-      // Create initial roster template populated with active residents
-      records = residents.map((r) => ({
-        studentName: r.studentName,
-        studentRoll: r.studentRoll,
-        roomNo: `${r.blockName} - ${r.roomNo}`,
-        status: 'PRESENT',
-        time: '09:30 PM',
-        remarks: 'Biometric verified at gate',
-      }));
-    }
-
-    res.status(200).json({
-      success: true,
-      date,
-      totalResidents: residents.length,
-      records,
-      isSaved: Boolean(attendanceRecord),
+    const assignedRooms = isAssignedWarden(req) ? await getAssignedRooms(req) : await HostelRoom.find().lean();
+    if (!assignedRooms.length) return res.status(200).json({ success: true, date, totalResidents: 0, records: [], isSaved: false, rooms: [] });
+    const allowedPairs = assignedRooms.filter((room) => (!block || block === 'ALL' || room.blockName === block) && (!roomNo || room.roomNo === roomNo));
+    const residentQuery = { status: 'ACTIVE_RESIDENT', $or: allowedPairs.map((room) => ({ blockName: room.blockName, roomNo: room.roomNo })) };
+    const residents = allowedPairs.length ? await HostelAllocation.find(residentQuery).sort({ blockName: 1, roomNo: 1, studentName: 1 }) : [];
+    const attendanceQuery = { date };
+    if (isAssignedWarden(req)) attendanceQuery.wardenEmail = String(req.user.email || '').toLowerCase().trim();
+    const attendanceDocs = isAssignedWarden(req) ? await HostelAttendance.find({ $or: [{ date, wardenEmail: String(req.user.email || '').toLowerCase().trim() }, { date, wardenEmail: { $exists: false } }] }) : await HostelAttendance.find(attendanceQuery);
+    const savedByRoll = new Map();
+    attendanceDocs.flatMap((doc) => doc.records || []).forEach((record) => savedByRoll.set(String(record.studentRoll), record.toObject ? record.toObject() : record));
+    const records = residents.map((resident) => {
+      const saved = savedByRoll.get(String(resident.studentRoll));
+      return saved ? { ...saved, blockName: resident.blockName, roomNo: resident.roomNo } : {
+        studentName: resident.studentName, studentRoll: resident.studentRoll, blockName: resident.blockName,
+        roomNo: resident.roomNo, status: 'PRESENT', time: '09:30 PM', remarks: '',
+      };
     });
+    res.status(200).json({ success: true, date, totalResidents: residents.length, records, isSaved: records.some((record) => savedByRoll.has(String(record.studentRoll))), rooms: allowedPairs.map(({ blockName: blockValue, roomNo: roomValue }) => ({ blockName: blockValue, roomNo: roomValue })) });
   } catch (error) {
     next(error);
   }
@@ -562,26 +567,39 @@ exports.saveAttendance = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const { date, records, verifiedBy, blockName } = req.body;
+    const { date, records, verifiedBy, blockName, roomNo } = req.body;
     if (!date || !records || !Array.isArray(records)) {
       return res.status(400).json({ success: false, message: 'Date and attendance records array are required.' });
     }
 
-    const updated = await HostelAttendance.findOneAndUpdate(
-      { date },
-      {
+    const wardenEmail = isAssignedWarden(req) ? String(req.user.email || '').toLowerCase().trim() : '';
+    const assignedRooms = isAssignedWarden(req) ? await getAssignedRooms(req) : await HostelRoom.find().lean();
+    if (!assignedRooms.length) return res.status(403).json({ success: false, message: 'No hostel rooms are assigned to this warden.' });
+    const roomPairs = new Set(assignedRooms.map((room) => `${room.blockName}::${room.roomNo}`));
+    const normalizedRecords = records.map((record) => ({ ...record, blockName: record.blockName || blockName || '', roomNo: record.roomNo || roomNo || '' }));
+    if (normalizedRecords.some((record) => !roomPairs.has(`${record.blockName}::${record.roomNo}`))) return res.status(403).json({ success: false, message: 'Attendance includes a room outside your assigned hostel rooms.' });
+    const groupedRecords = new Map();
+    normalizedRecords.forEach((record) => {
+      const key = `${record.blockName}::${record.roomNo}`;
+      groupedRecords.set(key, [...(groupedRecords.get(key) || []), record]);
+    });
+    const attendanceDocs = await Promise.all(Array.from(groupedRecords, async ([key, roomRecords]) => {
+      const [blockValue, roomValue] = key.split('::');
+      return HostelAttendance.findOneAndUpdate({ date, wardenEmail, blockName: blockValue, roomNo: roomValue }, {
         date,
-        blockName: blockName || 'All Campus Blocks',
-        records,
-        verifiedBy: verifiedBy || 'Hostel Warden',
-      },
-      { upsert: true, new: true }
-    );
+        wardenEmail,
+        wardenName: isAssignedWarden(req) ? req.user.name || '' : '',
+        blockName: blockValue,
+        roomNo: roomValue,
+        records: roomRecords,
+        verifiedBy: isAssignedWarden(req) ? req.user.name || 'Hostel Warden' : verifiedBy || 'Hostel Warden',
+      }, { upsert: true, new: true });
+    }));
 
     res.status(200).json({
       success: true,
       message: `Night roll call for ${date} successfully recorded (${records.length} residents verified).`,
-      attendance: updated,
+      attendance: attendanceDocs,
     });
   } catch (error) {
     next(error);
@@ -604,6 +622,10 @@ exports.getOutpasses = async (req, res, next) => {
         return res.status(200).json({ success: true, count: 0, data: [], outpasses: [] });
       }
       query.studentRoll = student.rollNo || student.studentId;
+    } else if (isAssignedWarden(req)) {
+      const assignedRooms = await getAssignedRooms(req);
+      if (!assignedRooms.length) return res.status(200).json({ success: true, count: 0, data: [], outpasses: [] });
+      query.$and = [{ $or: assignedRooms.map((room) => ({ blockName: room.blockName, roomNo: room.roomNo })) }];
     }
 
     if (status && status !== 'ALL') {
@@ -649,19 +671,28 @@ exports.createOutpass = async (req, res, next) => {
     } = req.body;
 
     let resident = null;
+    let allocation = null;
     if (isWarden(req)) {
-      resident = studentRoll ? await Student.findOne({ rollNo: String(studentRoll).trim(), studentType: 'Hostel' }) : null;
+      resident = studentRoll ? await Student.findOne({ studentType: 'Hostel', $or: [{ rollNo: String(studentRoll).trim() }, { studentId: String(studentRoll).trim() }] }) : null;
       if (!resident) return res.status(404).json({ success: false, message: 'Select an enrolled hostel resident.' });
+      allocation = await HostelAllocation.findOne({ status: 'ACTIVE_RESIDENT', $or: [{ studentId: resident._id }, { studentRoll: resident.rollNo || resident.studentId }] });
+      if (!allocation) return res.status(404).json({ success: false, message: 'The selected student has no active hostel room allocation.' });
+      if (isAssignedWarden(req)) {
+        const room = await HostelRoom.findOne({ blockName: allocation.blockName, roomNo: allocation.roomNo });
+        if (!isRoomAssignedToWarden(req, room)) return res.status(403).json({ success: false, message: 'You can issue passes only for residents in your assigned rooms.' });
+      }
     } else {
       const resolved = await resolveResident(req);
       resident = resolved.student;
       if (!resident || (req.user?.role === 'PARENT' && resolved.awaitingApproval)) {
         return res.status(403).json({ success: false, message: 'Your account must be linked to an approved hostel resident.' });
       }
+      allocation = await HostelAllocation.findOne({ status: 'ACTIVE_RESIDENT', $or: [{ studentId: resident._id }, { studentRoll: resident.rollNo || resident.studentId }] });
+      if (!allocation) return res.status(403).json({ success: false, message: 'An active hostel room allocation is required to request an outpass.' });
       studentName = resident.name;
-      studentRoll = resident.rollNo || resident.studentId;
-      roomNo = resident.hostelRoom || '';
-      blockName = resident.hostelBlock || '';
+      studentRoll = allocation.studentRoll;
+      roomNo = allocation.roomNo;
+      blockName = allocation.blockName;
       guardianContact = req.user?.role === 'PARENT' ? (req.user.phone || resident.parentPhone || '') : (resident.parentPhone || '');
     }
 
@@ -679,9 +710,9 @@ exports.createOutpass = async (req, res, next) => {
     const outpass = await HostelOutpass.create({
       passNumber,
       studentName: resident.name,
-      studentRoll: resident.rollNo || resident.studentId,
-      roomNo: resident.hostelRoom || roomNo || '',
-      blockName: resident.hostelBlock || blockName || '',
+      studentRoll: allocation.studentRoll,
+      roomNo: allocation.roomNo,
+      blockName: allocation.blockName,
       outpassType: outpassType || 'DAY_OUT',
       departureDate,
       departureTime: departureTime || '',
@@ -886,9 +917,17 @@ exports.updateComplaintStatus = async (req, res, next) => {
 exports.getVisitors = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
+    const institutionSettings = await InstitutionSetting.findOne().select('enableHostelVisitors hostelVisitorRules');
+    if (!institutionSettings?.enableHostelVisitors) return res.status(403).json({ success: false, message: 'Hostel visitor management is disabled by the institution administrator.' });
 
     const { status, search } = req.query;
     const query = {};
+
+    if (isAssignedWarden(req)) {
+      const assignedRooms = await getAssignedRooms(req);
+      if (!assignedRooms.length) return res.status(200).json({ success: true, count: 0, data: [], visitors: [], visitorRules: institutionSettings.hostelVisitorRules || '' });
+      query.$and = [{ $or: assignedRooms.map((room) => ({ blockName: room.blockName, roomNo: room.roomNo })) }];
+    }
 
     if (!isWarden(req)) {
       const { student, awaitingApproval } = await resolveResident(req);
@@ -916,6 +955,7 @@ exports.getVisitors = async (req, res, next) => {
       count: visitors.length,
       data: visitors,
       visitors,
+      visitorRules: institutionSettings.hostelVisitorRules || '',
     });
   } catch (error) {
     next(error);
@@ -925,6 +965,8 @@ exports.getVisitors = async (req, res, next) => {
 exports.createVisitor = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
+    const institutionSettings = await InstitutionSetting.findOne().select('enableHostelVisitors');
+    if (!institutionSettings?.enableHostelVisitors) return res.status(403).json({ success: false, message: 'Hostel visitor management is disabled by the institution administrator.' });
 
     const {
       visitorName,
@@ -939,11 +981,18 @@ exports.createVisitor = async (req, res, next) => {
       checkInTime,
     } = req.body;
 
-    if (!visitorName || !visitorPhone || !residentName) {
+    if (!visitorName || !visitorPhone || !residentRoll) {
       return res.status(400).json({
         success: false,
         message: 'Visitor Name, Phone, and Resident Visited are required.',
       });
+    }
+
+    const allocation = await HostelAllocation.findOne({ status: 'ACTIVE_RESIDENT', studentRoll: String(residentRoll).trim() });
+    if (!allocation) return res.status(404).json({ success: false, message: 'Select an active hostel resident from the institution roster.' });
+    if (isAssignedWarden(req)) {
+      const room = await HostelRoom.findOne({ blockName: allocation.blockName, roomNo: allocation.roomNo });
+      if (!isRoomAssignedToWarden(req, room)) return res.status(403).json({ success: false, message: 'You can register visitors only for residents in your assigned rooms.' });
     }
 
     const visitorPass = `VIS-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -954,10 +1003,10 @@ exports.createVisitor = async (req, res, next) => {
       visitorPhone: visitorPhone.trim(),
       idProofType: idProofType || 'Government ID',
       relationship: relationship || 'Parent / Guardian',
-      residentName: residentName.trim(),
-      residentRoll: residentRoll ? residentRoll.trim() : '',
-      roomNo: roomNo || '',
-      blockName: blockName || '',
+      residentName: allocation.studentName,
+      residentRoll: allocation.studentRoll,
+      roomNo: allocation.roomNo,
+      blockName: allocation.blockName,
       purpose: purpose || '',
       checkInDate: new Date().toISOString().split('T')[0],
       checkInTime: checkInTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -977,10 +1026,16 @@ exports.createVisitor = async (req, res, next) => {
 exports.checkOutVisitor = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
+    const institutionSettings = await InstitutionSetting.findOne().select('enableHostelVisitors');
+    if (!institutionSettings?.enableHostelVisitors) return res.status(403).json({ success: false, message: 'Hostel visitor management is disabled by the institution administrator.' });
 
     const visitor = await HostelVisitor.findById(req.params.id);
     if (!visitor) {
       return res.status(404).json({ success: false, message: 'Visitor record not found.' });
+    }
+    if (isAssignedWarden(req)) {
+      const room = await HostelRoom.findOne({ blockName: visitor.blockName, roomNo: visitor.roomNo });
+      if (!isRoomAssignedToWarden(req, room)) return res.status(403).json({ success: false, message: 'You can update visitors only for your assigned rooms.' });
     }
 
     visitor.status = 'CHECKED_OUT';

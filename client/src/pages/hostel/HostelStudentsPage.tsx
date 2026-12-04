@@ -30,8 +30,10 @@ export const HostelStudentsPage: React.FC = () => {
   const [showReallocateModal, setShowReallocateModal] = useState(false);
   const [selectedResident, setSelectedResident] = useState<any>(null);
   const [submittingAllocate, setSubmittingAllocate] = useState(false);
+  const [confirmStudentDetails, setConfirmStudentDetails] = useState(false);
 
   const [allocateForm, setAllocateForm] = useState({
+    studentId: '',
     studentName: '',
     studentRoll: '',
     studentEmail: '',
@@ -63,7 +65,7 @@ export const HostelStudentsPage: React.FC = () => {
     try {
       const [resRes, stuRes, roomRes, clsRes] = await Promise.allSettled([
         API.get('/hostel/residents'),
-        API.get('/students'),
+        API.get('/hostel/residents/available'),
         API.get('/hostel/rooms'),
         API.get('/academics/classes'),
       ]);
@@ -71,7 +73,7 @@ export const HostelStudentsPage: React.FC = () => {
         setResidents(resRes.value.data?.data || resRes.value.data?.residents || []);
       }
       if (stuRes.status === 'fulfilled') {
-        setRegisteredStudents(stuRes.value.data?.students || []);
+        setRegisteredStudents(stuRes.value.data?.students || stuRes.value.data?.data || []);
       }
       if (roomRes.status === 'fulfilled') {
         setRooms(roomRes.value.data?.data || roomRes.value.data?.rooms || []);
@@ -97,6 +99,8 @@ export const HostelStudentsPage: React.FC = () => {
   const classOptions = Array.from(
     new Set([...classes, ...registeredStudents.map((s) => s.gradeClass)].filter(Boolean))
   );
+  const selectedAllocateRoom = rooms.find((room) => room.blockName === allocateForm.blockName && room.roomNo === allocateForm.roomNo);
+  const availableBeds = selectedAllocateRoom ? Array.from({ length: Number(selectedAllocateRoom.capacity || 0) }, (_, index) => `Bed ${index + 1}`).filter((bed) => !(selectedAllocateRoom.occupants || []).some((occupant: any) => String(occupant.bedNo || '').toLowerCase() === bed.toLowerCase())) : [];
 
   useEffect(() => {
     fetchResidents();
@@ -107,6 +111,7 @@ export const HostelStudentsPage: React.FC = () => {
     if (!stu) return;
     setAllocateForm((prev) => ({
       ...prev,
+      studentId: stu._id,
       studentName: stu.name || prev.studentName,
       studentRoll: stu.rollNo || prev.studentRoll,
       studentEmail: stu.email || prev.studentEmail,
@@ -120,13 +125,13 @@ export const HostelStudentsPage: React.FC = () => {
 
   const handleAllocateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!allocateForm.studentName || !allocateForm.studentRoll) {
-      showToast('Student name and roll number are required.', 'error');
+    if (!allocateForm.studentId || !allocateForm.blockName || !allocateForm.roomNo || !allocateForm.bedNo || !confirmStudentDetails) {
+      showToast('Select a student, confirm the institution details, and choose an available room and bed.', 'error');
       return;
     }
     setSubmittingAllocate(true);
     try {
-      const res = await API.post('/hostel/residents', allocateForm);
+      const res = await API.post('/hostel/residents', { studentId: allocateForm.studentId, blockName: allocateForm.blockName, roomNo: allocateForm.roomNo, bedNo: allocateForm.bedNo });
       const created = res.data?.allocation || res.data?.data;
       if (created) {
         setLastAllocatedResident(created);
@@ -137,6 +142,7 @@ export const HostelStudentsPage: React.FC = () => {
       showToast(res.data?.message || 'Resident allocated successfully!');
       setShowAllocateModal(false);
       setAllocateForm({
+        studentId: '',
         studentName: '',
         studentRoll: '',
         studentEmail: '',
@@ -151,6 +157,7 @@ export const HostelStudentsPage: React.FC = () => {
         guardianPhone: '',
         guardianRelation: 'Parent',
       });
+      setConfirmStudentDetails(false);
       await fetchResidents();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to allocate bed.', 'error');
@@ -448,14 +455,15 @@ export const HostelStudentsPage: React.FC = () => {
               {registeredStudents.length > 0 && (
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
                   <label className="block font-bold text-slate-700 mb-1">
-                    Quick Fill from Enrolled Students (Optional)
+                    Institution Hostel Student Record *
                   </label>
                   <select
-                    defaultValue=""
-                    onChange={(e) => handleSelectRegisteredStudent(e.target.value)}
+                    required
+                    value={allocateForm.studentId}
+                    onChange={(e) => { handleSelectRegisteredStudent(e.target.value); setConfirmStudentDetails(false); }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:border-emerald-500"
                   >
-                    <option value="">-- Select student by name or roll number --</option>
+                    <option value="">Select a hostel student from Institution Admin records</option>
                     {registeredStudents.map((s) => (
                       <option key={s._id} value={s._id}>
                         {s.rollNo} — {s.name} ({s.gradeClass}{s.section ? `-${s.section}` : ''})
@@ -465,6 +473,11 @@ export const HostelStudentsPage: React.FC = () => {
                 </div>
               )}
 
+              {allocateForm.studentId && <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs text-emerald-950">
+                <p className="font-bold">Confirm institution record</p>
+                <p className="mt-1">{allocateForm.studentName} · {allocateForm.studentRoll} · {allocateForm.gradeClass}{allocateForm.section ? ` / ${allocateForm.section}` : ''}</p>
+                <label className="mt-3 flex items-center gap-2 font-semibold"><input type="checkbox" checked={confirmStudentDetails} onChange={(e) => setConfirmStudentDetails(e.target.checked)} /> I confirm these student details are correct</label>
+              </div>}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>
@@ -473,7 +486,7 @@ export const HostelStudentsPage: React.FC = () => {
                     required
                     placeholder="e.g. Aarav Sharma"
                     value={allocateForm.studentName}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, studentName: e.target.value })}
+                    readOnly
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
@@ -484,29 +497,7 @@ export const HostelStudentsPage: React.FC = () => {
                     required
                     placeholder="e.g. 1042"
                     value={allocateForm.studentRoll}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const match = registeredStudents.find(
-                        (s) => String(s.rollNo || '').toLowerCase() === val.trim().toLowerCase()
-                      );
-                      if (match) {
-                        setAllocateForm((prev) => ({
-                          ...prev,
-                          studentRoll: val,
-                          studentName: match.name || prev.studentName,
-                          studentEmail: match.email || prev.studentEmail,
-                          studentPhone: match.phone || prev.studentPhone,
-                          gradeClass: match.gradeClass || prev.gradeClass,
-                          section: match.section || prev.section,
-                          guardianName:
-                            match.parentName && match.parentName !== 'Not specified'
-                              ? match.parentName
-                              : prev.guardianName,
-                        }));
-                      } else {
-                        setAllocateForm({ ...allocateForm, studentRoll: val });
-                      }
-                    }}
+                    readOnly
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white font-mono"
                   />
                 </div>
@@ -520,7 +511,7 @@ export const HostelStudentsPage: React.FC = () => {
                     list="hostel-student-classes"
                     placeholder="e.g. Grade 10"
                     value={allocateForm.gradeClass}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, gradeClass: e.target.value })}
+                    readOnly
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
                   />
                   <datalist id="hostel-student-classes">
@@ -535,7 +526,7 @@ export const HostelStudentsPage: React.FC = () => {
                     type="text"
                     placeholder="e.g. A"
                     value={allocateForm.section}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, section: e.target.value })}
+                    readOnly
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
                   />
                 </div>
@@ -548,7 +539,7 @@ export const HostelStudentsPage: React.FC = () => {
                     type="email"
                     placeholder="student@school.edu"
                     value={allocateForm.studentEmail}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, studentEmail: e.target.value })}
+                    readOnly
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
@@ -557,7 +548,7 @@ export const HostelStudentsPage: React.FC = () => {
                   <input
                     type="text"
                     value={allocateForm.studentPhone}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, studentPhone: e.target.value })}
+                    readOnly
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
@@ -566,31 +557,19 @@ export const HostelStudentsPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Hostel Block *</label>
-                  <input
-                    type="text"
-                    required
-                    list="hostel-student-blocks"
-                    placeholder="Enter or select block"
+                  <select required
                     value={allocateForm.blockName}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, blockName: e.target.value })}
+                    onChange={(e) => setAllocateForm({ ...allocateForm, blockName: e.target.value, roomNo: '', bedNo: '' })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white font-medium"
-                  />
-                  <datalist id="hostel-student-blocks">
-                    {blockOptions.map((block) => (
-                      <option key={block} value={block} />
-                    ))}
-                  </datalist>
+                  ><option value="">Select assigned block</option>{blockOptions.map((block) => <option key={block} value={block}>{block}</option>)}</select>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Room Number *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Room number"
+                  <select required
                     value={allocateForm.roomNo}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, roomNo: e.target.value })}
+                    onChange={(e) => setAllocateForm({ ...allocateForm, roomNo: e.target.value, bedNo: '' })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
+                  ><option value="">Select available room</option>{rooms.filter((room) => room.blockName === allocateForm.blockName && Number(room.occupied || 0) < Number(room.capacity || 0)).map((room) => <option key={room._id} value={room.roomNo}>{room.roomNo} · {room.capacity - (room.occupied || 0)} beds free</option>)}</select>
                 </div>
               </div>
 
@@ -602,10 +581,8 @@ export const HostelStudentsPage: React.FC = () => {
                     onChange={(e) => setAllocateForm({ ...allocateForm, bedNo: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   >
-                    <option value="Bed 1">Bed 1</option>
-                    <option value="Bed 2">Bed 2</option>
-                    <option value="Bed 3">Bed 3</option>
-                    <option value="Bed 4">Bed 4</option>
+                    <option value="">Select available bed</option>
+                    {availableBeds.map((bed) => <option key={bed} value={bed}>{bed}</option>)}
                   </select>
                 </div>
                 <div>

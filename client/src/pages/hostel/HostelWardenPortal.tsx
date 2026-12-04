@@ -125,10 +125,13 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
 
   // Module Entities
   const [residents, setResidents] = useState<any[]>([]);
+  const [availableStudents, setAvailableStudents] = useState<any[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
   const [outpasses, setOutpasses] = useState<any[]>([]);
   const [complaints, setComplaints] = useState<any[]>([]);
   const [visitors, setVisitors] = useState<any[]>([]);
+  const [visitorManagementEnabled, setVisitorManagementEnabled] = useState(false);
+  const [visitorRules, setVisitorRules] = useState('');
   const [messMenu, setMessMenu] = useState<any>(null);
   const [announcements, setAnnouncements] = useState<any[]>([]);
 
@@ -149,6 +152,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
       const [
         dashRes,
         resRes,
+        stuRes,
         rmRes,
         outRes,
         compRes,
@@ -158,6 +162,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
       ] = await Promise.allSettled([
         API.get('/hostel/dashboard'),
         API.get('/hostel/residents'),
+        API.get('/hostel/residents/available'),
         API.get('/hostel/rooms'),
         API.get('/hostel/outpass'),
         API.get('/hostel/complaints'),
@@ -166,12 +171,18 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
         API.get('/hostel/announcements'),
       ]);
 
-      if (dashRes.status === 'fulfilled') setDashboardData(dashRes.value.data);
+      if (dashRes.status === 'fulfilled') {
+        setDashboardData(dashRes.value.data);
+        setVisitorManagementEnabled(Boolean(dashRes.value.data?.visitorManagementEnabled));
+        setVisitorRules(dashRes.value.data?.visitorRules || '');
+      }
       if (resRes.status === 'fulfilled') setResidents(resRes.value.data.residents || []);
+      if (stuRes.status === 'fulfilled') setAvailableStudents(stuRes.value.data?.students || []);
       if (rmRes.status === 'fulfilled') setRooms(rmRes.value.data.rooms || []);
       if (outRes.status === 'fulfilled') setOutpasses(outRes.value.data.outpasses || []);
       if (compRes.status === 'fulfilled') setComplaints(compRes.value.data.complaints || []);
       if (visRes.status === 'fulfilled') setVisitors(visRes.value.data.visitors || []);
+      else setVisitors([]);
       if (messRes.status === 'fulfilled') setMessMenu(messRes.value.data.mess || null);
       if (annRes.status === 'fulfilled') setAnnouncements(annRes.value.data.announcements || []);
     } catch (err) {
@@ -215,6 +226,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
   const [residentBlockFilter, setResidentBlockFilter] = useState('ALL');
 
   const [allocateForm, setAllocateForm] = useState({
+    studentId: '',
     studentName: '',
     studentRoll: '',
     studentEmail: '',
@@ -239,13 +251,13 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
 
   const handleAllocateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!allocateForm.studentName || !allocateForm.studentRoll) {
-      showNotification('Student name and roll number are required.', 'error');
+    if (!allocateForm.studentId || !allocateForm.blockName || !allocateForm.roomNo) {
+      showNotification('Select an institution student and an assigned room.', 'error');
       return;
     }
     setSubmittingAllocate(true);
     try {
-      const res = await API.post('/hostel/residents', allocateForm);
+      const res = await API.post('/hostel/residents', { studentId: allocateForm.studentId, blockName: allocateForm.blockName, roomNo: allocateForm.roomNo, bedNo: allocateForm.bedNo });
       const created = res.data?.allocation || res.data?.data;
       if (created) {
         setResidents((prev) => [created, ...prev.filter((r) => r._id !== created._id)]);
@@ -255,6 +267,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
       showNotification(res.data?.message || 'Resident allocated successfully!');
       setShowAllocateModal(false);
       setAllocateForm({
+        studentId: '',
         studentName: '',
         studentRoll: '',
         studentEmail: '',
@@ -984,7 +997,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
         </button>
 
         {/* 7. Visitor Management */}
-        <button
+        {visitorManagementEnabled && <button
           onClick={() => handleTabChange('visitors')}
           className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap border-b-2 cursor-pointer ${
             activeTab === 'visitors'
@@ -999,7 +1012,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               {dashboardData.stats.inCampusVisitorsCount} Inside
             </span>
           )}
-        </button>
+        </button>}
 
         {/* 8. Mess Management */}
         <button
@@ -1631,12 +1644,12 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {attendanceRecords
-                      .filter((r) => attendanceBlockFilter === 'ALL' || (r.roomNo || '').includes(attendanceBlockFilter))
+                      .filter((r) => attendanceBlockFilter === 'ALL' || r.blockName === attendanceBlockFilter)
                       .map((item, idx) => (
                         <tr key={idx} className="hover:bg-slate-50/70 transition-colors">
                           <td className="py-3 px-3 font-mono font-bold text-slate-700">{item.studentRoll}</td>
                           <td className="py-3 px-3 font-bold text-slate-900">{item.studentName}</td>
-                          <td className="py-3 px-3 text-slate-600">{item.roomNo}</td>
+                          <td className="py-3 px-3 text-slate-600">{item.blockName} / {item.roomNo}</td>
                           <td className="py-3 px-3">
                             <div className="flex items-center gap-1.5">
                               {(['PRESENT', 'ABSENT', 'ON_LEAVE', 'LATE'] as const).map((st) => (
@@ -1991,8 +2004,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
       {/* ------------------------------------------------------------- */}
       {/* 7. VISITOR MANAGEMENT TAB */}
       {/* ------------------------------------------------------------- */}
-      {activeTab === 'visitors' && (
+      {activeTab === 'visitors' && visitorManagementEnabled && (
         <div className="space-y-6">
+          {visitorRules && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><h3 className="text-xs font-black text-amber-900">Institution visitor rules</h3><p className="mt-1 whitespace-pre-line text-xs leading-5 text-amber-900">{visitorRules}</p></div>}
           <ElevatedCard
             hoverable={false}
             title="Campus Visitor & Guest Security Register"
@@ -2526,6 +2540,11 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
             </div>
 
             <form onSubmit={handleAllocateSubmit} className="space-y-3 text-xs">
+              <label className="block font-bold text-slate-700">Institution hostel student *<select required value={allocateForm.studentId} onChange={(e) => {
+                const student = availableStudents.find((item) => item._id === e.target.value);
+                setAllocateForm((form) => ({ ...form, studentId: e.target.value, studentName: student?.name || '', studentRoll: student?.rollNo || student?.studentId || '', studentEmail: student?.email || '', studentPhone: student?.phone || '', gradeClass: student?.gradeClass || '', section: student?.section || '' }));
+              }} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2"><option value="">Select enrolled hostel student</option>{availableStudents.map((student) => <option key={student._id} value={student._id}>{student.rollNo || student.studentId} · {student.name} · {student.gradeClass}{student.section ? `/${student.section}` : ''}</option>)}</select></label>
+              <div className="rounded-xl bg-emerald-50 p-3 text-emerald-900">Confirm details: {allocateForm.studentName || 'Select a student'} · {allocateForm.studentRoll || '—'} · {allocateForm.gradeClass || '—'} / {allocateForm.section || '—'}</div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>

@@ -4,6 +4,7 @@ const { requireFeature } = require('../middleware/featureMiddleware');
 const {
   getDashboardStats,
   getResidents,
+  getAvailableHostelStudents,
   allocateResident,
   reallocateResident,
   vacateResident,
@@ -34,6 +35,7 @@ const {
 
 const router = express.Router();
 const WARDEN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'];
+const ROOM_ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
 
 router.use(protect, requireFeature('HOSTEL'));
 
@@ -42,16 +44,17 @@ router.get('/dashboard', authorize(...WARDEN_ROLES), getDashboardStats);
 
 // 2. Hostel Students
 router.get('/residents', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getResidents);
+router.get('/residents/available', authorize(...WARDEN_ROLES), getAvailableHostelStudents);
 router.post('/residents', authorize(...WARDEN_ROLES), allocateResident);
 router.put('/residents/:id/reallocate', authorize(...WARDEN_ROLES), reallocateResident);
 router.put('/residents/:id/vacate', authorize(...WARDEN_ROLES), vacateResident);
 
 // 3. Hostel & Room Management
 router.get('/rooms', authorize(...WARDEN_ROLES), getRooms);
-router.post('/rooms', authorize(...WARDEN_ROLES), createRoom);
-router.put('/rooms/:id', authorize(...WARDEN_ROLES), updateRoom);
-router.put('/rooms/:id/status', authorize(...WARDEN_ROLES), updateRoom);
-router.delete('/rooms/:id', authorize(...WARDEN_ROLES), deleteRoom);
+router.post('/rooms', authorize(...ROOM_ADMIN_ROLES), createRoom);
+router.put('/rooms/:id', authorize(...ROOM_ADMIN_ROLES), updateRoom);
+router.put('/rooms/:id/status', authorize(...ROOM_ADMIN_ROLES), updateRoom);
+router.delete('/rooms/:id', authorize(...ROOM_ADMIN_ROLES), deleteRoom);
 
 // 4. Hostel Attendance
 router.get('/attendance', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getAttendance);

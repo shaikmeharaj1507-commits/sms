@@ -19,6 +19,7 @@ export const HostelAttendancePage: React.FC = () => {
   );
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [attendanceBlockFilter, setAttendanceBlockFilter] = useState('ALL');
+  const [attendanceRoomFilter, setAttendanceRoomFilter] = useState('ALL');
   const [savingAttendance, setSavingAttendance] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -83,8 +84,9 @@ export const HostelAttendancePage: React.FC = () => {
     }
   };
 
-  const filteredRecords = attendanceRecords.filter(
-    (r) => attendanceBlockFilter === 'ALL' || (r.roomNo || '').includes(attendanceBlockFilter)
+  const filteredRecords = attendanceRecords.filter((record) =>
+    (attendanceBlockFilter === 'ALL' || record.blockName === attendanceBlockFilter) &&
+    (attendanceRoomFilter === 'ALL' || record.roomNo === attendanceRoomFilter)
   );
 
   return (
@@ -156,6 +158,11 @@ export const HostelAttendancePage: React.FC = () => {
               ))}
             </select>
 
+            <select value={attendanceRoomFilter} onChange={(event) => setAttendanceRoomFilter(event.target.value)} className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500">
+              <option value="ALL">All assigned rooms</option>
+              {Array.from(new Set(attendanceRecords.filter((record) => attendanceBlockFilter === 'ALL' || record.blockName === attendanceBlockFilter).map((record) => record.roomNo).filter(Boolean))).map((room) => <option key={room} value={room}>{room}</option>)}
+            </select>
+
             <PillButton
               variant="outline"
               size="sm"
@@ -199,18 +206,19 @@ export const HostelAttendancePage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredRecords.map((item, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/70 transition-colors">
+                {filteredRecords.map((item) => {
+                  const recordIndex = attendanceRecords.findIndex((record) => record.studentRoll === item.studentRoll);
+                  return <tr key={item.studentRoll} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3 px-3 font-mono font-bold text-slate-700">{item.studentRoll}</td>
                     <td className="py-3 px-3 font-bold text-slate-900">{item.studentName}</td>
-                    <td className="py-3 px-3 text-slate-600">{item.roomNo}</td>
+                    <td className="py-3 px-3 text-slate-600">{item.blockName} / {item.roomNo}</td>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-1.5">
                         {(['PRESENT', 'ABSENT', 'ON_LEAVE', 'LATE'] as const).map((st) => (
                           <button
                             key={st}
                             type="button"
-                            onClick={() => handleSetStatusForStudent(idx, st)}
+                            onClick={() => handleSetStatusForStudent(recordIndex, st)}
                             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                               item.status === st
                                 ? st === 'PRESENT'
@@ -237,7 +245,7 @@ export const HostelAttendancePage: React.FC = () => {
                           const val = e.target.value;
                           setAttendanceRecords((prev) => {
                             const next = [...prev];
-                            next[idx] = { ...next[idx], remarks: val };
+                            next[recordIndex] = { ...next[recordIndex], remarks: val };
                             return next;
                           });
                         }}
@@ -245,8 +253,8 @@ export const HostelAttendancePage: React.FC = () => {
                         className="w-full px-2 py-1 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                       />
                     </td>
-                  </tr>
-                ))}
+                  </tr>;
+                })}
               </tbody>
             </table>
           </div>

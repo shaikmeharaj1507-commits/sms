@@ -3,6 +3,7 @@ const LeaveRequest = require('../models/LeaveRequest');
 const AcademicClass = require('../models/AcademicClass');
 const HostelAllocation = require('../models/HostelAllocation');
 const HostelRoom = require('../models/HostelRoom');
+const Student = require('../models/Student');
 const User = require('../models/User');
 const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
@@ -351,6 +352,7 @@ exports.applyForLeave = async (req, res, next) => {
       substitute = 'N/A',
       recipientKey,
       selectedTeacherEmail,
+      studentId,
       applicantName: reqName,
       applicantEmail: reqEmail,
     } = req.body;
@@ -365,6 +367,47 @@ exports.applyForLeave = async (req, res, next) => {
     const applicantEmail = (req.user?.email || reqEmail || '').toLowerCase().trim();
     const applicantName = req.user?.name || reqName || 'Applicant';
     const role = String(req.user?.role || 'TEACHER').toUpperCase().trim();
+
+    if (role === 'WARDEN' && studentId) {
+      const student = await Student.findById(studentId).lean();
+      if (!student || student.studentType !== 'Hostel') return res.status(404).json({ success: false, message: 'Select an enrolled hostel resident.' });
+      const allocation = await HostelAllocation.findOne({ status: 'ACTIVE_RESIDENT', $or: [{ studentId: student._id }, { studentRoll: student.rollNo || student.studentId }] });
+      if (!allocation) return res.status(404).json({ success: false, message: 'The student has no active hostel room allocation.' });
+      const assignedRoom = await HostelRoom.findOne({ blockName: allocation.blockName, roomNo: allocation.roomNo });
+      const isAssignedToRequester = assignedRoom && (
+        String(assignedRoom.wardenEmail || '').toLowerCase() === String(req.user.email || '').toLowerCase() ||
+        String(assignedRoom.wardenName || '') === String(req.user.name || '')
+      );
+      if (!isAssignedToRequester) return res.status(403).json({ success: false, message: 'You can create a request only for residents in your assigned rooms.' });
+      const from = new Date(fromDate);
+      const to = new Date(toDate);
+      if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || to < from) return res.status(400).json({ success: false, message: 'Enter a valid leave date range.' });
+      const days = Math.ceil((to - from) / 86400000) + 1;
+      const count = await LeaveRequest.countDocuments();
+      const leaveId = `LV-${301 + count}-${Date.now().toString().slice(-3)}`;
+      const leave = await LeaveRequest.create({
+        leaveId,
+        applicantName: student.name,
+        applicantEmail: student.email,
+        role: 'STUDENT',
+        leaveType,
+        fromDate,
+        toDate,
+        days,
+        reason: reason.trim(),
+        substitute: 'N/A',
+        targetRoles: ['PRINCIPAL'],
+        targetLabel: 'Principal (submitted by Hostel Warden)',
+        assignedWardenEmail: String(req.user.email || '').toLowerCase(),
+        assignedWardenName: req.user.name || '',
+        studentType: 'Hostel',
+        gradeClass: student.gradeClass || '',
+        section: student.section || '',
+        status: 'PENDING_APPROVAL',
+      });
+      emitRealtimeEvent({ event: 'leave_updated', roles: ['WARDEN', 'PRINCIPAL', 'INSTITUTION_ADMIN'], emails: [req.user.email, student.email], data: { leaveId: leave._id, action: 'created_for_student' } });
+      return res.status(201).json({ success: true, message: `Leave request ${leaveId} submitted for ${student.name}.`, leave });
+    }
 
     if (!applicantEmail) {
       return res.status(400).json({

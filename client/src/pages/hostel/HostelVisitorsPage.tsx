@@ -16,6 +16,9 @@ import API from '../../services/api';
 
 export const HostelVisitorsPage: React.FC = () => {
   const [visitors, setVisitors] = useState<any[]>([]);
+  const [residents, setResidents] = useState<any[]>([]);
+  const [visitorManagementEnabled, setVisitorManagementEnabled] = useState<boolean | null>(null);
+  const [visitorRules, setVisitorRules] = useState('');
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'IN_CAMPUS' | 'CHECKED_OUT'>('ALL');
@@ -58,12 +61,22 @@ export const HostelVisitorsPage: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchVisitors();
+    API.get('/hostel/dashboard').then((response) => {
+      const data = response.data || {};
+      const enabled = Boolean(data.visitorManagementEnabled);
+      setVisitorManagementEnabled(enabled);
+      setVisitorRules(data.visitorRules || '');
+      if (enabled) {
+        fetchVisitors();
+        API.get('/hostel/residents').then((res) => setResidents(res.data?.data || res.data?.residents || []));
+      }
+      else setLoading(false);
+    }).catch(() => { setVisitorManagementEnabled(false); setLoading(false); });
   }, []);
 
   const handleCreateVisitor = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.visitorName || !form.visitorPhone || !form.residentName) {
+    if (!form.visitorName || !form.visitorPhone || !form.residentRoll) {
       showToast('Visitor Name, Phone, and Resident Visited are required.', 'error');
       return;
     }
@@ -105,6 +118,8 @@ export const HostelVisitorsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {visitorManagementEnabled === false ? <div className="rounded-2xl border border-slate-200 bg-white p-6"><h1 className="text-lg font-black text-slate-900">Visitor management is disabled</h1><p className="mt-1 text-sm text-slate-600">Ask your Institution Administrator to enable the visitor desk.</p></div> : <>
+      {visitorRules && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><h2 className="text-xs font-black text-amber-900">Institution visitor rules</h2><p className="mt-1 whitespace-pre-line text-xs leading-5 text-amber-900">{visitorRules}</p></div>}
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -370,20 +385,19 @@ export const HostelVisitorsPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Resident Student Visited *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Student Name"
-                    value={form.residentName}
-                    onChange={(e) => setForm({ ...form, residentName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  />
+                  <select required value={form.residentRoll} onChange={(e) => {
+                    const resident = residents.find((item) => String(item.studentRoll) === e.target.value);
+                    setForm({ ...form, residentRoll: e.target.value, residentName: resident?.studentName || '', roomNo: resident?.roomNo || '', blockName: resident?.blockName || '' });
+                  }} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="">Select hostel resident</option>{residents.map((resident) => <option key={resident._id} value={resident.studentRoll}>{resident.studentName} · {resident.studentRoll} · {resident.blockName}/{resident.roomNo}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Room & Block</label>
                   <input
                     type="text"
                     placeholder="Room 204"
+                    readOnly
                     value={form.roomNo}
                     onChange={(e) => setForm({ ...form, roomNo: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
@@ -504,6 +518,7 @@ export const HostelVisitorsPage: React.FC = () => {
           </div>
         </div>
       )}
+      </>}
     </div>
   );
 };

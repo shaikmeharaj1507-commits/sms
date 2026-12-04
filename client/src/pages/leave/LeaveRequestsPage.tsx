@@ -93,6 +93,8 @@ export const LeaveRequestsPage: React.FC = () => {
   const [classTeachers, setClassTeachers] = useState<Array<{ teacherEmail: string; teacherName: string; subject: string }>>([]);
   const [selectedWardenEmail, setSelectedWardenEmail] = useState('');
   const [recipientContext, setRecipientContext] = useState<{ studentType?: string; gradeClass?: string; section?: string; assignedWarden?: { wardenEmail: string; wardenName: string } | null }>({});
+  const [wardenResidents, setWardenResidents] = useState<any[]>([]);
+  const [selectedResidentId, setSelectedResidentId] = useState('');
 
   const isExecutiveApprover = Boolean(user && ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'].includes(user.role));
   const isApplicant = Boolean(user && ['STUDENT', 'PARENT'].includes(user.role));
@@ -127,6 +129,10 @@ export const LeaveRequestsPage: React.FC = () => {
 
   const fetchRecipients = async () => {
     try {
+      if (user?.role === 'WARDEN') {
+        const residentsRes = await API.get('/hostel/residents');
+        setWardenResidents(residentsRes.data?.residents || residentsRes.data?.data || []);
+      }
       const res = await API.get('/leaves/recipients');
       const opts: RecipientOption[] = res.data?.options || [];
       setRecipientOptions(opts);
@@ -159,6 +165,10 @@ export const LeaveRequestsPage: React.FC = () => {
   const handleApplyLeave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) return;
+    if (user?.role === 'WARDEN' && !selectedResidentId) {
+      setFeedback({ type: 'error', message: 'Select the resident student for this leave request.' });
+      return;
+    }
 
     setSubmitting(true);
     setFeedback(null);
@@ -172,6 +182,7 @@ export const LeaveRequestsPage: React.FC = () => {
         substitute,
         recipientKey,
         selectedWardenEmail,
+        ...(user?.role === 'WARDEN' ? { studentId: selectedResidentId } : {}),
         applicantName: user?.name,
         applicantEmail: user?.email,
       });
@@ -183,6 +194,7 @@ export const LeaveRequestsPage: React.FC = () => {
       setIsModalOpen(false);
       setReason('');
       setSubstitute('');
+      setSelectedResidentId('');
       await fetchLeaves(true);
     } catch (err: any) {
       setFeedback({
@@ -279,7 +291,7 @@ export const LeaveRequestsPage: React.FC = () => {
           icon={<Plus className="w-4 h-4" />}
           onClick={() => setIsModalOpen(true)}
         >
-          Apply for Leave
+          {user?.role === 'WARDEN' ? 'Create Resident Leave' : 'Apply for Leave'}
         </PillButton>
       </div>
 
@@ -866,6 +878,16 @@ export const LeaveRequestsPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleApplyLeave} className="space-y-4">
+              {user?.role === 'WARDEN' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Hostel Resident *</label>
+                  <select required value={selectedResidentId} onChange={(event) => setSelectedResidentId(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+                    <option value="">Select a resident assigned to your rooms</option>
+                    {wardenResidents.map((resident) => <option key={resident.studentId || resident._id} value={resident.studentId || resident._id}>{resident.studentName} - {resident.studentRoll} · {resident.blockName}, Room {resident.roomNo}</option>)}
+                  </select>
+                  {wardenResidents.length === 0 && <p className="mt-1 text-[11px] text-amber-700">No active residents are allocated to your rooms.</p>}
+                </div>
+              )}
               {recipientOptions.length > 0 && (
                 <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                   <div>

@@ -964,6 +964,8 @@ exports.updateSettings = async (req, res) => {
       'institutionName',
       'institutionCode',
       'hostelName',
+      'enableHostelVisitors',
+      'hostelVisitorRules',
       'logo',
       'affiliation',
       'principalName',

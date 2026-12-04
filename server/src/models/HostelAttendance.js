@@ -4,6 +4,7 @@ const hostelAttendanceRecordSchema = new mongoose.Schema({
   studentName: { type: String, required: true },
   studentRoll: { type: String, required: true },
   roomNo: { type: String, required: true },
+  blockName: { type: String, default: '' },
   status: {
     type: String,
     enum: ['PRESENT', 'ABSENT', 'ON_LEAVE', 'LATE'],
@@ -25,6 +26,9 @@ const hostelAttendanceSchema = new mongoose.Schema(
       required: [true, 'Hostel block is required'],
       default: '',
     },
+    roomNo: { type: String, default: '' },
+    wardenEmail: { type: String, lowercase: true, trim: true, default: '' },
+    wardenName: { type: String, default: '' },
     records: [hostelAttendanceRecordSchema],
     verifiedBy: {
       type: String,

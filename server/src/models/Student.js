@@ -86,6 +86,10 @@ const studentSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  hostelBedNo: {
+    type: String,
+    default: '',
+  },
   institutionId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Institution',

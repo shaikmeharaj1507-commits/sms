@@ -22,6 +22,8 @@ const institutionSettingSchema = new mongoose.Schema(
       default: '',
     },
     hostelName: { type: String, default: '' },
+    enableHostelVisitors: { type: Boolean, default: false },
+    hostelVisitorRules: { type: String, default: 'Visitors must register a valid identity document, follow visiting hours, and leave the premises before curfew.' },
     affiliation: {
       type: String,
       default: '',
