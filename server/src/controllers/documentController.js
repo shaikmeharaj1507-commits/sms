@@ -1,30 +1,42 @@
+const crypto = require('crypto');
 const VaultDocument = require('../models/VaultDocument');
 const Student = require('../models/Student');
+const Institution = require('../models/Institution');
+const InstitutionSetting = require('../models/InstitutionSetting');
+const { buildInstitutionBranding, getTenantId } = require('../utils/tenantScope');
+const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
+
+const DOCUMENT_ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
 
 exports.getDocuments = async (req, res, next) => {
   try {
     const userRole = req.user?.role;
     const userEmail = (req.user?.email || '').toLowerCase().trim();
-
-    let query = {};
-    if (userRole === 'STUDENT') {
-      const student = await Student.findOne({ email: userEmail });
-      if (student) {
-        query = {
-          $or: [
-            { studentEmail: userEmail },
-            { studentRoll: student.rollNo },
-            { studentName: { $regex: `^${student.name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, $options: 'i' } },
-          ],
-        };
-      } else {
-        query = { studentEmail: userEmail };
-      }
+    if (!DOCUMENT_ADMIN_ROLES.includes(userRole) && !['STUDENT', 'PARENT'].includes(userRole)) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view student documents.' });
     }
 
-    const docs = await VaultDocument.find(query).sort({ createdAt: -1 });
-    res.status(200).json({ success: true, count: docs.length, data: docs, documents: docs });
+    let query = {};
+    if (userRole === 'STUDENT' || userRole === 'PARENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (!student || (userRole === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({ success: true, awaitingApproval: userRole === 'PARENT', count: 0, data: [], documents: [] });
+      }
+      const studentEmail = String(student.email || userEmail).toLowerCase().trim();
+      const conditions = [{ studentEmail }];
+      if (student.rollNo) conditions.push({ studentRoll: student.rollNo });
+      query = { $or: conditions };
+    }
+
+    const tenantId = getTenantId(req);
+    const [docs, inst, setting] = await Promise.all([
+      VaultDocument.find(query).sort({ createdAt: -1 }),
+      tenantId ? (req.institution ? Promise.resolve(req.institution) : Institution.findById(tenantId)) : Promise.resolve(null),
+      tenantId ? InstitutionSetting.findOne({ institutionId: tenantId }) : Promise.resolve(null),
+    ]);
+    const branding = tenantId ? buildInstitutionBranding(inst, setting) : null;
+    res.status(200).json({ success: true, count: docs.length, data: docs, documents: docs, institution: branding });
   } catch (err) {
     next(err);
   }
@@ -50,10 +62,22 @@ exports.createDocument = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Document title and student name are required.' });
     }
 
-    const count = await VaultDocument.countDocuments();
-    const prefix = isUploaded ? 'DOC-U' : 'DOC';
-    const docId = `${prefix}-${500 + count + 1}`;
-    const hash = `SHA256: ${Math.random().toString(36).substring(2, 8).toUpperCase()}...${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    if (isUploaded) {
+      const data = String(fileData || '');
+      const match = data.match(/^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match || !fileName || !fileType || !Number.isFinite(Number(fileSize)) || Number(fileSize) <= 0 || Number(fileSize) > 10 * 1024 * 1024) {
+        return res.status(400).json({ success: false, message: 'Upload a valid file smaller than 10 MB.' });
+      }
+      if (Buffer.from(match[2], 'base64').length > 10 * 1024 * 1024) {
+        return res.status(400).json({ success: false, message: 'Upload a valid file smaller than 10 MB.' });
+      }
+    }
+
+    const docId = `DOC-${crypto.randomUUID()}`;
+    const hashInput = isUploaded
+      ? Buffer.from(String(fileData).split(',')[1], 'base64')
+      : Buffer.from(JSON.stringify({ docName: docName.trim(), studentName: studentName.trim(), studentRoll: studentRoll || '', issueDate: new Date().toISOString().slice(0, 10) }));
+    const hash = `SHA256:${crypto.createHash('sha256').update(hashInput).digest('hex')}`;
 
     // Try finding studentEmail if not provided
     let resolvedEmail = (studentEmail || '').toLowerCase().trim();

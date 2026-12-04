@@ -7,10 +7,11 @@ const {
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 const router = express.Router();
+router.use(protect);
 
 router.get('/', getTimetable);
-router.post('/', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), createTimetableEntry);
-router.delete('/:id', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), deleteTimetableEntry);
+router.post('/', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), createTimetableEntry);
+router.delete('/:id', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'), deleteTimetableEntry);
 
 module.exports = router;
 

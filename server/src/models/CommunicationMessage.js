@@ -75,6 +75,12 @@ const communicationMessageSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
 
 // Index for fast conversation retrieval by studentEmail

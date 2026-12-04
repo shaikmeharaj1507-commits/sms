@@ -26,6 +26,10 @@ API.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    const selectedTenant = localStorage.getItem('super_admin_institution_id');
+    if (selectedTenant && config.headers) {
+      config.headers['X-Institution-Id'] = selectedTenant;
+    }
     return config;
   },
   (error) => Promise.reject(error)
@@ -62,8 +66,16 @@ API.interceptors.response.use(
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
+        localStorage.removeItem('institution_branding');
         window.location.href = '/login';
       }
+    }
+    if (error.response?.status === 403 && error.response?.data?.code === 'INSTITUTION_SUSPENDED' && !isAuthRoute) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+      localStorage.removeItem('institution_branding');
+      window.location.href = '/login';
     }
     return Promise.reject(error);
   }

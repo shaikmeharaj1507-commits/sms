@@ -8,11 +8,12 @@ const {
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 const router = express.Router();
+router.use(protect);
 
-router.get('/my-attendance', protect, getMyAttendance);
-router.get('/dates', protect, getAttendanceDatesSummary);
-router.get('/', getClassAttendance);
-router.post('/', protect, authorize('TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL'), markClassAttendance);
+router.get('/my-attendance', getMyAttendance);
+router.get('/dates', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'), getAttendanceDatesSummary);
+router.get('/', authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'), getClassAttendance);
+router.post('/', authorize('TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL'), markClassAttendance);
 
 module.exports = router;
 

@@ -13,8 +13,10 @@ import {
 } from 'lucide-react';
 import API from '../../services/api';
 import { downloadReceiptPdf } from '../../utils/receiptPdf';
+import { useAuth } from '../../context/AuthContext';
 
 export const FeeReceiptsPage: React.FC = () => {
+  const { institution } = useAuth();
   const [receipts, setReceipts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [modeFilter, setModeFilter] = useState('ALL');
@@ -273,9 +275,23 @@ export const FeeReceiptsPage: React.FC = () => {
 
             <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50 space-y-4 text-xs font-mono">
               <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
+                {institution?.logo && (
+                  <img
+                    src={institution.logo}
+                    alt={institution.name}
+                    className="w-12 h-12 rounded-xl object-contain bg-white border border-slate-200 p-1 mx-auto mb-1"
+                  />
+                )}
                 <h2 className="text-sm font-black text-slate-900 tracking-tight font-sans">
-                  CAMPUS ACCOUNTS & TREASURY
+                  {(institution?.name || 'CAMPUS INSTITUTION').toUpperCase()}
                 </h2>
+                {(institution?.affiliation || institution?.address || institution?.phone || institution?.email) && (
+                  <p className="text-[10px] text-slate-500 font-sans">
+                    {[institution?.affiliation, institution?.address, institution?.phone, institution?.email]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </p>
+                )}
                 <p className="text-[10px] text-slate-500 font-sans">Official Institutional Fee Receipt</p>
                 <div className="inline-block mt-1 font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">
                   RECEIPT #: {selectedReceipt.receiptNumber}

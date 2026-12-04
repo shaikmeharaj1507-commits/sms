@@ -4,7 +4,6 @@ const studentSchema = new mongoose.Schema({
   studentId: {
     type: String,
     required: true,
-    unique: true,
     trim: true,
   },
   name: {
@@ -15,7 +14,6 @@ const studentSchema = new mongoose.Schema({
   email: {
     type: String,
     required: true,
-    unique: true,
     lowercase: true,
     trim: true,
   },
@@ -93,5 +91,8 @@ const studentSchema = new mongoose.Schema({
     ref: 'Institution',
   },
 }, { timestamps: true });
+
+studentSchema.index({ institutionId: 1, studentId: 1 }, { unique: true });
+studentSchema.index({ institutionId: 1, email: 1 }, { unique: true });
 
 module.exports = mongoose.model('Student', studentSchema);

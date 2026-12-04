@@ -15,7 +15,6 @@ const feeInvoiceSchema = new mongoose.Schema(
     invoiceNumber: {
       type: String,
       required: true,
-      unique: true,
     },
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -85,5 +84,7 @@ const feeInvoiceSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+feeInvoiceSchema.index({ institutionId: 1, invoiceNumber: 1 }, { unique: true });
 
 module.exports = mongoose.model('FeeInvoice', feeInvoiceSchema);

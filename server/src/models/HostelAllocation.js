@@ -70,6 +70,12 @@ const hostelAllocationSchema = new mongoose.Schema(
       enum: ['ACTIVE_RESIDENT', 'VACATED', 'SUSPENDED'],
       default: 'ACTIVE_RESIDENT',
     },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );

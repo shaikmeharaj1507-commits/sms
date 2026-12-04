@@ -1,9 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../types';
-import { Mail, Lock, User, Phone, ShieldCheck, UserPlus, ArrowRight } from 'lucide-react';
+import { Mail, Lock, User, Phone, ShieldCheck, UserPlus, ArrowRight, Building2, CheckCircle2 } from 'lucide-react';
 import { PillButton } from '../../components/ui/PillButton';
+import API from '../../services/api';
+
+interface PublicSchoolOption {
+  _id: string;
+  name: string;
+  code: string;
+  type?: string;
+  logo?: string;
+}
 
 export const RegisterPage: React.FC = () => {
   const [name, setName] = useState('');
@@ -12,6 +21,9 @@ export const RegisterPage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<UserRole>('STUDENT');
+  const [institutionCode, setInstitutionCode] = useState('');
+  const [verifiedSchool, setVerifiedSchool] = useState<PublicSchoolOption | null>(null);
+  const [publicSchools, setPublicSchools] = useState<PublicSchoolOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -20,19 +32,60 @@ export const RegisterPage: React.FC = () => {
 
   const roleOptions: { role: UserRole; label: string }[] = [
     { role: 'STUDENT', label: 'Student' },
-    { role: 'TEACHER', label: 'Teacher / Faculty' },
     { role: 'PARENT', label: 'Parent / Guardian' },
-    { role: 'INSTITUTION_ADMIN', label: 'Institution Admin' },
+    { role: 'TEACHER', label: 'Teacher / Faculty' },
     { role: 'PRINCIPAL', label: 'Principal' },
     { role: 'ACCOUNTANT', label: 'Accountant' },
     { role: 'LIBRARIAN', label: 'Librarian' },
     { role: 'WARDEN', label: 'Hostel Warden' },
   ];
 
+  useEffect(() => {
+    API.get('/institutions/public')
+      .then((res) => {
+        const list: PublicSchoolOption[] = res.data?.institutions || [];
+        setPublicSchools(list);
+        if (list.length === 1) {
+          setInstitutionCode(list[0].code);
+          setVerifiedSchool(list[0]);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCodeChange = async (rawCode: string) => {
+    const clean = rawCode.toUpperCase();
+    setInstitutionCode(clean);
+
+    const matchedLocal = publicSchools.find((s) => s.code.toUpperCase() === clean.trim());
+    if (matchedLocal) {
+      setVerifiedSchool(matchedLocal);
+      return;
+    }
+
+    setVerifiedSchool(null);
+    if (clean.trim().length >= 3) {
+      try {
+        const res = await API.get(`/institutions/verify-code/${encodeURIComponent(clean.trim())}`);
+        if (res.data?.institution) {
+          setVerifiedSchool(res.data.institution);
+        }
+      } catch {
+        setVerifiedSchool(null);
+      }
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+
+    if (!institutionCode.trim()) {
+      setError('Please select or enter your School / Institution Code.');
+      setLoading(false);
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
@@ -53,9 +106,9 @@ export const RegisterPage: React.FC = () => {
         password,
         role,
         phone: phone.trim(),
+        institutionCode: institutionCode.trim().toUpperCase(),
       });
 
-      // Redirect to appropriate dashboard based on newly registered role
       switch (role) {
         case 'SUPER_ADMIN': navigate('/dashboard/super-admin'); break;
         case 'INSTITUTION_ADMIN': navigate('/dashboard/admin'); break;
@@ -73,7 +126,7 @@ export const RegisterPage: React.FC = () => {
       if (serverMsg) {
         setError(serverMsg);
       } else if (!err.response) {
-        setError('Cannot connect to backend server. Please verify the server is running on port 5000.');
+        setError('Cannot connect to backend server. Please verify the server is running.');
       } else {
         setError('Registration failed. Please check your details and try again.');
       }
@@ -90,19 +143,23 @@ export const RegisterPage: React.FC = () => {
       <div className="w-full max-w-lg relative z-10">
         <div className="text-center mb-6">
           <img
-            src="/logo.png"
-            alt="Edu Sync AI Logo"
-            className="w-16 h-16 rounded-3xl object-cover shadow-xl shadow-emerald-600/20 mx-auto mb-3 border border-white"
+            src={verifiedSchool?.logo || '/logo.png'}
+            alt={verifiedSchool?.name || 'Edu Sync AI Logo'}
+            className="w-16 h-16 rounded-3xl object-contain bg-white shadow-xl shadow-emerald-600/20 mx-auto mb-3 border border-white p-1"
           />
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Create Edu Sync AI Account</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">Real-Time User Registration</p>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+            {verifiedSchool ? `Join ${verifiedSchool.name}` : 'Create Edu Sync AI Account'}
+          </h1>
+          <p className="text-xs font-semibold text-slate-500 mt-1">
+            Multi-Institution Student & Faculty Registration
+          </p>
         </div>
 
         <div className="card-3d p-8 bg-white/90 backdrop-blur-xl">
           <div className="flex items-center justify-between mb-6 pb-3 border-b border-slate-100">
             <div>
               <h2 className="text-base font-bold text-slate-800">Account Registration</h2>
-              <p className="text-xs text-slate-500">Fill in your details to create your system account</p>
+              <p className="text-xs text-slate-500">Enter your School Code and personal details</p>
             </div>
             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">
               <UserPlus className="w-3 h-3 text-blue-600" /> New Account
@@ -116,6 +173,44 @@ export const RegisterPage: React.FC = () => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700">School / Institution Code *</label>
+                {verifiedSchool && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                    <CheckCircle2 className="w-3 h-3" /> {verifiedSchool.name}
+                  </span>
+                )}
+              </div>
+
+              {publicSchools.length > 0 && (
+                <select
+                  value={verifiedSchool?.code || ''}
+                  onChange={(e) => handleCodeChange(e.target.value)}
+                  className="w-full px-3.5 py-2 text-xs font-semibold rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                >
+                  <option value="">Select active institution or enter code below...</option>
+                  {publicSchools.map((s) => (
+                    <option key={s._id} value={s.code}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div className="relative">
+                <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter School Code (e.g. SCH-A)"
+                  value={institutionCode}
+                  onChange={(e) => handleCodeChange(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 text-xs font-bold font-mono uppercase rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
               <div className="relative">
@@ -234,7 +329,7 @@ export const RegisterPage: React.FC = () => {
 
         <div className="mt-6 text-center text-xs text-slate-500 flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          <span>Secure Cloud Account Storage</span>
+          <span>Tenant-Isolated Cloud Account Storage</span>
         </div>
       </div>
     </div>

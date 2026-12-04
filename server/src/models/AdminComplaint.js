@@ -10,7 +10,6 @@ const adminComplaintSchema = new mongoose.Schema(
     ticketId: {
       type: String,
       required: true,
-      unique: true,
     },
     complainantName: {
       type: String,
@@ -64,5 +63,7 @@ const adminComplaintSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+adminComplaintSchema.index({ institutionId: 1, ticketId: 1 }, { unique: true });
 
 module.exports = mongoose.model('AdminComplaint', adminComplaintSchema);

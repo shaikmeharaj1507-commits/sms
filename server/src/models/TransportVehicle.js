@@ -4,7 +4,6 @@ const transportVehicleSchema = new mongoose.Schema({
   vehicleCode: {
     type: String,
     required: true,
-    unique: true,
     trim: true,
   },
   registrationNo: {
@@ -49,6 +48,14 @@ const transportVehicleSchema = new mongoose.Schema({
     type: String,
     default: () => new Date().toISOString().split('T')[0],
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
+
+transportVehicleSchema.index({ institutionId: 1, vehicleCode: 1 }, { unique: true });
 
 module.exports = mongoose.model('TransportVehicle', transportVehicleSchema);

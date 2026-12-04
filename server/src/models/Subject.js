@@ -38,6 +38,12 @@ const subjectSchema = new mongoose.Schema({
     enum: ['Core', 'Elective', 'Lab', 'Lab / Practical'],
     default: 'Core',
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Subject', subjectSchema);

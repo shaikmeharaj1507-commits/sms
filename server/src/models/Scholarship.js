@@ -20,7 +20,6 @@ const scholarshipSchema = new mongoose.Schema(
     code: {
       type: String,
       required: true,
-      unique: true,
     },
     type: {
       type: String,
@@ -59,5 +58,7 @@ const scholarshipSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+scholarshipSchema.index({ institutionId: 1, code: 1 }, { unique: true });
 
 module.exports = mongoose.model('Scholarship', scholarshipSchema);

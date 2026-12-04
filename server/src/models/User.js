@@ -38,6 +38,8 @@ const userSchema = new mongoose.Schema({
   institutionId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Institution',
+    index: true,
+    default: null,
   },
   phone: {
     type: String,

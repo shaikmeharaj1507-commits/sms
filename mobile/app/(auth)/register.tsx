@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import API from '../../src/services/api';
 import { useAuth } from '../../src/context/AuthContext';
 import { useToast } from '../../src/context/ToastContext';
 import type { UserRole } from '../../src/types';
@@ -25,6 +26,8 @@ export default function RegisterScreen() {
   const router = useRouter();
 
   const [name, setName] = useState('');
+  const [institutionCode, setInstitutionCode] = useState('');
+  const [verifiedSchoolName, setVerifiedSchoolName] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -32,7 +35,39 @@ export default function RegisterScreen() {
   const [role, setRole] = useState<UserRole>('STUDENT');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    API.get('/institutions/public')
+      .then((res) => {
+        const list = res.data?.institutions || [];
+        if (list.length === 1) {
+          setInstitutionCode(list[0].code);
+          setVerifiedSchoolName(list[0].name);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCodeChange = async (raw: string) => {
+    const clean = raw.toUpperCase();
+    setInstitutionCode(clean);
+    setVerifiedSchoolName(null);
+    if (clean.trim().length >= 3) {
+      try {
+        const res = await API.get(`/institutions/verify-code/${encodeURIComponent(clean.trim())}`);
+        if (res.data?.institution?.name) {
+          setVerifiedSchoolName(res.data.institution.name);
+        }
+      } catch {
+        setVerifiedSchoolName(null);
+      }
+    }
+  };
+
   const handleRegister = async () => {
+    if (!institutionCode.trim()) {
+      showToast('Please enter your School / Institution Code.', 'error');
+      return;
+    }
     if (!name.trim() || !email.trim() || !password) {
       showToast('Name, email, and password are required.', 'error');
       return;
@@ -54,6 +89,7 @@ export default function RegisterScreen() {
         password,
         role,
         phone: phone.trim(),
+        institutionCode: institutionCode.trim().toUpperCase(),
       });
       showToast('Account created successfully!', 'success');
       router.replace('/(tabs)/dashboard');
@@ -71,6 +107,19 @@ export default function RegisterScreen() {
     <ScreenShell title="Create Account" subtitle="Real-Time Cloud Registration" showBack>
       <ElevatedCard title="Account Details" subtitle="All accounts persist in MongoDB Atlas">
         <View style={styles.gap}>
+          <FormField
+            label="School / Institution Code"
+            required
+            value={institutionCode}
+            onChangeText={handleCodeChange}
+            placeholder="e.g. SCH-A"
+            autoCapitalize="characters"
+          />
+          {verifiedSchoolName ? (
+            <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.emeraldBrand, marginTop: -4 }}>
+              Verified School: {verifiedSchoolName}
+            </Text>
+          ) : null}
           <FormField label="Full Name" required value={name} onChangeText={setName} placeholder="e.g. Aarav Sharma" />
           <FormField
             label="Email Address"

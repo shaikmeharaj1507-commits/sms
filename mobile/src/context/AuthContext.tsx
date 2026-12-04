@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { WEB_ONLY_ROLES, type StudentType, type User, type UserRole } from '../types';
+import { WEB_ONLY_ROLES, type InstitutionBranding, type StudentType, type User, type UserRole } from '../types';
 import API, {
   TOKEN_KEY,
   REFRESH_TOKEN_KEY,
@@ -16,6 +16,8 @@ interface RegisterPayload {
   password: string;
   role: UserRole;
   phone?: string;
+  institutionCode?: string;
+  institutionId?: string;
 }
 
 interface AuthContextType {
@@ -23,6 +25,7 @@ interface AuthContextType {
   token: string | null;
   studentType: StudentType;
   institutionName: string;
+  institutionBranding: InstitutionBranding | null;
   academicYear: string;
   isAuthenticated: boolean;
   loading: boolean;
@@ -41,12 +44,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(null);
   const [studentType, setStudentType] = useState<StudentType>('Day Scholar');
   const [institutionName, setInstitutionName] = useState<string>('Campus Institution');
+  const [institutionBranding, setInstitutionBranding] = useState<InstitutionBranding | null>(null);
   const [academicYear, setAcademicYear] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
   const clearSession = useCallback(async () => {
     setUser(null);
     setToken(null);
+    setInstitutionBranding(null);
+    setInstitutionName('Campus Institution');
     await Promise.all([
       deleteSecureItem(TOKEN_KEY),
       deleteSecureItem(REFRESH_TOKEN_KEY),
@@ -55,12 +61,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ]);
   }, []);
 
-  const syncInstitutionBranding = useCallback(async () => {
+  const syncInstitutionBranding = useCallback(async (seedBranding?: InstitutionBranding | null) => {
+    if (seedBranding?.name) {
+      setInstitutionBranding(seedBranding);
+      setInstitutionName(seedBranding.name);
+      if (seedBranding.academicYear) setAcademicYear(seedBranding.academicYear);
+    }
     try {
       const res = await API.get('/admin/settings');
       const s = res.data?.data;
-      if (s?.institutionName) setInstitutionName(s.institutionName);
-      if (s?.academicYear) setAcademicYear(s.academicYear);
+      const b = res.data?.branding as InstitutionBranding | undefined;
+      if (b) {
+        setInstitutionBranding(b);
+        if (b.name) setInstitutionName(b.name);
+        if (b.academicYear) setAcademicYear(b.academicYear);
+      } else if (s) {
+        const fallbackBranding: InstitutionBranding = {
+          name: s.institutionName || seedBranding?.name || 'Campus Institution',
+          code: s.institutionCode || seedBranding?.code || '',
+          logo: s.logo || seedBranding?.logo || '',
+          affiliation: s.affiliation || '',
+          address: s.address || '',
+          phone: s.contactPhone || '',
+          email: s.contactEmail || '',
+          academicYear: s.academicYear || '',
+          currencySymbol: s.currencySymbol || '₹',
+          receiptFooterNote: s.receiptFooterNote,
+          signatureLabel: s.signatureLabel,
+        };
+        setInstitutionBranding(fallbackBranding);
+        if (fallbackBranding.name) setInstitutionName(fallbackBranding.name);
+        if (fallbackBranding.academicYear) setAcademicYear(fallbackBranding.academicYear);
+      }
     } catch {
       // Keep default fallback when offline
     }
@@ -120,7 +152,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               await setSecureItem(USER_KEY, JSON.stringify(freshUser));
               await Promise.all([
                 syncStudentResidency(freshUser.role),
-                syncInstitutionBranding(),
+                syncInstitutionBranding(meRes.data?.institution || freshUser.institution || null),
               ]);
             }
           } catch (err: unknown) {
@@ -166,7 +198,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setToken(accessToken);
     setUser(loggedUser);
-    await Promise.all([syncStudentResidency(loggedUser.role), syncInstitutionBranding()]);
+    await Promise.all([
+      syncStudentResidency(loggedUser.role),
+      syncInstitutionBranding(res.data?.institution || loggedUser.institution || null),
+    ]);
 
     return loggedUser;
   };
@@ -197,7 +232,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setToken(accessToken);
     setUser(registeredUser);
-    await Promise.all([syncStudentResidency(registeredUser.role), syncInstitutionBranding()]);
+    await Promise.all([
+      syncStudentResidency(registeredUser.role),
+      syncInstitutionBranding(res.data?.institution || registeredUser.institution || null),
+    ]);
 
     return registeredUser;
   };
@@ -243,6 +281,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         studentType,
         institutionName,
+        institutionBranding,
         academicYear,
         isAuthenticated: !!user && !!token,
         loading,

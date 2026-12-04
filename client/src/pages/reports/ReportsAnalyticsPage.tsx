@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { jsPDF } from 'jspdf';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
@@ -138,16 +139,20 @@ export const ReportsAnalyticsPage: React.FC = () => {
 
   const handleDownloadReportPdf = (packTitle: string, category: string, pdfSummary: string) => {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const branding = getActiveInstitutionBranding();
     pdf.setFillColor(5, 150, 105);
-    pdf.rect(0, 0, 210, 22, 'F');
+    pdf.rect(0, 0, 210, 24, 'F');
+
+    const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 14, 3, 18, 18);
+    const centerX = hasLogo ? 114 : 105;
 
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(14);
+    pdf.setFontSize(13.5);
     pdf.setTextColor(255, 255, 255);
-    pdf.text('EDU SYNC AI - LIVE MULTI-ROLE INSTITUTIONAL REPORT (INR)', 105, 11, { align: 'center' });
+    pdf.text(`${String(branding.name || 'CAMPUS INSTITUTION').toUpperCase()} - INSTITUTIONAL REPORT`, centerX, 11, { align: 'center' });
     pdf.setFontSize(9.5);
     pdf.setFont('helvetica', 'normal');
-    pdf.text(`${packTitle} | ${selectedPeriod}`, 105, 18, { align: 'center' });
+    pdf.text(`${packTitle} | ${selectedPeriod}`, centerX, 18, { align: 'center' });
 
     pdf.setFontSize(9);
     pdf.setTextColor(71, 85, 105);

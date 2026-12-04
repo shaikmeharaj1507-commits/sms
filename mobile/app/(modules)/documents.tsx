@@ -27,7 +27,7 @@ interface DocItem {
 }
 
 export default function DocumentsModuleScreen() {
-  const { user, institutionName } = useAuth();
+  const { user, institutionName, institutionBranding } = useAuth();
   const { showToast } = useToast();
   const { confirm } = useConfirm();
   const queryClient = useQueryClient();
@@ -188,7 +188,12 @@ export default function DocumentsModuleScreen() {
                       docType: doc.category,
                       serialNo: doc.docId,
                       issuedDate: doc.issueDate,
-                      institutionName,
+                      institutionName: institutionBranding?.name || institutionName,
+                      institutionLogo: institutionBranding?.logo,
+                      institutionAddress: institutionBranding?.address,
+                      institutionPhone: institutionBranding?.phone,
+                      institutionEmail: institutionBranding?.email,
+                      institutionAffiliation: institutionBranding?.affiliation,
                     });
                   } catch {
                     showToast('Failed to export PDF certificate.', 'error');

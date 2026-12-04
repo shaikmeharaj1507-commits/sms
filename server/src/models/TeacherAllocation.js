@@ -22,6 +22,11 @@ const teacherAllocationSchema = new mongoose.Schema({
     lowercase: true,
     trim: true,
   },
+  institutionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Institution',
+    index: true,
+  },
   department: {
     type: String,
     default: 'General Academics',
@@ -75,11 +80,17 @@ const teacherAllocationSchema = new mongoose.Schema({
     type: Date,
     default: Date.now,
   },
+  institutionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Institution',
+    index: true,
+    default: null,
+  },
 }, { timestamps: true });
 
 // Prevent multiple teachers from being allocated to the exact same class, section, subject in the same academic year when active
 teacherAllocationSchema.index(
-  { className: 1, section: 1, subject: 1, academicYear: 1, status: 1 },
+  { institutionId: 1, className: 1, section: 1, subject: 1, academicYear: 1, status: 1 },
   { unique: true }
 );
 

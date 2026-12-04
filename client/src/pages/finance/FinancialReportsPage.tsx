@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 
 export const FinancialReportsPage: React.FC = () => {
   const [reportData, setReportData] = useState<any>(null);
@@ -104,15 +105,18 @@ export const FinancialReportsPage: React.FC = () => {
     };
 
     // Executive Banner Header
+    const branding = getActiveInstitutionBranding();
     pdf.setFillColor(5, 150, 105);
     pdf.rect(0, 0, 210, 28, 'F');
+    const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 14, 5, 18, 18);
+    const titleX = hasLogo ? 36 : 15;
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(15);
     pdf.setTextColor(255, 255, 255);
-    pdf.text(String(institutionName).toUpperCase(), 15, 12);
+    pdf.text(String(branding.name || institutionName).toUpperCase(), titleX, 12);
     pdf.setFontSize(10);
     pdf.setFont('helvetica', 'normal');
-    pdf.text('OFFICIAL FINANCIAL SUMMARY & ACCOUNTS STATEMENT (MIS)', 15, 20);
+    pdf.text('OFFICIAL FINANCIAL SUMMARY & ACCOUNTS STATEMENT (MIS)', titleX, 20);
     pdf.text(`Session: ${academicYear}`, 195, 12, { align: 'right' });
     pdf.text(`Date: ${new Date().toLocaleDateString('en-IN')}`, 195, 20, { align: 'right' });
 

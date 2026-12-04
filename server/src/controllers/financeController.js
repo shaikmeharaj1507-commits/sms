@@ -6,10 +6,22 @@ const Expense = require('../models/Expense');
 const FeeRefund = require('../models/FeeRefund');
 const FinanceNotification = require('../models/FinanceNotification');
 const Student = require('../models/Student');
+const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
 const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
+const { buildInstitutionBranding, getTenantId } = require('../utils/tenantScope');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
+
+const loadTenantBranding = async (req) => {
+  const tenantId = getTenantId(req);
+  if (!tenantId) return buildInstitutionBranding(null, null);
+  const [inst, setting] = await Promise.all([
+    req.institution ? Promise.resolve(req.institution) : Institution.findById(tenantId),
+    InstitutionSetting.findOne({ institutionId: tenantId }),
+  ]);
+  return buildInstitutionBranding(inst, setting);
+};
 
 // -------------------------------------------------------------
 // 1. DASHBOARD STATS
@@ -347,8 +359,11 @@ exports.getReceipts = async (req, res) => {
       ];
     }
 
-    const receipts = await FeePayment.find(query).sort({ createdAt: -1 });
-    res.status(200).json({ success: true, data: receipts });
+    const [receipts, branding] = await Promise.all([
+      FeePayment.find(query).sort({ createdAt: -1 }),
+      loadTenantBranding(req),
+    ]);
+    res.status(200).json({ success: true, data: receipts, institution: branding });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to fetch receipts', error: err.message });
   }
@@ -426,6 +441,7 @@ exports.getMyInvoices = async (req, res) => {
         ? 'PARTIALLY_PAID'
         : 'UNPAID';
 
+    const branding = await loadTenantBranding(req);
     res.status(200).json({
       success: true,
       awaitingApproval: false,
@@ -433,6 +449,7 @@ exports.getMyInvoices = async (req, res) => {
       invoices,
       payments,
       applicableStructure,
+      institution: branding,
       feeSummary: {
         totalAssessed,
         totalPaid,

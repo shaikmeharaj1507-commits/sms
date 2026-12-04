@@ -9,7 +9,9 @@ const Book = require('../models/Book');
 const HostelAllocation = require('../models/HostelAllocation');
 const InstitutionEvent = require('../models/InstitutionEvent');
 const AdminComplaint = require('../models/AdminComplaint');
+const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
+const { buildInstitutionBranding, getTenantId, requireTenantId } = require('../utils/tenantScope');
 const Attendance = require('../models/Attendance');
 const AuditLog = require('../models/AuditLog');
 const ExamResult = require('../models/ExamResult');
@@ -31,15 +33,28 @@ const CommunicationMessage = require('../models/CommunicationMessage');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
-// Ensure baseline empty InstitutionSetting object exists if needed
-const ensureSettingsDoc = async () => {
+// Ensure per-institution InstitutionSetting object exists if needed
+const ensureSettingsDoc = async (institutionId) => {
   try {
-    const settingsCount = await InstitutionSetting.countDocuments();
-    if (settingsCount === 0) {
-      await InstitutionSetting.create({});
-    }
+    if (!institutionId) return null;
+    const existing = await InstitutionSetting.findOne({ institutionId });
+    if (existing) return existing;
+
+    const inst = await Institution.findById(institutionId);
+    return await InstitutionSetting.create({
+      institutionId,
+      institutionName: inst?.name || '',
+      institutionCode: inst?.code || '',
+      logo: inst?.logo || '',
+      address: inst?.address || '',
+      contactPhone: inst?.phone || '',
+      contactEmail: inst?.email || '',
+      website: inst?.website || '',
+      affiliation: inst?.affiliation || '',
+    });
   } catch (err) {
     console.error('ensureSettingsDoc error:', err);
+    return null;
   }
 };
 
@@ -48,7 +63,10 @@ const ensureSettingsDoc = async () => {
 // -------------------------------------------------------------
 exports.getDashboardStats = async (req, res) => {
   try {
-    await ensureSettingsDoc();
+    const tenantId = getTenantId(req);
+    if (tenantId) {
+      await ensureSettingsDoc(tenantId);
+    }
 
     const [
       studentCount,
@@ -277,9 +295,10 @@ exports.approveAndLinkParent = async (req, res) => {
 
 exports.createUser = async (req, res) => {
   try {
-    const { name, email, password, role, phone } = req.body;
+    const { name, email, password, role, phone, institutionId: requestedInstId } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
 
-    const existing = await User.findOne({ email });
+    const existing = await User.findOne({ email: normalizedEmail }).setOptions({ bypassTenantFilter: true });
     if (existing) {
       return res.status(400).json({ success: false, message: 'A user with that email already exists.' });
     }
@@ -297,11 +316,30 @@ exports.createUser = async (req, res) => {
     ];
     const assignedRole = validRoles.includes(role) ? role : 'TEACHER';
 
+    if (assignedRole === 'SUPER_ADMIN' && req.user?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only Platform Super Admin can create Super Admin accounts.',
+      });
+    }
+
+    let resolvedInstId = getTenantId(req);
+    if (req.user?.role === 'SUPER_ADMIN' && assignedRole !== 'SUPER_ADMIN') {
+      resolvedInstId = requestedInstId || resolvedInstId;
+      if (!resolvedInstId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please select an institution when provisioning a school user.',
+        });
+      }
+    }
+
     const user = new User({
       name,
-      email,
+      email: normalizedEmail,
       password: password || 'Password@123',
       role: assignedRole,
+      institutionId: assignedRole === 'SUPER_ADMIN' ? null : resolvedInstId,
       phone: phone || '',
       isActive: true,
     });
@@ -322,7 +360,16 @@ exports.createUser = async (req, res) => {
 exports.updateUserRole = async (req, res) => {
   try {
     const { role } = req.body;
+    if (role === 'SUPER_ADMIN' && req.user?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only Platform Super Admin can assign the SUPER_ADMIN role.',
+      });
+    }
     const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true }).select('-password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
     res.status(200).json({ success: true, message: `User role updated to ${role}!`, data: user });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to update user role', error: err.message });
@@ -568,11 +615,36 @@ exports.resolveComplaint = async (req, res) => {
 // -------------------------------------------------------------
 exports.getSettings = async (req, res) => {
   try {
-    let settings = await InstitutionSetting.findOne();
-    if (!settings) {
-      settings = await InstitutionSetting.create({});
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      if (req.user?.role === 'SUPER_ADMIN') {
+        const defaultSettings = new InstitutionSetting({
+          institutionName: 'Edu Sync AI Platform',
+          institutionCode: 'PLATFORM',
+        });
+        return res.status(200).json({
+          success: true,
+          data: defaultSettings,
+          branding: buildInstitutionBranding(null, defaultSettings),
+        });
+      }
+      return res.status(403).json({
+        success: false,
+        message: 'No institution context associated with this account.',
+      });
     }
-    res.status(200).json({ success: true, data: settings });
+
+    const inst = req.institution || (await Institution.findById(tenantId));
+    let settings = await InstitutionSetting.findOne({ institutionId: tenantId });
+    if (!settings) {
+      settings = await ensureSettingsDoc(tenantId);
+    }
+
+    res.status(200).json({
+      success: true,
+      data: settings,
+      branding: buildInstitutionBranding(inst, settings),
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to fetch settings', error: err.message });
   }
@@ -580,9 +652,13 @@ exports.getSettings = async (req, res) => {
 
 exports.updateSettings = async (req, res) => {
   try {
+    const tenantId = requireTenantId(req, res);
+    if (!tenantId) return;
+
     const allowedFields = [
       'institutionName',
       'institutionCode',
+      'logo',
       'affiliation',
       'principalName',
       'contactEmail',
@@ -598,25 +674,46 @@ exports.updateSettings = async (req, res) => {
       'autoGenerateStudentId',
       'enableEmailNotifications',
       'allowOnlineFeePayments',
+      'receiptFooterNote',
+      'signatureLabel',
     ];
 
-    const updatePayload = {};
+    if (req.body.logo && String(req.body.logo).length > 850000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Logo file is too large. Please upload an image smaller than 500 KB.',
+      });
+    }
+
+    const updatePayload = { institutionId: tenantId };
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) {
-        updatePayload[field] = req.body[field];
+        updatePayload[field] =
+          field === 'institutionCode' ? String(req.body[field]).trim().toUpperCase() : req.body[field];
       }
     });
 
-    let existing = await InstitutionSetting.findOne();
-    let settings;
-    if (!existing) {
-      settings = await InstitutionSetting.create(updatePayload);
-    } else {
-      settings = await InstitutionSetting.findByIdAndUpdate(
-        existing._id,
-        { $set: updatePayload },
-        { new: true, runValidators: true }
-      );
+    const settings = await InstitutionSetting.findOneAndUpdate(
+      { institutionId: tenantId },
+      { $set: updatePayload },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    );
+
+    const instUpdate = {};
+    if (updatePayload.institutionName !== undefined) instUpdate.name = updatePayload.institutionName;
+    if (updatePayload.institutionCode !== undefined && updatePayload.institutionCode) {
+      instUpdate.code = updatePayload.institutionCode;
+    }
+    if (updatePayload.logo !== undefined) instUpdate.logo = updatePayload.logo;
+    if (updatePayload.address !== undefined) instUpdate.address = updatePayload.address;
+    if (updatePayload.contactPhone !== undefined) instUpdate.phone = updatePayload.contactPhone;
+    if (updatePayload.contactEmail !== undefined) instUpdate.email = updatePayload.contactEmail;
+    if (updatePayload.website !== undefined) instUpdate.website = updatePayload.website;
+    if (updatePayload.affiliation !== undefined) instUpdate.affiliation = updatePayload.affiliation;
+
+    let updatedInst = req.institution || (await Institution.findById(tenantId));
+    if (Object.keys(instUpdate).length > 0) {
+      updatedInst = await Institution.findByIdAndUpdate(tenantId, { $set: instUpdate }, { new: true });
     }
 
     await logAudit({
@@ -625,11 +722,20 @@ exports.updateSettings = async (req, res) => {
       actorRole: req.user?.role || 'INSTITUTION_ADMIN',
       action: 'UPDATE_INSTITUTION_SETTINGS',
       resource: `${settings.institutionName} (${settings.institutionCode})`,
+      institutionId: tenantId,
       req,
     });
 
-    res.status(200).json({ success: true, message: 'Institutional configuration saved successfully!', data: settings });
+    res.status(200).json({
+      success: true,
+      message: 'Institutional configuration saved successfully!',
+      data: settings,
+      branding: buildInstitutionBranding(updatedInst, settings),
+    });
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(400).json({ success: false, message: 'Institution code is already used by another school.' });
+    }
     res.status(500).json({ success: false, message: 'Failed to save settings', error: err.message });
   }
 };

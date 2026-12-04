@@ -10,7 +10,6 @@ const feeRefundSchema = new mongoose.Schema(
     refundNumber: {
       type: String,
       required: true,
-      unique: true,
     },
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -82,5 +81,7 @@ const feeRefundSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+feeRefundSchema.index({ institutionId: 1, refundNumber: 1 }, { unique: true });
 
 module.exports = mongoose.model('FeeRefund', feeRefundSchema);

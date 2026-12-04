@@ -18,14 +18,20 @@ const institutionSchema = new mongoose.Schema({
     enum: ['SCHOOL', 'COLLEGE'],
     default: 'SCHOOL',
   },
-  address: String,
-  phone: String,
-  email: String,
-  logo: String,
+  address: { type: String, default: '' },
+  phone: { type: String, default: '' },
+  email: { type: String, default: '' },
+  website: { type: String, default: '' },
+  affiliation: { type: String, default: '' },
+  logo: { type: String, default: '' },
   isActive: {
     type: Boolean,
     default: true,
-  }
+  },
+  suspendedReason: {
+    type: String,
+    default: '',
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Institution', institutionSchema);

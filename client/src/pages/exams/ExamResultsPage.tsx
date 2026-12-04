@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 
 export const ExamResultsPage: React.FC = () => {
   const { user } = useAuth();
@@ -126,18 +127,30 @@ export const ExamResultsPage: React.FC = () => {
 
   const handleDownloadReportCard = (row: any) => {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const branding = getActiveInstitutionBranding();
     pdf.setFillColor(16, 185, 129);
     pdf.rect(0, 0, 210, 10, 'F');
 
+    const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 20, 14, 18, 18);
+    const centerX = hasLogo ? 112 : 105;
+
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(18);
+    pdf.setFontSize(15);
     pdf.setTextColor(15, 23, 42);
-    pdf.text('OFFICIAL ACADEMIC REPORT CARD', 105, 25, { align: 'center' });
+    pdf.text(String(branding.name || 'Campus Institution').toUpperCase(), centerX, 20, { align: 'center' });
+
+    pdf.setFontSize(11);
+    pdf.text('OFFICIAL ACADEMIC REPORT CARD', centerX, 27, { align: 'center' });
 
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(10);
+    pdf.setFontSize(9.5);
     pdf.setTextColor(100, 116, 139);
-    pdf.text(row.examTerm || 'Examination Assessment', 105, 32, { align: 'center' });
+    pdf.text(
+      [row.examTerm || 'Examination Assessment', branding.address, branding.phone].filter(Boolean).join(' • '),
+      centerX,
+      33,
+      { align: 'center' }
+    );
 
     pdf.setDrawColor(226, 232, 240);
     pdf.line(20, 38, 190, 38);

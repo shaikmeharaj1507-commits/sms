@@ -53,8 +53,14 @@ const assignmentSubmissionSchema = new mongoose.Schema({
     type: String,
     default: () => new Date().toLocaleString(),
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
 
-assignmentSubmissionSchema.index({ assignmentId: 1, studentEmail: 1 }, { unique: true });
+assignmentSubmissionSchema.index({ institutionId: 1, assignmentId: 1, studentEmail: 1 }, { unique: true });
 
 module.exports = mongoose.model('AssignmentSubmission', assignmentSubmissionSchema);

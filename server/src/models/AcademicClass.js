@@ -23,6 +23,12 @@ const academicClassSchema = new mongoose.Schema({
     type: Number,
     default: 40,
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
 
 module.exports = mongoose.model('AcademicClass', academicClassSchema);

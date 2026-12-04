@@ -5,7 +5,6 @@ const hostelVisitorSchema = new mongoose.Schema(
     visitorPass: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     visitorName: {
@@ -68,8 +67,16 @@ const hostelVisitorSchema = new mongoose.Schema(
       enum: ['IN_CAMPUS', 'CHECKED_OUT', 'DENIED'],
       default: 'IN_CAMPUS',
     },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );
+
+hostelVisitorSchema.index({ institutionId: 1, visitorPass: 1 }, { unique: true });
 
 module.exports = mongoose.model('HostelVisitor', hostelVisitorSchema);

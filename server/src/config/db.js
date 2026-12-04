@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const dns = require('dns');
+const { ensureMultiTenantBootstrap } = require('../utils/multiTenantBootstrap');
 
 // Instruct Node.js c-ares DNS resolver to use Google/Cloudflare public DNS
 try {
@@ -8,6 +9,16 @@ try {
 
 let isConnecting = false;
 let retryTimeout = null;
+let bootstrapDone = false;
+
+mongoose.connection.on('connected', () => {
+  if (!bootstrapDone) {
+    bootstrapDone = true;
+    ensureMultiTenantBootstrap().catch((err) => {
+      console.warn('[MultiTenantBootstrap] Warning:', err.message);
+    });
+  }
+});
 
 const connectDB = async () => {
   if (mongoose.connection.readyState === 1) {

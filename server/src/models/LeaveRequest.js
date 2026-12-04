@@ -4,7 +4,6 @@ const leaveRequestSchema = new mongoose.Schema({
   leaveId: {
     type: String,
     required: true,
-    unique: true,
   },
   applicantName: {
     type: String,
@@ -121,7 +120,15 @@ const leaveRequestSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
+
+leaveRequestSchema.index({ institutionId: 1, leaveId: 1 }, { unique: true });
 
 module.exports = mongoose.model('LeaveRequest', leaveRequestSchema);
 

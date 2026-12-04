@@ -39,6 +39,12 @@ const noticeSchema = new mongoose.Schema({
     enum: ['Active', 'Archived'],
     default: 'Active',
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Notice', noticeSchema);

@@ -5,6 +5,7 @@ import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 import {
   FileText,
   Download,
@@ -250,18 +251,33 @@ export const DocumentsPage: React.FC = () => {
       pdf.rect(12, 12, 186, 273);
 
       // Header banner
+      const branding = getActiveInstitutionBranding();
       pdf.setFillColor(15, 23, 42); // slate-900
-      pdf.rect(13, 13, 184, 28, 'F');
+      pdf.rect(13, 13, 184, 30, 'F');
+
+      const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 18, 17, 22, 22);
+      const centerX = hasLogo ? 114 : 105;
 
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(16);
+      pdf.setFontSize(15);
       pdf.setTextColor(255, 255, 255);
-      pdf.text('APEX INTERNATIONAL ACADEMY', 105, 24, { align: 'center' });
+      pdf.text(String(branding.name || 'Campus Institution').toUpperCase(), centerX, 24, {
+        align: 'center',
+        maxWidth: hasLogo ? 136 : 172,
+      });
 
       pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(9);
+      pdf.setFontSize(8.5);
       pdf.setTextColor(167, 243, 208); // emerald-200
-      pdf.text('OFFICIAL INSTITUTIONAL VAULT & CERTIFIED DOCUMENT REPOSITORY', 105, 32, { align: 'center' });
+      const contactLine = [branding.affiliation, branding.address, branding.phone, branding.email]
+        .filter(Boolean)
+        .join(' • ');
+      pdf.text(
+        contactLine || 'OFFICIAL INSTITUTIONAL VAULT & CERTIFIED DOCUMENT REPOSITORY',
+        centerX,
+        32,
+        { align: 'center', maxWidth: hasLogo ? 138 : 172 }
+      );
 
       // Document Title Box
       pdf.setFillColor(241, 245, 249); // slate-100

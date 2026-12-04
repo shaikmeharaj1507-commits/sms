@@ -9,7 +9,7 @@ const {
 } = require('../controllers/noticeController');
 
 // All authenticated users can view circulars
-router.get('/', getNotices);
+router.get('/', protect, getNotices);
 
 // Only Principal and Admins can post, update or delete circulars
 router.post('/', protect, authorize('SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN'), createNotice);

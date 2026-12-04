@@ -30,6 +30,12 @@ const hostelAttendanceSchema = new mongoose.Schema(
       type: String,
       default: 'Hostel Warden',
     },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );

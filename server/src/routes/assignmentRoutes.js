@@ -11,13 +11,14 @@ const {
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 const router = express.Router();
+router.use(protect);
 
 router.get('/', getAssignments);
-router.get('/my-submissions', protect, getMySubmissions);
+router.get('/my-submissions', getMySubmissions);
 router.get('/:id', getAssignmentById);
-router.post('/:id/submit', protect, submitAssignment);
-router.put('/submissions/:submissionId/grade', protect, authorize('TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'), gradeSubmission);
-router.post('/', protect, authorize('TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'), createAssignment);
-router.delete('/:id', protect, authorize('TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'), deleteAssignment);
+router.post('/:id/submit', submitAssignment);
+router.put('/submissions/:submissionId/grade', authorize('TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'), gradeSubmission);
+router.post('/', authorize('TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'), createAssignment);
+router.delete('/:id', authorize('TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN'), deleteAssignment);
 
 module.exports = router;

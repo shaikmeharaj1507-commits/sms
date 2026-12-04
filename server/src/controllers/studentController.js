@@ -21,8 +21,18 @@ const syncStudentAndParentCredentials = async ({
   const normalizedParentEmail = String(parentEmail || student.parentEmail || '').toLowerCase().trim();
 
   if (normalizedStudentEmail) {
-    const existingStuUser = await User.findOne({ email: normalizedStudentEmail });
+    const existingStuUser = await User.findOne({ email: normalizedStudentEmail }).setOptions({ bypassTenantFilter: true });
     if (existingStuUser) {
+      const targetInstId = institutionId || student.institutionId;
+      if (
+        targetInstId &&
+        existingStuUser.institutionId &&
+        String(existingStuUser.institutionId) !== String(targetInstId)
+      ) {
+        const err = new Error(`Student email ${normalizedStudentEmail} is already registered with another institution.`);
+        err.statusCode = 400;
+        throw err;
+      }
       if (existingStuUser.role !== 'STUDENT') {
         const err = new Error(`Student email ${normalizedStudentEmail} already belongs to a ${existingStuUser.role} account.`);
         err.statusCode = 400;
@@ -62,8 +72,18 @@ const syncStudentAndParentCredentials = async ({
   }
 
   if (normalizedParentEmail) {
-    const existingParentUser = await User.findOne({ email: normalizedParentEmail });
+    const existingParentUser = await User.findOne({ email: normalizedParentEmail }).setOptions({ bypassTenantFilter: true });
     if (existingParentUser) {
+      const targetInstId = institutionId || student.institutionId;
+      if (
+        targetInstId &&
+        existingParentUser.institutionId &&
+        String(existingParentUser.institutionId) !== String(targetInstId)
+      ) {
+        const err = new Error(`Parent email ${normalizedParentEmail} is already registered with another institution.`);
+        err.statusCode = 400;
+        throw err;
+      }
       if (existingParentUser.role !== 'PARENT') {
         const err = new Error(`Parent email ${normalizedParentEmail} already belongs to a ${existingParentUser.role} account.`);
         err.statusCode = 400;
@@ -617,15 +637,21 @@ exports.createStudent = async (req, res, next) => {
 
     // Validate email uniqueness against non-matching roles before creating student
     if (normalizedStudentEmail) {
-      const clashStu = await User.findOne({ email: normalizedStudentEmail });
+      const clashStu = await User.findOne({ email: normalizedStudentEmail }).setOptions({ bypassTenantFilter: true });
       if (clashStu && clashStu.role !== 'STUDENT') {
         return res.status(400).json({ success: false, message: `Email ${normalizedStudentEmail} is already used by a ${clashStu.role} account.` });
       }
+      if (clashStu && clashStu.institutionId && req.tenantId && String(clashStu.institutionId) !== String(req.tenantId)) {
+        return res.status(400).json({ success: false, message: `Email ${normalizedStudentEmail} is already registered with another institution.` });
+      }
     }
     if (normalizedParentEmail) {
-      const clashPar = await User.findOne({ email: normalizedParentEmail });
+      const clashPar = await User.findOne({ email: normalizedParentEmail }).setOptions({ bypassTenantFilter: true });
       if (clashPar && clashPar.role !== 'PARENT') {
         return res.status(400).json({ success: false, message: `Parent email ${normalizedParentEmail} is already used by a ${clashPar.role} account.` });
+      }
+      if (clashPar && clashPar.institutionId && req.tenantId && String(clashPar.institutionId) !== String(req.tenantId)) {
+        return res.status(400).json({ success: false, message: `Parent email ${normalizedParentEmail} is already registered with another institution.` });
       }
     }
 

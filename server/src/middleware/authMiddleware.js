@@ -1,6 +1,9 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const User = require('../models/User');
+const Institution = require('../models/Institution');
 const { getAccessSecret } = require('../config/jwt');
+const { tenantStorage } = require('../utils/tenantContext');
 
 const protect = async (req, res, next) => {
   let token;
@@ -26,7 +29,68 @@ const protect = async (req, res, next) => {
         req.user.studentEmail = user.linkedStudentEmail || '';
       }
 
-      return next();
+      if (req.user.role === 'SUPER_ADMIN') {
+        req.isSuperAdmin = true;
+        const requestedInst = req.headers['x-institution-id'] || req.query.institutionId;
+        if (requestedInst && mongoose.Types.ObjectId.isValid(String(requestedInst))) {
+          req.tenantId = new mongoose.Types.ObjectId(String(requestedInst));
+          req.institution = await Institution.findById(req.tenantId);
+        } else {
+          req.tenantId = null;
+          req.institution = null;
+        }
+        return tenantStorage.run(
+          {
+            tenantId: req.tenantId,
+            isSuperAdmin: true,
+            userId: user._id,
+            role: req.user.role,
+          },
+          () => next()
+        );
+      }
+
+      req.isSuperAdmin = false;
+
+      if (!user.institutionId) {
+        return res.status(403).json({
+          success: false,
+          code: 'NO_INSTITUTION',
+          message: 'Your account is not assigned to an active institution. Please contact your administrator.',
+        });
+      }
+
+      const institution = await Institution.findById(user.institutionId);
+      if (!institution) {
+        return res.status(403).json({
+          success: false,
+          code: 'INSTITUTION_NOT_FOUND',
+          message: 'Your assigned institution could not be found.',
+        });
+      }
+
+      if (institution.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          code: 'INSTITUTION_SUSPENDED',
+          message:
+            institution.suspendedReason ||
+            'Access to this institution has been suspended by the platform administrator.',
+        });
+      }
+
+      req.tenantId = institution._id;
+      req.institution = institution;
+
+      return tenantStorage.run(
+        {
+          tenantId: institution._id,
+          isSuperAdmin: false,
+          userId: user._id,
+          role: req.user.role,
+        },
+        () => next()
+      );
     } catch (error) {
       return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
     }

@@ -19,6 +19,7 @@ import {
 import { jsPDF } from 'jspdf';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 
 export const HostelReportsPage: React.FC = () => {
   const { user } = useAuth();
@@ -117,12 +118,15 @@ export const HostelReportsPage: React.FC = () => {
 
   const downloadPdfSummary = (snapshot?: any) => {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const branding = getActiveInstitutionBranding();
     pdf.setFillColor(16, 185, 129);
     pdf.rect(0, 0, 210, 8, 'F');
+    const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 20, 12, 18, 18);
+    const centerX = hasLogo ? 112 : 105;
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(16);
+    pdf.setFontSize(15);
     pdf.setTextColor(15, 23, 42);
-    pdf.text('EDU SYNC AI — HOSTEL OPERATIONS AUDIT REPORT', 105, 22, { align: 'center' });
+    pdf.text(`${String(branding.name || 'CAMPUS INSTITUTION').toUpperCase()} — HOSTEL AUDIT REPORT`, centerX, 21, { align: 'center' });
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(9);
     pdf.setTextColor(100, 116, 139);
@@ -130,8 +134,8 @@ export const HostelReportsPage: React.FC = () => {
       snapshot
         ? `Report #${snapshot.reportId} • ${snapshot.reportType} • Generated: ${snapshot.generatedDate}`
         : `Live Campus Hostel Audit Snapshot • Generated: ${new Date().toISOString().split('T')[0]}`,
-      105,
-      29,
+      centerX,
+      28,
       { align: 'center' }
     );
 

@@ -4,7 +4,6 @@ const vaultDocumentSchema = new mongoose.Schema({
   docId: {
     type: String,
     required: true,
-    unique: true,
   },
   docName: {
     type: String,
@@ -53,6 +52,14 @@ const vaultDocumentSchema = new mongoose.Schema({
   fileSize: String,
   fileType: String,
   fileData: String,
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
+
+vaultDocumentSchema.index({ institutionId: 1, docId: 1 }, { unique: true });
 
 module.exports = mongoose.model('VaultDocument', vaultDocumentSchema);

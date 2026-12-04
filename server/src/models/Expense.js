@@ -10,7 +10,6 @@ const expenseSchema = new mongoose.Schema(
     voucherNumber: {
       type: String,
       required: true,
-      unique: true,
     },
     category: {
       type: String,
@@ -66,5 +65,7 @@ const expenseSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+expenseSchema.index({ institutionId: 1, voucherNumber: 1 }, { unique: true });
 
 module.exports = mongoose.model('Expense', expenseSchema);

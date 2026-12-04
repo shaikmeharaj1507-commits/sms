@@ -17,6 +17,12 @@ const auditLogSchema = new mongoose.Schema({
     type: String,
     default: 'SYSTEM',
   },
+  institutionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Institution',
+    index: true,
+    default: null,
+  },
   action: {
     type: String,
     required: true,

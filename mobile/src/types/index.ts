@@ -19,6 +19,26 @@ export const WEB_ONLY_ROLES: readonly string[] = [
 
 export type StudentType = 'Day Scholar' | 'Hostel';
 
+export interface InstitutionBranding {
+  _id?: string | null;
+  institutionId?: string | null;
+  name: string;
+  code: string;
+  type?: 'SCHOOL' | 'COLLEGE';
+  logo?: string;
+  affiliation?: string;
+  principalName?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  academicYear?: string;
+  currencySymbol?: string;
+  receiptFooterNote?: string;
+  signatureLabel?: string;
+  isActive?: boolean;
+}
+
 export interface User {
   _id: string;
   name: string;
@@ -26,6 +46,7 @@ export interface User {
   role: UserRole;
   avatar?: string;
   institutionId?: string;
+  institution?: InstitutionBranding | null;
   phone?: string;
   studentEmail?: string;
   studentType?: StudentType;

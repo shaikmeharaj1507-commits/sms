@@ -4,7 +4,6 @@ const transportRouteSchema = new mongoose.Schema({
   routeName: {
     type: String,
     required: true,
-    unique: true,
     trim: true,
   },
   vehicleNo: {
@@ -43,6 +42,14 @@ const transportRouteSchema = new mongoose.Schema({
     enum: ['ACTIVE', 'INACTIVE'],
     default: 'ACTIVE',
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
+
+transportRouteSchema.index({ institutionId: 1, routeName: 1 }, { unique: true });
 
 module.exports = mongoose.model('TransportRoute', transportRouteSchema);

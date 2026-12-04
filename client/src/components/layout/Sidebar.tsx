@@ -44,10 +44,11 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) => {
-  const { user } = useAuth();
-  const [institutionInfo, setInstitutionInfo] = useState<{ name: string; subtitle: string }>({
-    name: 'Campus Institution',
-    subtitle: 'School & College System',
+  const { user, institution } = useAuth();
+  const [institutionInfo, setInstitutionInfo] = useState<{ name: string; subtitle: string; logo?: string }>({
+    name: institution?.name || 'Campus Institution',
+    subtitle: institution?.academicYear ? `Session ${institution.academicYear}` : 'School & College System',
+    logo: institution?.logo || '',
   });
   const [studentType, setStudentType] = useState<string>(() => {
     if (role === 'PARENT') return 'NONE';
@@ -55,13 +56,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   });
 
   useEffect(() => {
+    if (institution?.name) {
+      setInstitutionInfo({
+        name: institution.name,
+        subtitle: institution.academicYear ? `Session ${institution.academicYear}` : 'School & College System',
+        logo: institution.logo || '',
+      });
+    }
+  }, [institution]);
+
+  useEffect(() => {
     API.get('/admin/settings')
       .then((res) => {
         const s = res.data?.data;
-        if (s?.institutionName) {
+        const b = res.data?.branding;
+        if (b?.name || s?.institutionName) {
           setInstitutionInfo({
-            name: s.institutionName,
-            subtitle: s.academicYear ? `Session ${s.academicYear}` : 'School & College System',
+            name: b?.name || s?.institutionName,
+            subtitle: (b?.academicYear || s?.academicYear) ? `Session ${b?.academicYear || s?.academicYear}` : 'School & College System',
+            logo: b?.logo || s?.logo || '',
           });
         }
       })
@@ -73,6 +86,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
         setInstitutionInfo({
           name: s.institutionName,
           subtitle: s.academicYear ? `Session ${s.academicYear}` : 'School & College System',
+          logo: s.logo || '',
         });
       }
     };
@@ -299,7 +313,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
       {/* Footer Institution Pill */}
       <div className="p-4 border-t border-slate-100">
         <NavLink to="/profile" className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/60 flex items-center gap-3 hover:bg-slate-100/80 transition-colors">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
+          {institutionInfo.logo ? (
+            <img
+              src={institutionInfo.logo}
+              alt={institutionInfo.name}
+              className="w-7 h-7 rounded-lg object-contain bg-white border border-slate-200 p-0.5 shrink-0"
+            />
+          ) : (
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold text-slate-800 leading-tight truncate">{institutionInfo.name}</p>
             <p className="text-[9px] font-semibold text-slate-400 truncate">{institutionInfo.subtitle}</p>

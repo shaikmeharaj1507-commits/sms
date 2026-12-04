@@ -33,6 +33,12 @@ const examSchema = new mongoose.Schema({
     enum: ['Scheduled', 'In-Progress', 'Completed'],
     default: 'Scheduled',
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Exam', examSchema);

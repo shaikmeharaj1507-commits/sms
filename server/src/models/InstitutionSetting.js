@@ -2,11 +2,22 @@ const mongoose = require('mongoose');
 
 const institutionSettingSchema = new mongoose.Schema(
   {
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      unique: true,
+      sparse: true,
+      index: true,
+    },
     institutionName: {
       type: String,
       default: '',
     },
     institutionCode: {
+      type: String,
+      default: '',
+    },
+    logo: {
       type: String,
       default: '',
     },
@@ -72,6 +83,14 @@ const institutionSettingSchema = new mongoose.Schema(
     allowOnlineFeePayments: {
       type: Boolean,
       default: true,
+    },
+    receiptFooterNote: {
+      type: String,
+      default: 'This is a computer-generated institutional receipt valid for all statutory & academic audits.',
+    },
+    signatureLabel: {
+      type: String,
+      default: 'Authorized Signatory / Accounts Office',
     },
   },
   { timestamps: true }

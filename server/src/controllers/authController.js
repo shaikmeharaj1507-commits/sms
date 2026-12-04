@@ -2,8 +2,10 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Institution = require('../models/Institution');
+const InstitutionSetting = require('../models/InstitutionSetting');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
+const { buildInstitutionBranding } = require('../utils/tenantScope');
 
 const connectDB = require('../config/db');
 const { getAccessSecret, getRefreshSecret } = require('../config/jwt');
@@ -60,7 +62,7 @@ exports.register = async (req, res, next) => {
     const isReady = await checkDbConnection(res);
     if (!isReady) return;
 
-    let { name, email, password, role, institutionId, phone } = req.body;
+    let { name, email, password, role, institutionId, institutionCode, phone } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -86,19 +88,45 @@ exports.register = async (req, res, next) => {
       });
     }
 
-    let instId = institutionId;
-    if (!instId) {
-      const defaultInst = await Institution.findOne();
-      if (defaultInst) {
-        instId = defaultInst._id;
-      }
+    let resolvedInstitution = null;
+    if (institutionCode && String(institutionCode).trim()) {
+      resolvedInstitution = await Institution.findOne({
+        code: String(institutionCode).trim().toUpperCase(),
+      });
+    } else if (institutionId && mongoose.Types.ObjectId.isValid(String(institutionId))) {
+      resolvedInstitution = await Institution.findById(institutionId);
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide your School / Institution Code to register.',
+      });
     }
 
-    const requestedRole = role ? String(role).toUpperCase().trim() : 'STUDENT';
-    if (requestedRole === 'SUPER_ADMIN') {
+    if (!resolvedInstitution) {
+      return res.status(404).json({
+        success: false,
+        message: 'No institution found for the provided School Code.',
+      });
+    }
+
+    if (resolvedInstitution.isActive === false) {
       return res.status(403).json({
         success: false,
-        message: 'Super Admin accounts cannot be self-registered.',
+        code: 'INSTITUTION_SUSPENDED',
+        message: 'Registration is closed because this institution access is currently suspended.',
+      });
+    }
+
+    const instId = resolvedInstitution._id;
+
+    const requestedRole = role ? String(role).toUpperCase().trim() : 'STUDENT';
+    if (requestedRole === 'SUPER_ADMIN' || requestedRole === 'INSTITUTION_ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message:
+          requestedRole === 'SUPER_ADMIN'
+            ? 'Super Admin accounts cannot be self-registered.'
+            : 'Institution Admin accounts must be provisioned by the Platform Super Admin.',
       });
     }
 
@@ -109,7 +137,7 @@ exports.register = async (req, res, next) => {
     if (!allowStaffSelfRegister && !publicSelfServiceRoles.includes(requestedRole)) {
       return res.status(403).json({
         success: false,
-        message: 'Staff and admin accounts must be provisioned by an Institution Administrator.',
+        message: 'Staff accounts must be provisioned by your Institution Administrator.',
       });
     }
 
@@ -127,7 +155,7 @@ exports.register = async (req, res, next) => {
     // Automatically create corresponding Student or Teacher record in MongoDB
     if (assignedRole === 'STUDENT') {
       try {
-        const studentCount = await Student.countDocuments();
+        const studentCount = await Student.countDocuments({ institutionId: instId });
         const uniqueSuffix = Date.now().toString().slice(-4);
         await Student.create({
           studentId: `STU-${1001 + studentCount}-${uniqueSuffix}`,
@@ -148,7 +176,7 @@ exports.register = async (req, res, next) => {
       }
     } else if (assignedRole === 'TEACHER') {
       try {
-        const teacherCount = await Teacher.countDocuments();
+        const teacherCount = await Teacher.countDocuments({ institutionId: instId });
         const uniqueSuffix = Date.now().toString().slice(-4);
         await Teacher.create({
           teacherId: `TCH-${201 + teacherCount}-${uniqueSuffix}`,
@@ -166,18 +194,22 @@ exports.register = async (req, res, next) => {
     }
 
     const tokens = generateTokens(user._id, user.role);
+    const instSetting = await InstitutionSetting.findOne({ institutionId: instId });
+    const branding = buildInstitutionBranding(resolvedInstitution, instSetting);
 
     return res.status(201).json({
       success: true,
       message: 'Account created successfully!',
       token: tokens.accessToken,
       refreshToken: tokens.refreshToken,
+      institution: branding,
       user: {
         _id: user._id,
         name: user.name,
         email: user.email,
         role: user.role,
         institutionId: user.institutionId,
+        institution: branding,
         isActive: user.isActive,
       },
     });
@@ -215,11 +247,45 @@ exports.login = async (req, res, next) => {
 
     const effectiveRole = user.role;
 
+    let institution = null;
+    let branding = null;
+    if (effectiveRole !== 'SUPER_ADMIN') {
+      if (!user.institutionId) {
+        return res.status(403).json({
+          success: false,
+          code: 'NO_INSTITUTION',
+          message: 'Your account is not assigned to an active institution.',
+        });
+      }
+      institution = await Institution.findById(user.institutionId);
+      if (!institution) {
+        return res.status(403).json({
+          success: false,
+          code: 'INSTITUTION_NOT_FOUND',
+          message: 'Your assigned institution could not be found.',
+        });
+      }
+      if (institution.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          code: 'INSTITUTION_SUSPENDED',
+          message:
+            institution.suspendedReason ||
+            'Access to this institution has been suspended by the platform administrator.',
+        });
+      }
+      const setting = await InstitutionSetting.findOne({ institutionId: institution._id });
+      branding = buildInstitutionBranding(institution, setting);
+    }
+
     // Ensure student record exists only for STUDENT user (never auto-create/leak for unapproved PARENT)
     if (effectiveRole === 'STUDENT') {
-      const existingStudent = await Student.findOne({ email: user.email });
+      const existingStudent = await Student.findOne({
+        email: user.email,
+        institutionId: user.institutionId,
+      });
       if (!existingStudent) {
-        const studentCount = await Student.countDocuments();
+        const studentCount = await Student.countDocuments({ institutionId: user.institutionId });
         const uniqueSuffix = Date.now().toString().slice(-4);
         await Student.create({
           studentId: `STU-${1001 + studentCount}-${uniqueSuffix}`,
@@ -245,6 +311,7 @@ exports.login = async (req, res, next) => {
       message: 'Login successful',
       token: tokens.accessToken,
       refreshToken: tokens.refreshToken,
+      institution: branding,
       user: {
         _id: user._id,
         name: user.name,
@@ -254,6 +321,7 @@ exports.login = async (req, res, next) => {
         linkedStudentId: user.linkedStudentId || null,
         parentApproved: user.parentApproved !== false,
         institutionId: user.institutionId,
+        institution: branding,
         isActive: user.isActive,
       },
     });
@@ -274,6 +342,17 @@ exports.refreshToken = async (req, res, next) => {
     const user = await User.findById(decoded.id);
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'User no longer exists or is inactive' });
+    }
+
+    if (user.role !== 'SUPER_ADMIN') {
+      const inst = user.institutionId ? await Institution.findById(user.institutionId) : null;
+      if (!inst || inst.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          code: 'INSTITUTION_SUSPENDED',
+          message: 'Institution access is suspended or unavailable.',
+        });
+      }
     }
 
     const sessionRole =
@@ -308,9 +387,21 @@ exports.getMe = async (req, res, next) => {
     if (req.user && req.user.studentEmail) {
       userObj.studentEmail = req.user.studentEmail;
     }
+
+    let branding = null;
+    if (userObj.role !== 'SUPER_ADMIN' && user.institutionId) {
+      const inst = req.institution || (await Institution.findById(user.institutionId));
+      const setting = await InstitutionSetting.findOne({ institutionId: user.institutionId });
+      if (inst) {
+        branding = buildInstitutionBranding(inst, setting);
+      }
+    }
+    userObj.institution = branding;
+
     res.status(200).json({
       success: true,
       user: userObj,
+      institution: branding,
     });
   } catch (error) {
     next(error);

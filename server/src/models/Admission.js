@@ -4,7 +4,6 @@ const admissionSchema = new mongoose.Schema({
   applicationId: {
     type: String,
     required: true,
-    unique: true,
   },
   applicantName: {
     type: String,
@@ -81,6 +80,14 @@ const admissionSchema = new mongoose.Schema({
     ref: 'Student',
     default: null,
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
+
+admissionSchema.index({ institutionId: 1, applicationId: 1 }, { unique: true });
 
 module.exports = mongoose.model('Admission', admissionSchema);

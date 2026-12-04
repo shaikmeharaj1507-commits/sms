@@ -4,7 +4,6 @@ const departmentSchema = new mongoose.Schema({
   name: {
     type: String,
     required: true,
-    unique: true,
     trim: true,
   },
   code: {
@@ -29,6 +28,14 @@ const departmentSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
 }, { timestamps: true });
+
+departmentSchema.index({ institutionId: 1, name: 1 }, { unique: true });
 
 module.exports = mongoose.model('Department', departmentSchema);

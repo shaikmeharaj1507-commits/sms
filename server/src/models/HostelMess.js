@@ -26,6 +26,12 @@ const hostelMessSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );

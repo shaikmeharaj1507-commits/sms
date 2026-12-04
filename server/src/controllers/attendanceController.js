@@ -1,9 +1,23 @@
 const mongoose = require('mongoose');
 const Attendance = require('../models/Attendance');
 const Student = require('../models/Student');
+const TeacherAllocation = require('../models/TeacherAllocation');
 const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
+
+const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
+
+const teacherOwnsClass = async (req, gradeClass, section) => {
+  if (req.user?.role !== 'TEACHER') return true;
+  if (!gradeClass || !section) return false;
+  return Boolean(await TeacherAllocation.exists({
+    teacherEmail: String(req.user.email || '').toLowerCase().trim(),
+    className: gradeClass,
+    section,
+    status: 'Active',
+  }));
+};
 
 const checkDbConnection = (res) => {
   if (mongoose.connection.readyState !== 1) {
@@ -25,6 +39,15 @@ exports.markClassAttendance = async (req, res, next) => {
 
     if (!date || !records || !Array.isArray(records)) {
       return res.status(400).json({ success: false, message: 'Date and student records array required' });
+    }
+    if (!await teacherOwnsClass(req, gradeClass, section)) {
+      return res.status(403).json({ success: false, message: 'You are not assigned to mark attendance for this class and section.' });
+    }
+    const emails = [...new Set(records.map((item) => String(item.studentEmail || '').toLowerCase().trim()).filter(Boolean))];
+    const enrolledStudents = await Student.find({ email: { $in: emails }, gradeClass: gradeClass || '', section: section || '' }).select('email');
+    const enrolledEmails = new Set(enrolledStudents.map((student) => String(student.email || '').toLowerCase().trim()));
+    if (enrolledEmails.size !== emails.length) {
+      return res.status(400).json({ success: false, message: 'Attendance records must match enrolled students in the selected class and section.' });
     }
 
     const markedBy = req.user ? `${req.user.name} (${req.user.role})` : 'Teacher';
@@ -96,6 +119,12 @@ exports.getClassAttendance = async (req, res, next) => {
     if (!checkDbConnection(res)) return;
 
     const { date, gradeClass, section, studentEmail } = req.query;
+    if (!await teacherOwnsClass(req, gradeClass, section)) {
+      return res.status(403).json({ success: false, message: 'You may only view attendance for your assigned classes.' });
+    }
+    if (!ADMIN_ROLES.includes(req.user?.role) && req.user?.role !== 'TEACHER') {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view class attendance.' });
+    }
     const query = {};
 
     if (date) query.date = date;
@@ -104,12 +133,6 @@ exports.getClassAttendance = async (req, res, next) => {
     if (studentEmail) query.studentEmail = studentEmail.toLowerCase().trim();
 
     const records = await Attendance.find(query).sort({ date: -1, rollNo: 1, studentName: 1 });
-    emitRealtimeEvent({
-      event: 'attendance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
-      data: { date, gradeClass, section },
-    });
-
     res.status(200).json({ success: true, count: records.length, records });
   } catch (error) {
     next(error);
@@ -122,9 +145,22 @@ exports.getAttendanceDatesSummary = async (req, res, next) => {
     if (!checkDbConnection(res)) return;
 
     const { gradeClass, section } = req.query;
+    if (!ADMIN_ROLES.includes(req.user?.role) && req.user?.role !== 'TEACHER') {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view attendance summaries.' });
+    }
     const query = {};
     if (gradeClass && gradeClass !== 'ALL') query.gradeClass = gradeClass;
     if (section && section !== 'ALL') query.section = section;
+    if (req.user?.role === 'TEACHER') {
+      const allocations = await TeacherAllocation.find({
+        teacherEmail: String(req.user.email || '').toLowerCase().trim(),
+        status: 'Active',
+        ...(gradeClass && gradeClass !== 'ALL' ? { className: gradeClass } : {}),
+        ...(section && section !== 'ALL' ? { section } : {}),
+      }).select('className section');
+      if (!allocations.length) return res.status(200).json({ success: true, count: 0, sessions: [] });
+      query.$or = allocations.map((allocation) => ({ gradeClass: allocation.className, section: allocation.section }));
+    }
 
     const allRecords = await Attendance.find(query).sort({ date: -1, rollNo: 1, studentName: 1 }).lean();
 
@@ -175,12 +211,6 @@ exports.getAttendanceDatesSummary = async (req, res, next) => {
       }))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
-    emitRealtimeEvent({
-      event: 'attendance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
-      data: { date, gradeClass, section },
-    });
-
     res.status(200).json({
       success: true,
       count: dailySessions.length,
@@ -230,12 +260,6 @@ exports.getMyAttendance = async (req, res, next) => {
     const absentCount = records.filter(r => r.status === 'Absent').length;
 
     const percentage = totalDays > 0 ? Number((((presentCount + lateCount) / totalDays) * 100).toFixed(1)) : null;
-
-    emitRealtimeEvent({
-      event: 'attendance_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'],
-      data: { date, gradeClass, section },
-    });
 
     res.status(200).json({
       success: true,

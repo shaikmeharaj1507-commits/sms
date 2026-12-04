@@ -17,7 +17,7 @@ import { formatDate, formatINR, getStatusTone } from '../../src/utils/formatters
 import type { FeeInvoiceRecord, FeePaymentRecord } from '../../src/types';
 
 export default function FinanceModuleScreen() {
-  const { user, institutionName } = useAuth();
+  const { user, institutionName, institutionBranding } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -216,7 +216,16 @@ export default function FinanceModuleScreen() {
         paymentMode: p.paymentMode,
         transactionReference: p.transactionReference,
         collectedBy: p.collectedBy,
-        institutionName,
+        institutionName: institutionBranding?.name || institutionName,
+        institutionCode: institutionBranding?.code,
+        institutionLogo: institutionBranding?.logo,
+        institutionAddress: institutionBranding?.address,
+        institutionPhone: institutionBranding?.phone,
+        institutionEmail: institutionBranding?.email,
+        institutionAffiliation: institutionBranding?.affiliation,
+        currencySymbol: institutionBranding?.currencySymbol,
+        receiptFooterNote: institutionBranding?.receiptFooterNote,
+        signatureLabel: institutionBranding?.signatureLabel,
       });
     } catch {
       showToast('Unable to generate PDF receipt on this device.', 'error');

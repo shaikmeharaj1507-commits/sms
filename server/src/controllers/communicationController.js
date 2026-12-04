@@ -45,11 +45,12 @@ exports.streamMessages = async (req, res) => {
     if (decoded.role) reqUser.role = decoded.role;
     const role = String(reqUser.role || '').toUpperCase();
     const userEmail = String(reqUser.email || '').toLowerCase().trim();
+    const userInstId = reqUser.institutionId ? String(reqUser.institutionId) : null;
 
     let allowedStudentEmail = null;
     if (role === 'PARENT' || role === 'STUDENT') {
       const { student, awaitingApproval } = await resolveStudentForUser(reqUser);
-      if (!awaitingApproval && student) {
+      if (!awaitingApproval && student && (!userInstId || String(student.institutionId || '') === userInstId)) {
         allowedStudentEmail = String(student.email || '').toLowerCase().trim();
       }
     }
@@ -61,6 +62,10 @@ exports.streamMessages = async (req, res) => {
     res.write(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
 
     const onNewMessage = (msg) => {
+      if (role !== 'SUPER_ADMIN') {
+        const msgInstId = msg.institutionId ? String(msg.institutionId) : null;
+        if (!userInstId || !msgInstId || msgInstId !== userInstId) return;
+      }
       const msgStudentEmail = String(msg.studentEmail || '').toLowerCase().trim();
       const msgTeacherEmail = String(msg.teacherEmail || '').toLowerCase().trim();
 

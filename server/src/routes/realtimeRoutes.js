@@ -16,12 +16,15 @@ router.get('/stream', async (req, res) => {
     }
 
     const decoded = jwt.verify(String(token), getAccessSecret());
-    const user = await User.findById(decoded.id).select('role email linkedStudentEmail parentApproved isActive').lean();
+    const user = await User.findById(decoded.id)
+      .select('role email linkedStudentEmail parentApproved isActive institutionId')
+      .lean();
     if (!user || user.isActive === false) {
       return res.status(401).json({ success: false, message: 'User not active.' });
     }
 
     const userRole = String(user.role || '').toUpperCase().trim();
+    const userInstitutionId = user.institutionId ? String(user.institutionId) : null;
     const userEmail = String(user.email || '').toLowerCase().trim();
     const childEmail =
       userRole === 'PARENT' && user.parentApproved !== false && user.linkedStudentEmail
@@ -37,10 +40,15 @@ router.get('/stream', async (req, res) => {
 
     const onEvent = (payload) => {
       if (!payload) return;
+      if (userRole !== 'SUPER_ADMIN') {
+        if (!payload.institutionId || !userInstitutionId || String(payload.institutionId) !== userInstitutionId) {
+          return;
+        }
+      }
       const roleMatch =
         payload.roles.includes('*') ||
         payload.roles.includes(userRole) ||
-        (userRole === 'SUPER_ADMIN');
+        userRole === 'SUPER_ADMIN';
       const emailMatch =
         payload.emails.includes(userEmail) ||
         (childEmail && payload.emails.includes(childEmail));

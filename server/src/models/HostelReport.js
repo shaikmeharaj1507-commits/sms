@@ -5,7 +5,6 @@ const hostelReportSchema = new mongoose.Schema(
     reportId: {
       type: String,
       required: true,
-      unique: true,
     },
     title: {
       type: String,
@@ -44,8 +43,16 @@ const hostelReportSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );
+
+hostelReportSchema.index({ institutionId: 1, reportId: 1 }, { unique: true });
 
 module.exports = mongoose.model('HostelReport', hostelReportSchema);

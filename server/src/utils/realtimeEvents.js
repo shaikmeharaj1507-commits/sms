@@ -1,19 +1,19 @@
 const EventEmitter = require('events');
+const { tenantStorage } = require('./tenantContext');
 
 const realtimeEmitter = new EventEmitter();
 realtimeEmitter.setMaxListeners(250);
 
 /**
- * Emit a role/user-scoped real-time SSE event.
- * @param {object} opts
- * @param {string} opts.event Event topic name (e.g. 'leave_updated', 'student_updated')
- * @param {string[]} [opts.roles] Target role names ('*' for all authenticated users)
- * @param {string[]} [opts.emails] Specific target user/student emails
- * @param {object} [opts.data] Event metadata payload
+ * Emit a tenant- and role/user-scoped real-time SSE event.
  */
-const emitRealtimeEvent = ({ event, roles = [], emails = [], data = {} }) => {
+const emitRealtimeEvent = ({ event, roles = [], emails = [], data = {}, institutionId = null }) => {
+  const store = tenantStorage.getStore();
+  const resolvedInstitutionId = institutionId || store?.tenantId || null;
+
   realtimeEmitter.emit('realtime_event', {
     event,
+    institutionId: resolvedInstitutionId ? String(resolvedInstitutionId) : null,
     roles: (roles || []).map((r) => String(r).toUpperCase().trim()),
     emails: (emails || []).filter(Boolean).map((e) => String(e).toLowerCase().trim()),
     data,

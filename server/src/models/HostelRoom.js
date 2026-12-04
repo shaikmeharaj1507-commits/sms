@@ -53,6 +53,12 @@ const hostelRoomSchema = new mongoose.Schema(
       type: String,
       default: '09:30 PM',
     },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );

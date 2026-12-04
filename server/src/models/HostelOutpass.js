@@ -5,7 +5,6 @@ const hostelOutpassSchema = new mongoose.Schema(
     passNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     studentName: {
@@ -79,8 +78,16 @@ const hostelOutpassSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );
+
+hostelOutpassSchema.index({ institutionId: 1, passNumber: 1 }, { unique: true });
 
 module.exports = mongoose.model('HostelOutpass', hostelOutpassSchema);

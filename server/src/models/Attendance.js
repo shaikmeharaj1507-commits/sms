@@ -49,7 +49,7 @@ const attendanceSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 // Prevent duplicate attendance entry for same student on same date
-attendanceSchema.index({ studentEmail: 1, date: 1 }, { unique: true });
+attendanceSchema.index({ institutionId: 1, studentEmail: 1, date: 1 }, { unique: true });
 
 module.exports = mongoose.model('Attendance', attendanceSchema);
 

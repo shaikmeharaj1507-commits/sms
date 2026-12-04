@@ -11,6 +11,9 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config();
 
+const tenantPlugin = require('./utils/tenantPlugin');
+mongoose.plugin(tenantPlugin);
+
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
 const { requireDb } = require('./middleware/requireDb');
@@ -22,22 +25,25 @@ connectDB();
 
 // Core Middleware
 app.use(helmet());
+const allowedOrigins = new Set(
+  [process.env.CLIENT_URL, ...(process.env.CLIENT_URLS || '').split(',')]
+    .map((value) => String(value || '').trim())
+    .filter(Boolean)
+);
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow non-browser requests (e.g. mobile apps, curl, server-to-server)
     if (!origin) return callback(null, true);
-    // Allow any localhost / 127.0.0.1 on any port (5173, 5174, 5175, 3000, etc.)
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    if (allowedOrigins.has(origin)) {
       return callback(null, true);
     }
-    if (process.env.CLIENT_URL && origin === process.env.CLIENT_URL) {
+    if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
       return callback(null, true);
     }
-    return callback(null, true);
+    return callback(new Error('Origin is not allowed by CORS'));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Institution-Id'],
 }));
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
@@ -97,8 +103,7 @@ const documentRoutes = require('./routes/documentRoutes');
 const transportRoutes = require('./routes/transportRoutes');
 const principalRoutes = require('./routes/principalRoutes');
 const realtimeRoutes = require('./routes/realtimeRoutes');
-const { protect } = require('./middleware/authMiddleware');
-const Institution = require('./models/Institution');
+const institutionRoutes = require('./routes/institutionRoutes');
 
 // API Routes Base Endpoint
 app.get('/api/v1', (req, res) => {
@@ -109,22 +114,8 @@ app.get('/api/v1', (req, res) => {
   });
 });
 
-const institutionsHandler = async (req, res, next) => {
-  try {
-    if (mongoose.connection.readyState !== 1) {
-      return res.status(503).json({ success: false, message: 'Database disconnected' });
-    }
-    const institutions = await Institution.find();
-    res.json({ success: true, count: institutions.length, institutions });
-  } catch (err) {
-    next(err);
-  }
-};
-
-app.get('/api/v1/institutions', requireDb, protect, institutionsHandler);
-app.get('/institutions', requireDb, protect, institutionsHandler);
-
 const routeMounts = [
+  ['/institutions', institutionRoutes],
   ['/auth', authRoutes],
   ['/students', studentRoutes],
   ['/teachers', teacherRoutes],
