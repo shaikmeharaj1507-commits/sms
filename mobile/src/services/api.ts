@@ -9,10 +9,18 @@ export const USER_KEY = 'eduos_user_json';
 export const STUDENT_TYPE_KEY = 'eduos_student_type';
 export const CUSTOM_API_URL_KEY = 'eduos_custom_api_url';
 
+export function normalizeApiUrl(raw: string): string {
+  const cleaned = raw.trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  if (/\/api\/v1$/i.test(cleaned)) return cleaned;
+  if (/\/api$/i.test(cleaned)) return `${cleaned}/v1`;
+  return `${cleaned}/api/v1`;
+}
+
 export function resolveDefaultApiUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
   if (envUrl && envUrl.trim().length > 0) {
-    return envUrl.trim().replace(/\/+$/, '');
+    return normalizeApiUrl(envUrl);
   }
 
   // Derive LAN host from Expo dev server when running on physical devices
@@ -42,7 +50,7 @@ export function getActiveApiUrl(): string {
 export async function hydrateCustomApiUrl(): Promise<string> {
   const custom = await getSecureItem(CUSTOM_API_URL_KEY);
   if (custom && custom.trim().length > 0) {
-    activeBaseUrl = custom.trim().replace(/\/+$/, '');
+    activeBaseUrl = normalizeApiUrl(custom);
     API.defaults.baseURL = activeBaseUrl;
   }
   return activeBaseUrl;
@@ -53,7 +61,7 @@ export async function setCustomApiUrl(url: string | null): Promise<string> {
     await deleteSecureItem(CUSTOM_API_URL_KEY);
     activeBaseUrl = resolveDefaultApiUrl();
   } else {
-    const cleaned = url.trim().replace(/\/+$/, '');
+    const cleaned = normalizeApiUrl(url);
     await setSecureItem(CUSTOM_API_URL_KEY, cleaned);
     activeBaseUrl = cleaned;
   }

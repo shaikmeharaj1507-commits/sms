@@ -479,6 +479,7 @@ export const StudentProfilePage: React.FC = () => {
                 <label className="block font-bold text-slate-700 mb-1">Set / Reset Student Password</label>
                 <input
                   type="password"
+                  autoComplete="new-password"
                   placeholder="Leave blank to keep existing"
                   value={editForm.studentPassword}
                   onChange={(e) => setEditForm({ ...editForm, studentPassword: e.target.value })}
@@ -490,6 +491,7 @@ export const StudentProfilePage: React.FC = () => {
                 <label className="block font-bold text-slate-700 mb-1">Set / Reset Parent Password</label>
                 <input
                   type="password"
+                  autoComplete="new-password"
                   placeholder="Leave blank to keep existing"
                   value={editForm.parentPassword}
                   onChange={(e) => setEditForm({ ...editForm, parentPassword: e.target.value })}

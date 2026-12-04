@@ -122,8 +122,9 @@ export const RegisterPage: React.FC = () => {
                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="text"
+                  autoComplete="name"
                   required
-                  placeholder="e.g. Ramesh Kumar"
+                  placeholder="Enter full name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
@@ -137,8 +138,9 @@ export const RegisterPage: React.FC = () => {
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="email"
+                  autoComplete="email"
                   required
-                  placeholder="ramesh@apexacademy.edu"
+                  placeholder="Enter email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
@@ -153,6 +155,7 @@ export const RegisterPage: React.FC = () => {
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="password"
+                    autoComplete="new-password"
                     required
                     placeholder="Min 6 chars"
                     value={password}
@@ -168,6 +171,7 @@ export const RegisterPage: React.FC = () => {
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="password"
+                    autoComplete="new-password"
                     required
                     placeholder="Re-enter password"
                     value={confirmPassword}
@@ -198,7 +202,8 @@ export const RegisterPage: React.FC = () => {
                   <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="tel"
-                    placeholder="+91 98765 43210"
+                    autoComplete="tel"
+                    placeholder="Enter phone number"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 text-xs font-medium rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"

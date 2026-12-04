@@ -464,6 +464,7 @@ export const RoleUserManagementPage: React.FC = () => {
                 <label className="block font-bold text-slate-700 mb-1">Initial Password</label>
                 <input
                   type="password"
+                  autoComplete="new-password"
                   required
                   placeholder="Minimum 6 characters"
                   value={newUser.password}
@@ -526,6 +527,7 @@ export const RoleUserManagementPage: React.FC = () => {
                 <label className="block font-bold text-slate-700 mb-1">New Password</label>
                 <input
                   type="password"
+                  autoComplete="new-password"
                   required
                   placeholder="Enter new password"
                   value={newPassword}

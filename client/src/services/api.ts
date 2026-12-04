@@ -1,12 +1,15 @@
 import axios from 'axios';
 
-export function resolveApiBaseUrl(raw?: string): string {
-  const trimmed = String(raw || '').trim().replace(/\/+$/, '');
-  if (!trimmed) return '/api/v1';
-  return /\/api\/v1$/i.test(trimmed) ? trimmed : `${trimmed}/api/v1`;
+export function resolveApiBaseUrl(raw = import.meta.env.VITE_API_BASE_URL): string {
+  const cleaned = String(raw || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '/api/v1';
+  if (/\/api\/v1$/i.test(cleaned)) return cleaned;
+  if (/\/api$/i.test(cleaned)) return `${cleaned}/v1`;
+  if (/^https?:\/\//i.test(cleaned)) return `${cleaned}/api/v1`;
+  return cleaned;
 }
 
-export const apiBaseURL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
+export const apiBaseURL = resolveApiBaseUrl();
 
 const API = axios.create({
   baseURL: apiBaseURL,

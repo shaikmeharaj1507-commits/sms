@@ -274,6 +274,7 @@ export const StudentRegisterPage: React.FC = () => {
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="password"
+                    autoComplete="new-password"
                     required
                     minLength={6}
                     placeholder="Min 6 characters"
@@ -306,6 +307,7 @@ export const StudentRegisterPage: React.FC = () => {
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="password"
+                    autoComplete="new-password"
                     required={Boolean(parentEmail.trim())}
                     minLength={6}
                     placeholder="Min 6 characters"

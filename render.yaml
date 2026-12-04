@@ -14,9 +14,11 @@ services:
         value: 5000
       - key: MONGODB_URI
         sync: false
-      - key: JWT_SECRET
+      - key: JWT_ACCESS_SECRET
         sync: false
       - key: JWT_REFRESH_SECRET
         sync: false
       - key: CLIENT_URL
         sync: false
+      - key: ALLOW_STAFF_SELF_REGISTER
+        value: "false"
