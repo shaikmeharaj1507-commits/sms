@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import {
   AlertCircle,
   BookOpen,
+  BookOpenCheck,
   Building2,
   Bus,
   Calendar,
@@ -55,6 +56,12 @@ export default function MoreTab() {
   ];
 
   const links: ModuleLink[] = [
+    {
+      label: 'School SOP & Rules',
+      route: '/(modules)/sop',
+      roles: ALL_MOBILE_ROLES,
+      icon: <BookOpenCheck size={18} color={Colors.emeraldBrand} />,
+    },
     {
       label: 'My Profile & Residency',
       route: '/(modules)/profile',

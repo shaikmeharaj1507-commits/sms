@@ -22,11 +22,12 @@ export const TimetableSchedulePage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
     day: 'Monday',
-    timeSlot: '09:00 - 09:45 AM',
+    timeSlot: '',
     periodNumber: 1,
     subject: '',
     gradeClass: '',
@@ -35,7 +36,7 @@ export const TimetableSchedulePage: React.FC = () => {
     teacherName: user?.name || 'Faculty Member',
   });
 
-  const isTeacherOrAdmin = user?.role === 'TEACHER' || user?.role === 'INSTITUTION_ADMIN' || user?.role === 'PRINCIPAL';
+  const canManageSchedule = user?.role === 'INSTITUTION_ADMIN' || user?.role === 'PRINCIPAL';
 
   const loadData = async () => {
     setLoading(true);
@@ -67,14 +68,29 @@ export const TimetableSchedulePage: React.FC = () => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await API.post('/timetable', form);
+      if (editingSlotId) await API.put(`/timetable/${editingSlotId}`, form);
+      else await API.post('/timetable', form);
       setShowAddModal(false);
+      setEditingSlotId(null);
+      setForm({ day: 'Monday', timeSlot: '', periodNumber: 1, subject: '', gradeClass: '', section: '', room: '', teacherName: user?.name || 'Faculty Member' });
       loadData();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to schedule period');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const editSlot = (slot: any) => {
+    setForm({ day: slot.day, timeSlot: slot.timeSlot || '', periodNumber: slot.periodNumber || 1, subject: slot.subject || '', gradeClass: slot.gradeClass || '', section: slot.section || '', room: slot.room || '', teacherName: slot.teacherName || user?.name || 'Faculty Member' });
+    setEditingSlotId(slot._id);
+    setShowAddModal(true);
+  };
+
+  const deleteSlot = async (slot: any) => {
+    if (!window.confirm(`Remove ${slot.subject} from ${slot.day} at ${slot.timeSlot}?`)) return;
+    try { await API.delete(`/timetable/${slot._id}`); await loadData(); }
+    catch (err: any) { alert(err.response?.data?.message || 'Unable to delete this timetable period.'); }
   };
 
   const filteredSlots = selectedFaculty
@@ -99,7 +115,7 @@ export const TimetableSchedulePage: React.FC = () => {
           </p>
         </div>
 
-        {isTeacherOrAdmin && (
+        {canManageSchedule && (
           <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setShowAddModal(true)}>
             Schedule Period
           </PillButton>
@@ -107,15 +123,15 @@ export const TimetableSchedulePage: React.FC = () => {
       </div>
 
       {/* Modal for Scheduling Slot */}
-      {showAddModal && isTeacherOrAdmin && (
+      {showAddModal && canManageSchedule && (
         <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Schedule New Lecture Period</h3>
-                <p className="text-xs text-slate-500">Allocates lecture period directly to timetable schedule</p>
+                <h3 className="text-base font-bold text-slate-900">{editingSlotId ? 'Edit Timetable Period' : 'Schedule New Lecture Period'}</h3>
+                <p className="text-xs text-slate-500">Set the day, start and end time, and class details.</p>
               </div>
-              <button onClick={() => setShowAddModal(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
+              <button onClick={() => { setShowAddModal(false); setEditingSlotId(null); }} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -137,7 +153,7 @@ export const TimetableSchedulePage: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 09:00 - 09:45 AM"
+                    placeholder="e.g. 09:00 AM - 09:45 AM"
                     value={form.timeSlot}
                     onChange={(e) => setForm({ ...form, timeSlot: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
@@ -196,11 +212,11 @@ export const TimetableSchedulePage: React.FC = () => {
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <PillButton type="button" variant="outline" size="sm" onClick={() => setShowAddModal(false)}>
+                  <PillButton type="button" variant="outline" size="sm" onClick={() => { setShowAddModal(false); setEditingSlotId(null); }}>
                   Cancel
                 </PillButton>
                 <PillButton type="submit" variant="green" size="sm" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Save Period'}
+                  {submitting ? 'Saving...' : editingSlotId ? 'Save Changes' : 'Save Period'}
                 </PillButton>
               </div>
             </form>
@@ -261,7 +277,7 @@ export const TimetableSchedulePage: React.FC = () => {
           <Clock className="w-10 h-10 text-slate-300 mx-auto" />
           <p className="text-sm font-bold text-slate-800">No scheduled periods found.</p>
           <p className="text-xs text-slate-400">
-            {isTeacherOrAdmin
+            {canManageSchedule
               ? "Click 'Schedule Period' to allocate lecture hours."
               : "Faculty schedules will show here once configured."}
           </p>
@@ -290,6 +306,7 @@ export const TimetableSchedulePage: React.FC = () => {
                 </span>
                 <span className="font-bold text-emerald-700">{slot.teacherName}</span>
               </div>
+              {canManageSchedule && <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => editSlot(slot)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:border-emerald-300 hover:text-emerald-700">Edit Period</button><button type="button" onClick={() => deleteSlot(slot)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50">Delete</button></div>}
             </ElevatedCard>
           ))}
         </div>

@@ -12,7 +12,6 @@ import {
   Building2,
   Clock,
   ArrowRight,
-  Database,
   Trash2,
   UserCheck,
   PlusCircle,
@@ -423,7 +422,7 @@ export const TeacherAllocationPage: React.FC = () => {
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
-                <Database className="w-3 h-3 text-emerald-600" /> Active
+                <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Ready
               </span>
             </div>
 
@@ -871,10 +870,10 @@ export const TeacherAllocationPage: React.FC = () => {
           {/* Quick Stats / Info Card */}
           <ElevatedCard hoverable={false} className="p-5 space-y-3 text-xs bg-slate-50 border border-slate-200">
             <div className="flex items-center gap-2 text-emerald-700 font-bold">
-              <Database className="w-4 h-4" /> Live Allocation Sync
+              <Users className="w-4 h-4" /> Allocation Overview
             </div>
             <p className="text-slate-600 text-[11px]">
-              Confirming an allocation tags the selected faculty member with that class and section in MongoDB, enabling attendance marking, coursework posting, and student leave routing.
+              Faculty assignments connect each class and section with the staff member responsible for attendance, coursework, and student requests.
             </p>
             <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-500">
               <span>{isPrincipalOrAdmin ? 'Total Institution Allocations:' : 'My Active Allocations:'}</span>

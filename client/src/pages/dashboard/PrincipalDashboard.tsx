@@ -221,39 +221,12 @@ export const PrincipalDashboard: React.FC = () => {
       </div>
 
       {/* Executive Financial & Exam Summary Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fee Collected (INR)</p>
-            <p className="text-xl font-black text-emerald-700 mt-0.5">₹{(stats.totalFeeCollected || 0).toLocaleString('en-IN')}</p>
-          </div>
-          <IndianRupee className="w-5 h-5 text-emerald-600" />
-        </div>
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Fee Dues</p>
-            <p className="text-xl font-black text-amber-600 mt-0.5">₹{(stats.pendingFeeDues || 0).toLocaleString('en-IN')}</p>
-          </div>
-          <IndianRupee className="w-5 h-5 text-amber-500" />
-        </div>
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Exam Pass / Avg</p>
-            <p className="text-xl font-black text-blue-700 mt-0.5">
-              {stats.examPassRate || 0}% <span className="text-xs font-bold text-slate-500">({stats.averageExamPercentage || 0}% avg)</span>
-            </p>
-          </div>
-          <FileSearch className="w-5 h-5 text-blue-600" />
-        </div>
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Hostel Residents</p>
-            <p className="text-xl font-black text-slate-800 mt-0.5">{stats.activeHostelResidents || 0} Active</p>
-          </div>
-          <Home className="w-5 h-5 text-indigo-600" />
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <AnimatedKpiContainer title="Fee Collected" textValue={`INR ${(stats.totalFeeCollected || 0).toLocaleString('en-IN')}`} icon={<IndianRupee className="w-6 h-6" />} subtitle="Received this academic year" badgeText="Collections" theme="emerald" delayIndex={0} />
+        <AnimatedKpiContainer title="Pending Fee Dues" textValue={`INR ${(stats.pendingFeeDues || 0).toLocaleString('en-IN')}`} icon={<IndianRupee className="w-6 h-6" />} subtitle="Outstanding balance" badgeText="Receivables" theme="amber" delayIndex={1} />
+        <AnimatedKpiContainer title="Exam Pass Rate" textValue={`${stats.examPassRate || 0}%`} icon={<FileSearch className="w-6 h-6" />} subtitle={`${stats.averageExamPercentage || 0}% average score`} badgeText="Results" theme="blue" delayIndex={2} />
+        <AnimatedKpiContainer title="Hostel Residents" numericValue={stats.activeHostelResidents || 0} icon={<Home className="w-6 h-6" />} subtitle="Active residential students" badgeText="Hostel" theme="indigo" delayIndex={3} />
       </div>
-
       {/* Charts & Pending Leave Approvals */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <ElevatedCard

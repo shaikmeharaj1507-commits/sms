@@ -107,6 +107,7 @@ const institutionRoutes = require('./routes/institutionRoutes');
 const planRoutes = require('./routes/planRoutes');
 const platformNoticeRoutes = require('./routes/platformNoticeRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
+const sopRoutes = require('./routes/sopRoutes');
 
 // API Routes Base Endpoint
 app.get('/api/v1', (req, res) => {
@@ -122,6 +123,7 @@ const routeMounts = [
   ['/plans', planRoutes],
   ['/platform-notices', platformNoticeRoutes],
   ['/super-admin', superAdminRoutes],
+  ['/sop', sopRoutes],
   ['/auth', authRoutes],
   ['/students', studentRoutes],
   ['/teachers', teacherRoutes],

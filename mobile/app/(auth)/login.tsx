@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -11,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, Link } from 'expo-router';
-import { Building2, CheckSquare, KeyRound, Lock, Mail, ShieldCheck, Square } from 'lucide-react-native';
+import { CheckSquare, KeyRound, Lock, Mail, ShieldCheck, Square } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { useToast } from '../../src/context/ToastContext';
 import { PillButton } from '../../src/components/ui/PillButton';
@@ -70,7 +71,7 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.brandBlock}>
             <View style={styles.logoBox}>
-              <Building2 size={30} color="#FFFFFF" />
+              <Image source={require('../../assets/icon.png')} style={styles.logoImage} resizeMode="contain" />
             </View>
             <Text style={styles.brandTitle}>Edu Sync AI</Text>
             <Text style={styles.brandSub}>School & College Management System</Text>
@@ -220,6 +221,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
   },
+  logoImage: { width: 46, height: 46, borderRadius: 14, backgroundColor: '#FFFFFF' },
   brandTitle: { fontSize: 24, fontWeight: '900', color: Colors.textPrimary, letterSpacing: -0.4 },
   brandSub: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary, marginTop: 2 },
   card: {

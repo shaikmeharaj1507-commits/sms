@@ -11,6 +11,7 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { LandingShowcasePage } from './pages/landing/LandingShowcasePage';
 import { ProfilePage } from './pages/profile/ProfilePage';
+import { SopPage } from './pages/sop/SopPage';
 
 // Module 2: Dashboard Views (All 9 Roles)
 import { SuperAdminDashboard } from './pages/dashboard/SuperAdminDashboard';
@@ -215,6 +216,7 @@ export const AppContent: React.FC = () => {
 
       {/* User Profile & Security */}
       <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+      <Route path="/sop" element={<ProtectedRoute><SopPage /></ProtectedRoute>} />
 
       {/* Role Dashboards (9 distinct role-specific views) */}
       <Route path="/dashboard/super-admin" element={<ProtectedRoute><SuperAdminDashboard /></ProtectedRoute>} />

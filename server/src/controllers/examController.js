@@ -151,7 +151,13 @@ exports.getExamResults = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'You are not authorized to view exam results.' });
     }
     if (examTerm && examTerm !== 'ALL') query.examTerm = examTerm;
-    if (gradeClass && gradeClass !== 'ALL' && ADMIN_ROLES.includes(req.user?.role)) query.gradeClass = gradeClass;
+    if (gradeClass && gradeClass !== 'ALL' && ADMIN_ROLES.includes(req.user?.role)) {
+      const separator = String(gradeClass).lastIndexOf('-');
+      const grade = separator > 0 ? String(gradeClass).slice(0, separator).trim() : '';
+      const section = separator > 0 ? String(gradeClass).slice(separator + 1).trim() : '';
+      if (grade && section) query.$and = [...(query.$and || []), { $or: [{ gradeClass }, { gradeClass: grade, section }] }];
+      else query.gradeClass = gradeClass;
+    }
 
     const results = await ExamResult.find(query).sort({ percentage: -1, createdAt: -1 });
     const ranked = results.map((r, idx) => ({
@@ -178,6 +184,10 @@ exports.createExamResult = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'The selected class does not match the enrolled student.' });
     }
     if (!await teacherHasClass(req, student.gradeClass)) return res.status(403).json({ success: false, message: 'You may only record results for your assigned classes.' });
+    const normalizedTerm = String(examTerm || '').trim();
+    if (!normalizedTerm) return res.status(400).json({ success: false, message: 'Examination term is required.' });
+    const existingResult = await ExamResult.findOne({ examTerm: normalizedTerm, rollNo: String(rollNo).trim() }).select('_id');
+    if (existingResult) return res.status(409).json({ success: false, message: 'A result for this student and examination already exists in this institution.' });
 
     const math = Number(marks?.math ?? 0);
     const science = Number(marks?.science ?? 0);
@@ -195,11 +205,12 @@ exports.createExamResult = async (req, res, next) => {
     const status = percentage >= 75 ? 'Passed with Distinction' : percentage >= 40 ? 'Passed' : 'Needs Improvement';
 
     const result = await ExamResult.create({
-      examTerm: (examTerm || '').trim(),
+      examTerm: normalizedTerm,
       rollNo: rollNo.trim(),
       studentName: student.name,
       studentEmail: student.email || String(studentEmail || '').toLowerCase(),
       gradeClass: student.gradeClass || '',
+      section: student.section || '',
       marks: { math, science, english, social, cs },
       total,
       max,

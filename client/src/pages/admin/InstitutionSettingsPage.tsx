@@ -181,7 +181,11 @@ export const InstitutionSettingsPage: React.FC = () => {
     setErrorMsg(null);
     try {
       const dataUrl = await compressLogoFileToDataUrl(file);
-      setSettings((prev) => ({ ...prev, logo: dataUrl }));
+      const response = await API.put('/admin/settings', { logo: dataUrl });
+      setSettings((prev) => ({ ...prev, logo: response.data?.data?.logo || dataUrl }));
+      if (response.data?.branding) updateInstitutionBranding(response.data.branding);
+      window.dispatchEvent(new CustomEvent('eduos_institution_settings_updated', { detail: { logo: response.data?.data?.logo || dataUrl } }));
+      triggerToast('School logo uploaded and saved.');
     } catch (err: any) {
       setErrorMsg(err.message || 'Unable to load logo image.');
     }

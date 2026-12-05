@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import API from '../../src/services/api';
 import { useAuth } from '../../src/context/AuthContext';
@@ -112,6 +112,7 @@ export default function RegisterScreen() {
 
   return (
     <ScreenShell title="Create Account" subtitle="Real-Time Cloud Registration" showBack>
+      <View style={styles.brandBlock}><Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="contain" /><Text style={styles.brandTitle}>Edu Sync AI</Text><Text style={styles.brandSub}>School &amp; College Management System</Text></View>
       <ElevatedCard title="Account Details" subtitle="All accounts persist in MongoDB Atlas">
         <View style={styles.gap}>
           <FormField
@@ -204,6 +205,10 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  brandBlock: { alignItems: 'center', marginBottom: 16 },
+  logo: { width: 62, height: 62, borderRadius: 18, marginBottom: 8, backgroundColor: Colors.surface },
+  brandTitle: { fontSize: 20, fontWeight: '900', color: Colors.textPrimary },
+  brandSub: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary, marginTop: 2 },
   gap: { gap: 12 },
   roleHeading: { fontSize: 12, fontWeight: '700', color: Colors.textPrimary, marginTop: 4 },
   roleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

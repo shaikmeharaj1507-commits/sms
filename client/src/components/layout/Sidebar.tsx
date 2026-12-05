@@ -8,6 +8,7 @@ import {
   Users,
   GraduationCap,
   BookOpen,
+  BookOpenCheck,
   Calendar,
   CheckSquare,
   FileText,
@@ -240,6 +241,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
 
   const navItems = [
     { label: 'Dashboard', path: getDashboardPath(), icon: LayoutDashboard, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
+    { label: 'School SOP & Rules', path: '/sop', icon: BookOpenCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
     { label: 'Students', path: '/students', icon: Users, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
@@ -294,6 +296,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
 
   const institutionAdminNavItems = [
     { label: 'Dashboard', path: '/dashboard/admin', icon: LayoutDashboard },
+    { label: 'School SOP & Rules', path: '/sop', icon: BookOpenCheck },
     { label: 'Student Management', path: '/admin/students', icon: Users },
     { label: 'Faculty & Staff', path: '/admin/faculty', icon: GraduationCap },
     { label: 'Academic Management', path: '/admin/academics', icon: BookOpen },

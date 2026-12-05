@@ -26,6 +26,7 @@ const examResultSchema = new mongoose.Schema({
     required: true,
     default: '',
   },
+  section: { type: String, default: '' },
   marks: {
     math: { type: Number, default: 0 },
     science: { type: Number, default: 0 },
