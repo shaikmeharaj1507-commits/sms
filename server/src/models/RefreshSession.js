@@ -5,6 +5,9 @@ const refreshSessionSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   institutionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Institution', default: null, index: true },
   refreshTokenHash: { type: String, required: true, select: false },
+  previousRefreshTokenHash: { type: String, default: null, select: false },
+  rotatedAt: { type: Date, default: null },
+  rememberSession: { type: Boolean, default: true },
   expiresAt: { type: Date, required: true, expires: 0 },
   revokedAt: { type: Date, default: null },
 }, { timestamps: true });

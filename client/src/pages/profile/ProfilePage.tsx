@@ -95,12 +95,6 @@ export const ProfilePage: React.FC = () => {
 
       setProfileSuccess('Profile details saved successfully!');
       updateUser({ name, phone });
-      // Update local storage user
-      const stored = localStorage.getItem('user');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        localStorage.setItem('user', JSON.stringify({ ...parsed, name, phone }));
-      }
     } catch (err: any) {
       setProfileError(err.response?.data?.message || 'Failed to update profile details.');
     } finally {

@@ -35,7 +35,7 @@ interface AuthContextType {
   academicYear: string;
   isAuthenticated: boolean;
   loading: boolean;
-  login: (email: string, password: string, portal?: 'PARENT') => Promise<User>;
+  login: (email: string, password: string, portal?: 'PARENT', rememberSession?: boolean) => Promise<User>;
   registerUser: (data: RegisterPayload) => Promise<RegisterResult>;
   updateUser: (updatedFields: Partial<User>) => Promise<void>;
   setStudentTypeMode: (type: StudentType) => Promise<void>;
@@ -148,6 +148,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           try {
             const meRes = await API.get('/auth/me');
             const freshUser = meRes.data?.user as User | undefined;
+            const latestToken = await getSecureItem(TOKEN_KEY);
+            if (mounted && latestToken) {
+              setToken(latestToken);
+            }
             if (mounted && freshUser) {
               if (WEB_ONLY_ROLES.includes(freshUser.role)) {
                 await clearSession();
@@ -183,8 +187,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [clearSession, syncInstitutionBranding, syncStudentResidency]);
 
-  const login = async (email: string, password: string, portal?: 'PARENT'): Promise<User> => {
-    const res = await API.post('/auth/login', { email, password, portal });
+  const login = async (
+    email: string,
+    password: string,
+    portal?: 'PARENT',
+    rememberSession = true
+  ): Promise<User> => {
+    const res = await API.post('/auth/login', { email, password, portal, rememberSession });
     const loggedUser: User = res.data.user;
 
     if (WEB_ONLY_ROLES.includes(loggedUser.role)) {
@@ -198,7 +207,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const refreshToken: string = res.data.refreshToken;
 
     await setSecureItem(TOKEN_KEY, accessToken);
-    if (refreshToken) await setSecureItem(REFRESH_TOKEN_KEY, refreshToken);
+    if (rememberSession && refreshToken) {
+      await setSecureItem(REFRESH_TOKEN_KEY, refreshToken);
+    } else {
+      await deleteSecureItem(REFRESH_TOKEN_KEY);
+    }
     await setSecureItem(USER_KEY, JSON.stringify(loggedUser));
 
     setToken(accessToken);

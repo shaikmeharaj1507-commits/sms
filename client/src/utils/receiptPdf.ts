@@ -28,11 +28,11 @@ export interface ReceiptData {
 
 export function getActiveInstitutionBranding(): InstitutionBranding {
   try {
-    const raw = localStorage.getItem('institution_branding');
+    const raw = localStorage.getItem('institution_branding') || sessionStorage.getItem('institution_branding');
     if (raw) {
       return JSON.parse(raw) as InstitutionBranding;
     }
-    const rawUser = localStorage.getItem('user');
+    const rawUser = localStorage.getItem('user') || sessionStorage.getItem('user');
     if (rawUser) {
       const parsedUser = JSON.parse(rawUser);
       if (parsedUser?.institution) return parsedUser.institution as InstitutionBranding;

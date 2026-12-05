@@ -3,10 +3,12 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Mail, Lock, ArrowRight, ArrowLeft, ShieldCheck, KeyRound } from 'lucide-react';
 import { PillButton } from '../../components/ui/PillButton';
+import { isRememberSessionEnabled, readSessionJson } from '../../services/api';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberSession, setRememberSession] = useState<boolean>(() => isRememberSessionEnabled());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -19,11 +21,10 @@ export const LoginPage: React.FC = () => {
     setError('');
 
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), password, undefined, rememberSession);
 
       // Check current stored user role after login
-      const storedUser = localStorage.getItem('user');
-      const userObj = storedUser ? JSON.parse(storedUser) : null;
+      const userObj = readSessionJson<{ role?: string }>('user');
       const role = userObj?.role || 'INSTITUTION_ADMIN';
 
       switch (role) {
@@ -43,7 +44,7 @@ export const LoginPage: React.FC = () => {
       if (serverMsg) {
         setError(serverMsg);
       } else if (!err.response) {
-        setError('Cannot connect to backend server. Please verify the server is running on port 5000.');
+        setError('Unable to reach the authentication server. Please check your connection and try again.');
       } else {
         setError('Invalid credentials. Please verify your email and password.');
       }
@@ -124,8 +125,13 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between text-xs pt-1">
-              <label className="flex items-center gap-2 cursor-pointer text-slate-600">
-                <input type="checkbox" defaultChecked className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+              <label className="flex items-center gap-2 cursor-pointer text-slate-600 select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberSession}
+                  onChange={(e) => setRememberSession(e.target.checked)}
+                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
                 <span>Remember session</span>
               </label>
               <a href="/forgot-password" className="font-bold text-blue-600 hover:text-blue-700">Forgot Password?</a>

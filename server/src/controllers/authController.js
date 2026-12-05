@@ -16,20 +16,24 @@ const connectDB = require('../config/db');
 const { getAccessSecret, getRefreshSecret } = require('../config/jwt');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
-const generateTokens = (id, role, sessionId = crypto.randomUUID()) => {
+const generateTokens = (id, role, sessionId = crypto.randomUUID(), rememberSession = true) => {
   const accessToken = jwt.sign(
-    { id, role, sid: sessionId },
+    { id, role, sid: sessionId, jti: crypto.randomUUID() },
     getAccessSecret(),
-    { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m' }
+    { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '1h' }
   );
+
+  const refreshExpiresIn = rememberSession
+    ? (process.env.JWT_REFRESH_EXPIRES_IN || '30d')
+    : '1d';
 
   const refreshToken = jwt.sign(
-    { id, role, sid: sessionId },
+    { id, role, sid: sessionId, jti: crypto.randomUUID() },
     getRefreshSecret(),
-    { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d' }
+    { expiresIn: refreshExpiresIn }
   );
 
-  return { accessToken, refreshToken, sessionId };
+  return { accessToken, refreshToken, sessionId, rememberSession };
 };
 
 const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');
@@ -38,14 +42,14 @@ const getRefreshCookie = (req) => {
   const cookie = String(req.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith('eduos_refresh_token='));
   return cookie ? decodeURIComponent(cookie.slice('eduos_refresh_token='.length)) : '';
 };
-const setRefreshCookie = (req, res, token, expiresAt) => {
+const setRefreshCookie = (req, res, token, expiresAt, rememberSession = true) => {
   if (!isWebClient(req)) return;
   res.cookie('eduos_refresh_token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     path: '/',
-    expires: expiresAt,
+    ...(rememberSession && expiresAt ? { expires: expiresAt } : {}),
   });
 };
 const clearRefreshCookie = (res) => res.clearCookie('eduos_refresh_token', {
@@ -54,8 +58,8 @@ const clearRefreshCookie = (res) => res.clearCookie('eduos_refresh_token', {
   sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
   path: '/',
 });
-const createSessionTokens = async (user, role) => {
-  const tokens = generateTokens(user._id, role);
+const createSessionTokens = async (user, role, rememberSession = true) => {
+  const tokens = generateTokens(user._id, role, crypto.randomUUID(), rememberSession);
   const decoded = jwt.decode(tokens.refreshToken);
   const expiresAt = new Date(decoded.exp * 1000);
   await RefreshSession.create({
@@ -63,15 +67,18 @@ const createSessionTokens = async (user, role) => {
     userId: user._id,
     institutionId: user.institutionId || null,
     refreshTokenHash: tokenHash(tokens.refreshToken),
+    rememberSession: Boolean(rememberSession),
     expiresAt,
   });
   return { ...tokens, expiresAt };
 };
 const sendTokens = (req, res, tokens) => {
-  setRefreshCookie(req, res, tokens.refreshToken, tokens.expiresAt);
+  setRefreshCookie(req, res, tokens.refreshToken, tokens.expiresAt, tokens.rememberSession !== false);
   return {
     token: tokens.accessToken,
-    ...(!isWebClient(req) ? { refreshToken: tokens.refreshToken } : {}),
+    // Always include refreshToken alongside HttpOnly cookie so cross-origin web deployments
+    // (e.g. Vercel -> Render) remain persistent even when browsers block third-party cookies.
+    refreshToken: tokens.refreshToken,
   };
 };
 
@@ -465,7 +472,8 @@ exports.login = async (req, res, next) => {
     const isReady = await checkDbConnection(res);
     if (!isReady) return;
 
-    const { email, password } = req.body;
+    const { email, password, rememberSession } = req.body;
+    const persistSession = rememberSession !== false;
 
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Please provide both email and password.' });
@@ -558,7 +566,7 @@ exports.login = async (req, res, next) => {
       }
     }
 
-    const tokens = await createSessionTokens(user, effectiveRole);
+    const tokens = await createSessionTokens(user, effectiveRole, persistSession);
 
     return res.status(200).json({
       success: true,
@@ -588,6 +596,9 @@ exports.login = async (req, res, next) => {
 
 exports.refreshToken = async (req, res, next) => {
   try {
+    const isReady = await checkDbConnection(res);
+    if (!isReady) return;
+
     const refreshToken = req.body.refreshToken || getRefreshCookie(req);
     if (!refreshToken) {
       return res.status(400).json({ success: false, message: 'Refresh token is required' });
@@ -626,21 +637,48 @@ exports.refreshToken = async (req, res, next) => {
       userId: user._id,
       revokedAt: null,
       expiresAt: { $gt: new Date() },
-    }).select('+refreshTokenHash');
+    }).select('+refreshTokenHash +previousRefreshTokenHash');
     if (!session) return res.status(401).json({ success: false, message: 'Refresh session is invalid or expired.' });
+
     const presentedHash = tokenHash(refreshToken);
-    if (presentedHash !== session.refreshTokenHash) {
+    const isCurrentToken = presentedHash === session.refreshTokenHash;
+    const isWithinRotationGrace =
+      Boolean(session.previousRefreshTokenHash) &&
+      presentedHash === session.previousRefreshTokenHash &&
+      Boolean(session.rotatedAt) &&
+      Date.now() - new Date(session.rotatedAt).getTime() < 30_000;
+
+    if (!isCurrentToken && !isWithinRotationGrace) {
       return res.status(401).json({ success: false, message: 'Refresh token is invalid or has already been rotated.' });
     }
 
-    const tokens = generateTokens(user._id, user.role, session.sessionId);
+    const rememberSession = session.rememberSession !== false;
+    const tokens = generateTokens(user._id, user.role, session.sessionId, rememberSession);
     const refreshedToken = jwt.decode(tokens.refreshToken);
     const expiresAt = new Date(refreshedToken.exp * 1000);
     const rotation = await RefreshSession.updateOne(
-      { _id: session._id, refreshTokenHash: presentedHash, revokedAt: null },
-      { $set: { refreshTokenHash: tokenHash(tokens.refreshToken), expiresAt } }
+      {
+        _id: session._id,
+        revokedAt: null,
+        $or: [
+          { refreshTokenHash: presentedHash },
+          { previousRefreshTokenHash: presentedHash },
+        ],
+      },
+      {
+        $set: {
+          previousRefreshTokenHash: isCurrentToken
+            ? session.refreshTokenHash
+            : session.previousRefreshTokenHash,
+          refreshTokenHash: tokenHash(tokens.refreshToken),
+          rotatedAt: isCurrentToken ? new Date() : session.rotatedAt,
+          expiresAt,
+        },
+      }
     );
-    if (rotation.modifiedCount !== 1) return res.status(401).json({ success: false, message: 'Refresh session has already been rotated.' });
+    if (rotation.modifiedCount !== 1) {
+      return res.status(401).json({ success: false, message: 'Refresh session has already been rotated.' });
+    }
     const authTokens = { ...tokens, expiresAt };
     res.status(200).json({
       success: true,

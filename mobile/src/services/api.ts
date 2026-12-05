@@ -152,7 +152,7 @@ API.interceptors.response.use(
         if (!refreshToken) {
           throw new Error('No refresh token available');
         }
-        const res = await axios.post(`${activeBaseUrl}/auth/refresh-token`, { refreshToken }, { timeout: 20000 });
+        const res = await axios.post(`${activeBaseUrl}/auth/refresh-token`, { refreshToken }, { timeout: 30000 });
         const newToken = res.data?.token;
         const newRefresh = res.data?.refreshToken;
         if (!newToken) {
@@ -169,10 +169,15 @@ API.interceptors.response.use(
         return API(originalRequest);
       } catch (refreshErr) {
         flushRefreshQueue(refreshErr, null);
-        await deleteSecureItem(TOKEN_KEY);
-        await deleteSecureItem(REFRESH_TOKEN_KEY);
-        await deleteSecureItem(USER_KEY);
-        notifySessionExpired();
+        const status = (refreshErr as AxiosError)?.response?.status;
+        const isMissingRefresh =
+          refreshErr instanceof Error && refreshErr.message === 'No refresh token available';
+        if (isMissingRefresh || status === 400 || status === 401 || status === 403) {
+          await deleteSecureItem(TOKEN_KEY);
+          await deleteSecureItem(REFRESH_TOKEN_KEY);
+          await deleteSecureItem(USER_KEY);
+          notifySessionExpired();
+        }
         return Promise.reject(refreshErr);
       } finally {
         isRefreshing = false;

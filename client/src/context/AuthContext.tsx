@@ -1,6 +1,17 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { InstitutionBranding, User, UserRole } from '../types';
-import API, { apiBaseURL, refreshWebSession, setAccessToken } from '../services/api';
+import API, {
+  apiBaseURL,
+  clearWebSessionStorage,
+  getStoredRefreshToken,
+  isRememberSessionEnabled,
+  persistRefreshToken,
+  persistSessionJson,
+  readSessionJson,
+  refreshWebSession,
+  setAccessToken,
+  setRememberSessionPreference,
+} from '../services/api';
 
 interface RegisterPayload {
   name: string;
@@ -29,7 +40,7 @@ interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   loading: boolean;
-  login: (email: string, password: string, portal?: string) => Promise<void>;
+  login: (email: string, password: string, portal?: string, rememberSession?: boolean) => Promise<void>;
   registerUser: (data: RegisterPayload) => Promise<RegisterResult>;
   updateUser: (updatedFields: Partial<User>) => void;
   updateInstitutionBranding: (branding: Partial<InstitutionBranding>) => void;
@@ -40,62 +51,74 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(() => {
-    const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
+  const [user, setUser] = useState<User | null>(() => readSessionJson<User>('user'));
   const [institution, setInstitution] = useState<InstitutionBranding | null>(() => {
-    const saved = localStorage.getItem('institution_branding');
-    if (saved) return JSON.parse(saved);
-    const savedUser = localStorage.getItem('user');
-    const parsedUser = savedUser ? JSON.parse(savedUser) : null;
-    return parsedUser?.institution || null;
+    const saved = readSessionJson<InstitutionBranding>('institution_branding');
+    if (saved) return saved;
+    const savedUser = readSessionJson<User>('user');
+    return savedUser?.institution || null;
   });
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const rememberRef = useRef<boolean>(isRememberSessionEnabled());
 
-  const persistBranding = (branding: InstitutionBranding | null | undefined) => {
+  const persistBranding = useCallback((branding: InstitutionBranding | null | undefined, remember?: boolean) => {
     if (branding) {
       setInstitution(branding);
-      localStorage.setItem('institution_branding', JSON.stringify(branding));
+      persistSessionJson('institution_branding', branding, remember ?? rememberRef.current);
     } else {
       setInstitution(null);
-      localStorage.removeItem('institution_branding');
+      persistSessionJson('institution_branding', null, remember ?? rememberRef.current);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    const checkAuth = async () => {
-      if (token) {
-        try {
-          const res = await API.get('/auth/me');
-          setUser(res.data.user);
-          localStorage.setItem('user', JSON.stringify(res.data.user));
-          persistBranding(res.data.institution || res.data.user?.institution || null);
-        } catch (error) {
-          await logout();
-        }
-      } else {
-        try {
-          const refreshedToken = await refreshWebSession();
-          setToken(refreshedToken);
-          const res = await API.get('/auth/me');
-          setUser(res.data.user);
-          localStorage.setItem('user', JSON.stringify(res.data.user));
-          persistBranding(res.data.institution || res.data.user?.institution || null);
-        } catch {
-          setAccessToken(null);
+    let mounted = true;
+    const bootstrapAuth = async () => {
+      try {
+        const refreshedToken = await refreshWebSession();
+        if (!mounted) return;
+        setToken(refreshedToken);
+        const res = await API.get('/auth/me');
+        if (!mounted) return;
+        const freshUser = res.data.user;
+        const usePersistent = Boolean(localStorage.getItem('refreshToken') || localStorage.getItem('user')) || rememberRef.current;
+        rememberRef.current = usePersistent;
+        setUser(freshUser);
+        persistSessionJson('user', freshUser, usePersistent);
+        persistBranding(res.data.institution || freshUser?.institution || null, usePersistent);
+      } catch (err: any) {
+        if (!mounted) return;
+        const status = err?.response?.status;
+        // Only invalidate persisted session on explicit auth denial (400/401/403),
+        // not on transient Render cold-start timeouts or offline network errors.
+        if (status === 400 || status === 401 || status === 403 || !getStoredRefreshToken()) {
+          clearWebSessionStorage();
           setUser(null);
-          localStorage.removeItem('token');
-          localStorage.removeItem('refreshToken');
-          localStorage.removeItem('user');
-          localStorage.removeItem('institution_branding');
+          setToken(null);
+          persistBranding(null);
         }
+      } finally {
+        if (mounted) setLoading(false);
       }
-      setLoading(false);
     };
-    checkAuth();
-  }, [token]);
+    void bootstrapAuth();
+
+    const onStorageSync = (e: StorageEvent) => {
+      if (e.key === 'user' && !e.newValue && !sessionStorage.getItem('user')) {
+        setAccessToken(null);
+        setUser(null);
+        setToken(null);
+        setInstitution(null);
+      }
+    };
+    window.addEventListener('storage', onStorageSync);
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('storage', onStorageSync);
+    };
+  }, [persistBranding]);
 
   useEffect(() => {
     const onSettingsUpdated = (e: any) => {
@@ -121,23 +144,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     window.addEventListener('eduos_institution_settings_updated', onSettingsUpdated);
     return () => window.removeEventListener('eduos_institution_settings_updated', onSettingsUpdated);
-  }, [institution]);
+  }, [institution, persistBranding]);
 
   const refreshInstitutionProfile = useCallback(async () => {
-    if (!token) return;
     try {
       const res = await API.get('/auth/me');
       if (res.data?.user) {
         setUser(res.data.user);
-        localStorage.setItem('user', JSON.stringify(res.data.user));
+        persistSessionJson('user', res.data.user, rememberRef.current);
       }
       if (res.data?.institution || res.data?.user?.institution) {
-        persistBranding(res.data.institution || res.data.user?.institution || null);
+        persistBranding(res.data.institution || res.data.user?.institution || null, rememberRef.current);
       }
     } catch {
       // Ignore silent refresh error
     }
-  }, [token]);
+  }, [persistBranding]);
 
   useEffect(() => {
     if (!token || !user || user.role === 'SUPER_ADMIN') return;
@@ -163,20 +185,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [token, user?.institutionId, user?.role, refreshInstitutionProfile]);
 
-  const login = async (email: string, password: string, portal?: string) => {
+  const login = async (email: string, password: string, portal?: string, rememberSession = true) => {
     localStorage.removeItem('super_admin_institution_id');
-    const res = await API.post('/auth/login', { email, password, portal });
+    rememberRef.current = rememberSession;
+    setRememberSessionPreference(rememberSession);
+
+    const res = await API.post('/auth/login', { email, password, portal, rememberSession });
     const loggedUser = res.data.user;
     const branding = res.data.institution || loggedUser?.institution || null;
 
+    setAccessToken(res.data.token);
     setToken(res.data.token);
     setUser(loggedUser);
-    persistBranding(branding);
-
-    setAccessToken(res.data.token);
+    persistRefreshToken(res.data.refreshToken, rememberSession);
+    persistSessionJson('user', loggedUser, rememberSession);
+    persistBranding(branding, rememberSession);
     localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
-    localStorage.setItem('user', JSON.stringify(loggedUser));
   };
 
   const registerUser = async (data: RegisterPayload): Promise<RegisterResult> => {
@@ -192,15 +216,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const registeredUser = res.data.user;
     const branding = res.data.institution || registeredUser?.institution || null;
-
-    setToken(res.data.token);
-    setUser(registeredUser);
-    persistBranding(branding);
+    rememberRef.current = true;
+    setRememberSessionPreference(true);
 
     setAccessToken(res.data.token);
+    setToken(res.data.token);
+    setUser(registeredUser);
+    persistRefreshToken(res.data.refreshToken, true);
+    persistSessionJson('user', registeredUser, true);
+    persistBranding(branding, true);
     localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
-    localStorage.setItem('user', JSON.stringify(registeredUser));
     return { pendingActivation: false, message: res.data?.message };
   };
 
@@ -208,7 +233,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser((prev) => {
       if (!prev) return null;
       const updated = { ...prev, ...updatedFields };
-      localStorage.setItem('user', JSON.stringify(updated));
+      persistSessionJson('user', updated, rememberRef.current);
       return updated;
     });
   };
@@ -228,14 +253,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         headers: { Authorization: `Bearer ${currentToken}` },
       }).catch(() => undefined);
     }
-    setAccessToken(null);
+    clearWebSessionStorage();
     setUser(null);
     setToken(null);
-    persistBranding(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    localStorage.removeItem('super_admin_institution_id');
+    setInstitution(null);
   };
 
   return (

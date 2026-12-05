@@ -11,6 +11,11 @@ export function resolveApiBaseUrl(raw = import.meta.env.VITE_API_BASE_URL): stri
 
 export const apiBaseURL = resolveApiBaseUrl();
 
+const REMEMBER_SESSION_KEY = 'eduos_remember_session';
+const REFRESH_TOKEN_KEY = 'refreshToken';
+const USER_KEY = 'user';
+const BRANDING_KEY = 'institution_branding';
+
 let accessToken: string | null = null;
 let refreshPromise: Promise<string> | null = null;
 
@@ -25,16 +30,108 @@ export function setAccessToken(token: string | null) {
   }
 }
 
+export function isRememberSessionEnabled(): boolean {
+  if (typeof window === 'undefined') return true;
+  return localStorage.getItem(REMEMBER_SESSION_KEY) !== '0';
+}
+
+export function setRememberSessionPreference(remember: boolean) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(REMEMBER_SESSION_KEY, remember ? '1' : '0');
+}
+
+export function getStoredRefreshToken(): string {
+  if (typeof window === 'undefined') return '';
+  return localStorage.getItem(REFRESH_TOKEN_KEY) || sessionStorage.getItem(REFRESH_TOKEN_KEY) || '';
+}
+
+export function persistRefreshToken(refreshToken: string | null | undefined, remember?: boolean) {
+  if (typeof window === 'undefined') return;
+  if (!refreshToken) {
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    return;
+  }
+  const usePersistent = remember ?? (localStorage.getItem(REFRESH_TOKEN_KEY) ? true : isRememberSessionEnabled());
+  if (usePersistent) {
+    localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  } else {
+    sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+  }
+}
+
+export function readSessionJson<T = any>(key: string): T | null {
+  if (typeof window === 'undefined') return null;
+  const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function persistSessionJson(key: string, value: any, remember?: boolean) {
+  if (typeof window === 'undefined') return;
+  if (value === null || value === undefined) {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+    return;
+  }
+  const serialized = JSON.stringify(value);
+  const usePersistent = remember ?? (localStorage.getItem(USER_KEY) ? true : isRememberSessionEnabled());
+  if (usePersistent) {
+    localStorage.setItem(key, serialized);
+    sessionStorage.removeItem(key);
+  } else {
+    sessionStorage.setItem(key, serialized);
+    localStorage.removeItem(key);
+  }
+}
+
+export function clearWebSessionStorage() {
+  setAccessToken(null);
+  if (typeof window === 'undefined') return;
+  [
+    'token',
+    REFRESH_TOKEN_KEY,
+    USER_KEY,
+    BRANDING_KEY,
+    'super_admin_institution_id',
+  ].forEach((k) => {
+    localStorage.removeItem(k);
+    sessionStorage.removeItem(k);
+  });
+}
+
+function isAuthInvalidStatus(status?: number) {
+  return status === 400 || status === 401 || status === 403;
+}
+
 export function refreshWebSession(): Promise<string> {
   if (!refreshPromise) {
+    const storedRefreshToken = getStoredRefreshToken();
     const pending = axios
-      .post(`${apiBaseURL}/auth/refresh-token`, {}, {
-        withCredentials: true,
-        headers: { 'X-Client-Type': 'web' },
-      })
+      .post(
+        `${apiBaseURL}/auth/refresh-token`,
+        storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
+        {
+          withCredentials: true,
+          timeout: 30000,
+          headers: { 'X-Client-Type': 'web' },
+        }
+      )
       .then((res) => {
         if (!res.data?.token) throw new Error('Session refresh failed');
         setAccessToken(res.data.token);
+        if (res.data?.refreshToken) {
+          const hadPersistent = Boolean(localStorage.getItem(REFRESH_TOKEN_KEY) || localStorage.getItem(USER_KEY));
+          const hadSessionOnly = Boolean(sessionStorage.getItem(REFRESH_TOKEN_KEY) || sessionStorage.getItem(USER_KEY));
+          const usePersistent = hadPersistent ? true : hadSessionOnly ? false : isRememberSessionEnabled();
+          persistRefreshToken(res.data.refreshToken, usePersistent);
+        }
         return res.data.token as string;
       });
     refreshPromise = pending.then(
@@ -53,6 +150,7 @@ export function refreshWebSession(): Promise<string> {
 
 const API = axios.create({
   baseURL: apiBaseURL,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -67,13 +165,8 @@ API.interceptors.request.use(
     }
     config.headers['X-Client-Type'] = 'web';
     const selectedTenant = localStorage.getItem('super_admin_institution_id');
-    const storedUser = localStorage.getItem('user');
-    let storedRole = '';
-    try {
-      storedRole = String(storedUser ? JSON.parse(storedUser)?.role || '' : '').toUpperCase();
-    } catch {
-      storedRole = '';
-    }
+    const storedUser = readSessionJson<{ role?: string }>(USER_KEY);
+    const storedRole = String(storedUser?.role || '').toUpperCase();
     if (storedRole === 'SUPER_ADMIN' && selectedTenant && config.headers && !config.headers['X-Institution-Id']) {
       config.headers['X-Institution-Id'] = selectedTenant;
     }
@@ -104,21 +197,16 @@ API.interceptors.response.use(
         originalRequest.headers = originalRequest.headers || {};
         originalRequest.headers.Authorization = `Bearer ${nextToken}`;
         return API(originalRequest);
-      } catch {
-        setAccessToken(null);
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
-        localStorage.removeItem('institution_branding');
-        window.location.href = '/login';
+      } catch (refreshError: any) {
+        const status = refreshError?.response?.status;
+        if (isAuthInvalidStatus(status)) {
+          clearWebSessionStorage();
+          window.location.href = '/login';
+        }
       }
     }
     if (error.response?.status === 403 && error.response?.data?.code === 'INSTITUTION_SUSPENDED' && !isAuthRoute) {
-      setAccessToken(null);
-      localStorage.removeItem('token');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
-      localStorage.removeItem('institution_branding');
+      clearWebSessionStorage();
       window.location.href = '/login';
     }
     return Promise.reject(error);

@@ -12,18 +12,26 @@ import { Colors, Radii } from '../../theme/tokens';
 import type { StudentRecord } from '../../types';
 
 export const ParentRoleDashboard: React.FC = () => {
-  const { user, setStudentTypeMode } = useAuth();
+  const { user, setStudentTypeMode, refreshProfile } = useAuth();
   const router = useRouter();
+  const [checkingStatus, setCheckingStatus] = React.useState(false);
+  const [statusFeedback, setStatusFeedback] = React.useState<string>('');
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['parent-dashboard', user?._id],
+    refetchInterval: (query) => (query.state.data?.awaitingApproval ? 15000 : false),
     queryFn: async () => {
       const stuRes = await API.get('/students/me');
       const student: StudentRecord | null = stuRes.data?.student || null;
       const awaitingApproval = Boolean(stuRes.data?.awaitingApproval) || !student;
+      const parentApprovalStatus: 'PENDING' | 'APPROVED' | 'REJECTED' =
+        stuRes.data?.parentApprovalStatus || (awaitingApproval ? 'PENDING' : 'APPROVED');
+      const parentApprovalRemark: string = stuRes.data?.parentApprovalRemark || '';
       if (awaitingApproval || !student) {
         return {
           awaitingApproval: true,
+          parentApprovalStatus,
+          parentApprovalRemark,
           student: null,
           assignmentsCount: 0,
           submissionsCount: 0,
@@ -44,6 +52,8 @@ export const ParentRoleDashboard: React.FC = () => {
 
       return {
         awaitingApproval: false,
+        parentApprovalStatus: 'APPROVED' as const,
+        parentApprovalRemark: '',
         student,
         assignmentsCount:
           asgRes.status === 'fulfilled' ? (asgRes.value.data?.assignments || []).length : 0,
@@ -55,18 +65,62 @@ export const ParentRoleDashboard: React.FC = () => {
     },
   });
 
+  const handleCheckApprovalStatus = async () => {
+    setCheckingStatus(true);
+    try {
+      const result = await refetch();
+      const refreshed = result.data;
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (refreshed && !refreshed.awaitingApproval && refreshed.student) {
+        setStatusFeedback(`Approved and linked to ${refreshed.student.name}!`);
+        await refreshProfile();
+      } else if (refreshed?.parentApprovalStatus === 'REJECTED') {
+        setStatusFeedback(
+          `Checked at ${time}: Request was declined.${
+            refreshed.parentApprovalRemark ? ` Reason: ${refreshed.parentApprovalRemark}` : ''
+          }`
+        );
+      } else {
+        setStatusFeedback(`Checked at ${time}: Still awaiting Administrator approval.`);
+      }
+    } catch {
+      setStatusFeedback('Unable to check approval status right now. Please try again.');
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
   if (!isLoading && data?.awaitingApproval) {
+    const isRejected = data.parentApprovalStatus === 'REJECTED';
     return (
       <View style={styles.container}>
         <ElevatedCard
-          title="Parent Account Pending Approval"
-          subtitle="Child linking required by Administration"
+          title={isRejected ? 'Parent Access Request Declined' : 'Parent Account Pending Approval'}
+          subtitle={isRejected ? 'Contact school administration' : 'Child linking required by Administration'}
         >
           <Text style={styles.rowSub}>
-            Your parent account ({user?.email}) has not been linked to a student profile yet. Once
-            Administration approves and links your child&apos;s roll number on the Web Portal, their
-            attendance, homework, fee invoices, and teacher messages will appear automatically here.
+            {isRejected
+              ? `Your parent portal request (${user?.email}) was declined by Administration.${
+                  data.parentApprovalRemark ? ` Reason: "${data.parentApprovalRemark}".` : ''
+                } Please contact the school office for assistance.`
+              : `Your parent account (${user?.email}) has not been linked to a student profile yet. Once Administration approves and links your child's roll number, their attendance, homework, fee invoices, and teacher messages will unlock automatically here.`}
           </Text>
+          {statusFeedback ? (
+            <View style={{ marginTop: 10, padding: 10, borderRadius: Radii.md, backgroundColor: isRejected ? Colors.roseSoft : Colors.blueTint }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: isRejected ? Colors.roseBrand : Colors.blueDeep }}>
+                {statusFeedback}
+              </Text>
+            </View>
+          ) : null}
+          <View style={{ marginTop: 12 }}>
+            <PillButton
+              label={checkingStatus ? 'Checking Status...' : 'Check Approval Status'}
+              variant="green"
+              size="md"
+              loading={checkingStatus}
+              onPress={handleCheckApprovalStatus}
+            />
+          </View>
         </ElevatedCard>
       </View>
     );

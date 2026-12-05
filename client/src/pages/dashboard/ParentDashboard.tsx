@@ -28,13 +28,18 @@ import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const ParentDashboard: React.FC = () => {
-  const { user } = useAuth();
+  const { user, refreshInstitutionProfile } = useAuth();
   const navigate = useNavigate();
 
   const [studentData, setStudentData] = useState<any>(null);
   const [awaitingApproval, setAwaitingApproval] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState<'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
   const [approvalRemark, setApprovalRemark] = useState('');
+  const [checkingApproval, setCheckingApproval] = useState(false);
+  const [approvalCheckFeedback, setApprovalCheckFeedback] = useState<{
+    type: 'info' | 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [assignments, setAssignments] = useState<any[]>([]);
   const [notices, setNotices] = useState<any[]>([]);
   const [teacherMessages, setTeacherMessages] = useState<any[]>([]);
@@ -59,10 +64,12 @@ export const ParentDashboard: React.FC = () => {
   const initialLoadedRef = useRef(false);
   const isFetchingRef = useRef(false);
 
-  const fetchChildPortalData = async (silent = false) => {
-    if (isFetchingRef.current) return;
+  const fetchChildPortalData = async (silent = false, forceCheck = false) => {
+    if (isFetchingRef.current && !forceCheck) return;
     isFetchingRef.current = true;
-    if (!silent && !initialLoadedRef.current) {
+    if (forceCheck) {
+      setCheckingApproval(true);
+    } else if (!silent && !initialLoadedRef.current) {
       setLoading(true);
     }
 
@@ -70,12 +77,36 @@ export const ParentDashboard: React.FC = () => {
       // 1. Fetch authenticated parent's linked student profile via strict backend resolver
       const stuRes = await API.get('/students/me');
       const s = stuRes.data?.student || null;
+      const nextStatus: 'PENDING' | 'APPROVED' | 'REJECTED' =
+        stuRes.data?.parentApprovalStatus || (Boolean(stuRes.data?.awaitingApproval) || !s ? 'PENDING' : 'APPROVED');
+      const nextRemark = stuRes.data?.parentApprovalRemark || '';
       const isPendingApproval = Boolean(stuRes.data?.awaitingApproval) || !s;
 
       setAwaitingApproval(isPendingApproval);
-      setApprovalStatus(stuRes.data?.parentApprovalStatus || (isPendingApproval ? 'PENDING' : 'APPROVED'));
-      setApprovalRemark(stuRes.data?.parentApprovalRemark || '');
+      setApprovalStatus(nextStatus);
+      setApprovalRemark(nextRemark);
       setStudentData(s);
+
+      if (forceCheck) {
+        const checkedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (!isPendingApproval && s) {
+          setApprovalCheckFeedback({
+            type: 'success',
+            text: `Approved & linked to ${s.name}! Unlocking your child's portal...`,
+          });
+          void refreshInstitutionProfile();
+        } else if (nextStatus === 'REJECTED') {
+          setApprovalCheckFeedback({
+            type: 'error',
+            text: `Checked at ${checkedAt}: Your parent portal request was declined.${nextRemark ? ` Reason: ${nextRemark}` : ''}`,
+          });
+        } else {
+          setApprovalCheckFeedback({
+            type: 'info',
+            text: `Checked at ${checkedAt}: Still awaiting Principal & Institution Administrator approval.`,
+          });
+        }
+      }
 
       if (isPendingApproval || !s) {
         localStorage.removeItem('eduos_student_type');
@@ -83,6 +114,8 @@ export const ParentDashboard: React.FC = () => {
         setTeacherMessages([]);
         return;
       }
+
+      void refreshInstitutionProfile();
 
       const type = s.studentType || 'Day Scholar';
       if (localStorage.getItem('eduos_student_type') !== type) {
@@ -173,9 +206,16 @@ export const ParentDashboard: React.FC = () => {
       }
     } catch (err) {
       console.error('Error fetching parent portal records:', err);
+      if (forceCheck) {
+        setApprovalCheckFeedback({
+          type: 'error',
+          text: 'Could not reach the server to verify approval status. Please try again.',
+        });
+      }
     } finally {
       initialLoadedRef.current = true;
       isFetchingRef.current = false;
+      setCheckingApproval(false);
       setLoading(false);
     }
   };
@@ -316,9 +356,28 @@ export const ParentDashboard: React.FC = () => {
               )}
             </p>
           </div>
+          {approvalCheckFeedback && (
+            <div
+              className={`max-w-md mx-auto px-4 py-2.5 rounded-xl text-xs font-bold border ${
+                approvalCheckFeedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : approvalCheckFeedback.type === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-800'
+                  : 'bg-blue-50 border-blue-200 text-blue-800'
+              }`}
+            >
+              {approvalCheckFeedback.text}
+            </div>
+          )}
           <div className="pt-2 flex justify-center gap-3">
-            <PillButton variant="outline" size="sm" onClick={() => fetchChildPortalData(false)}>
-              Check Approval Status
+            <PillButton
+              variant="outline"
+              size="sm"
+              disabled={checkingApproval}
+              onClick={() => void fetchChildPortalData(false, true)}
+              icon={checkingApproval ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : undefined}
+            >
+              {checkingApproval ? 'Checking Status...' : 'Check Approval Status'}
             </PillButton>
             <PillButton variant="green" size="sm" onClick={() => navigate('/communication/notices')}>
               View Public Notice Board

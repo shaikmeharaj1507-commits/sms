@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, Link } from 'expo-router';
-import { Building2, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react-native';
+import { Building2, CheckSquare, KeyRound, Lock, Mail, ShieldCheck, Square } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { useToast } from '../../src/context/ToastContext';
 import { PillButton } from '../../src/components/ui/PillButton';
@@ -25,6 +25,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [portalMode, setPortalMode] = useState<'STANDARD' | 'PARENT'>('STANDARD');
+  const [rememberSession, setRememberSession] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -36,7 +37,12 @@ export default function LoginScreen() {
     setLoading(true);
     setError('');
     try {
-      await login(email.trim(), password, portalMode === 'PARENT' ? 'PARENT' : undefined);
+      await login(
+        email.trim(),
+        password,
+        portalMode === 'PARENT' ? 'PARENT' : undefined,
+        rememberSession
+      );
       showToast('Signed in successfully', 'success');
       router.replace('/(tabs)/dashboard');
     } catch (err: unknown) {
@@ -156,6 +162,18 @@ export default function LoginScreen() {
               </View>
 
               <View style={styles.forgotRow}>
+                <TouchableOpacity
+                  onPress={() => setRememberSession((prev) => !prev)}
+                  style={styles.rememberBtn}
+                  activeOpacity={0.7}
+                >
+                  {rememberSession ? (
+                    <CheckSquare size={16} color={Colors.emeraldBrand} />
+                  ) : (
+                    <Square size={16} color={Colors.textSecondary} />
+                  )}
+                  <Text style={styles.rememberText}>Remember session</Text>
+                </TouchableOpacity>
                 <Link href="/(auth)/forgot-password" style={styles.forgotLink}>
                   Forgot Password?
                 </Link>
@@ -281,7 +299,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
   input: { flex: 1, fontSize: 14, color: Colors.textPrimary, paddingVertical: 8 },
-  forgotRow: { alignItems: 'flex-end', marginBottom: 6 },
+  forgotRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  rememberBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rememberText: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
   forgotLink: { fontSize: 12, fontWeight: '800', color: Colors.blueBrand },
   registerRow: {
     flexDirection: 'row',
