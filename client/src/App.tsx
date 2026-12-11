@@ -123,6 +123,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
           <p className="text-xs font-bold text-slate-600">Loading Edu Sync AI Platform...</p>
+          <div className="mt-7 flex flex-col items-center gap-1.5">
+            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-slate-400">Built by</span>
+            <img src="/superlink-watermark.png" alt="Superlink IT Services" className="h-12 w-36 object-contain opacity-90" />
+          </div>
         </div>
       </div>
     );
