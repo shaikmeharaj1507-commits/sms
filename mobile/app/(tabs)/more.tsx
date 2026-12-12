@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   AlertCircle,
+  Award,
   BookOpen,
   BookOpenCheck,
   Building2,
@@ -17,6 +18,8 @@ import {
   IndianRupee,
   Library,
   LogOut,
+  QrCode,
+  Repeat,
   User,
   UserPlus,
   Users,
@@ -164,6 +167,36 @@ export default function MoreTab() {
       route: '/(modules)/complaints',
       roles: ALL_MOBILE_ROLES,
       icon: <AlertCircle size={18} color={Colors.amberBrand} />,
+    },
+    {
+      label: 'Digital Smart ID & Verify',
+      route: '/(modules)/smart-id',
+      roles: ALL_MOBILE_ROLES,
+      icon: <QrCode size={18} color={Colors.emeraldBrand} />,
+    },
+    {
+      label: 'PTM Scheduler',
+      route: '/(modules)/ptm',
+      roles: ['PRINCIPAL', 'TEACHER', 'RECEPTIONIST', 'PARENT'],
+      icon: <CalendarCheck size={18} color={Colors.blueBrand} />,
+    },
+    {
+      label: 'Substitution & Proxy Desk',
+      route: '/(modules)/substitutions',
+      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT'],
+      icon: <Repeat size={18} color={Colors.indigoBrand} />,
+    },
+    {
+      label: 'Online Quizzes & Results',
+      route: '/(modules)/assessments',
+      roles: ['PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER', 'STUDENT', 'PARENT'],
+      icon: <Award size={18} color={Colors.amberBrand} />,
+    },
+    {
+      label: 'Merit & Conduct Ledger',
+      route: '/(modules)/conduct',
+      roles: ['PRINCIPAL', 'TEACHER', 'WARDEN', 'STUDENT', 'PARENT'],
+      icon: <Award size={18} color={Colors.emeraldBrand} />,
     },
   ];
 

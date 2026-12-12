@@ -9,6 +9,11 @@ export type FeatureKey =
   | 'FRONT_DESK'
   | 'CAMPUS_CLINIC'
   | 'GATE_SECURITY'
+  | 'PTM_SUITE'
+  | 'SMART_ID_CARDS'
+  | 'SUBSTITUTION_DESK'
+  | 'ASSESSMENT_PLUS'
+  | 'CONDUCT_MERIT'
   | 'DOCUMENTS_VAULT'
   | 'REPORTS_ANALYTICS'
   | 'AUDIT_LOGS';
@@ -22,6 +27,11 @@ export const FEATURE_CATALOG: Array<{ key: FeatureKey; label: string; descriptio
   { key: 'FRONT_DESK', label: 'Front Desk & Reception', description: 'Campus Visitors & Walk-in Admission Inquiries' },
   { key: 'CAMPUS_CLINIC', label: 'Campus Nurse & Infirmary', description: 'Medical Profiles, Clinic Visits & Parent Pickup Alerts' },
   { key: 'GATE_SECURITY', label: 'Campus Gate Security', description: 'Live Outpass & Leave Gate Pass Verification' },
+  { key: 'PTM_SUITE', label: 'PTM Scheduler & Queue', description: 'Atomic Parent-Teacher Meeting Slots & Meeting Notes' },
+  { key: 'SMART_ID_CARDS', label: 'Digital Smart ID Cards', description: 'HMAC-Signed QR Campus Passes & Instant Desk Verification' },
+  { key: 'SUBSTITUTION_DESK', label: 'Substitution & Proxy Desk', description: 'Automated Leave-to-Timetable Proxy Cover Allocation' },
+  { key: 'ASSESSMENT_PLUS', label: 'Online Quizzes & Report Cards', description: 'Timed Auto-Graded MCQ Quizzes & Official Branded PDF Report Cards' },
+  { key: 'CONDUCT_MERIT', label: 'Merit & Conduct Ledger', description: 'House Points Leaderboard, Achievements & Parent Acknowledgements' },
   { key: 'DOCUMENTS_VAULT', label: 'Documents & Vault', description: 'Verified Digital Certificates & Archive' },
   { key: 'REPORTS_ANALYTICS', label: 'Executive Reports & MIS', description: 'Cross-module Institutional Analytics & Exports' },
   { key: 'AUDIT_LOGS', label: 'Security Audit Logs', description: 'Tamper-evident Activity & Access Logs' },
@@ -39,6 +49,11 @@ export const PATH_FEATURE_MAP: Array<[string, FeatureKey]> = [
   ['/dashboard/reception', 'FRONT_DESK'],
   ['/dashboard/nurse', 'CAMPUS_CLINIC'],
   ['/dashboard/security', 'GATE_SECURITY'],
+  ['/ptm', 'PTM_SUITE'],
+  ['/smart-id', 'SMART_ID_CARDS'],
+  ['/substitutions', 'SUBSTITUTION_DESK'],
+  ['/assessments', 'ASSESSMENT_PLUS'],
+  ['/conduct', 'CONDUCT_MERIT'],
   ['/documents', 'DOCUMENTS_VAULT'],
   ['/admin/documents', 'DOCUMENTS_VAULT'],
   ['/finance/expenses', 'FINANCE_ADVANCED'],

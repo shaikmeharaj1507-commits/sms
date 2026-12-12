@@ -37,7 +37,10 @@ import {
   RotateCcw,
   Folders,
   Clock,
-  Lock
+  Lock,
+  QrCode,
+  Medal,
+  Repeat
 } from 'lucide-react';
 import type { UserRole } from '../../types';
 import { getFeatureForPath, isFeatureEnabledForInstitution } from '../../utils/planEntitlements';
@@ -293,6 +296,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Platform Admin Notices', path: '/communication/platform-notices', icon: ShieldCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Academic Calendar', path: '/events', icon: Calendar, roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'TRANSPORT_MANAGER'] },
     { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'PARENT'] },
+    { label: 'PTM Scheduler', path: '/ptm', icon: CalendarCheck, roles: ['TEACHER', 'RECEPTIONIST', 'PARENT'] },
+    { label: 'Online Quizzes & Report Card', path: '/assessments', icon: Award, roles: ['TEACHER', 'EXAM_CONTROLLER', 'STUDENT', 'PARENT'] },
+    { label: 'Proxy Cover Desk', path: '/substitutions', icon: Repeat, roles: ['TEACHER', 'STUDENT'] },
+    { label: 'Merit & Conduct Ledger', path: '/conduct', icon: Medal, roles: ['TEACHER', 'WARDEN', 'STUDENT', 'PARENT'] },
+    { label: 'Digital Smart ID', path: '/smart-id', icon: QrCode, roles: ['TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'] },
     { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'] },
     { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
@@ -317,6 +325,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Front Desk & Reception', path: '/dashboard/reception', icon: UserPlus },
     { label: 'Campus Nurse Clinic', path: '/dashboard/nurse', icon: AlertCircle },
     { label: 'Gate Security Desk', path: '/dashboard/security', icon: Lock },
+    { label: 'PTM Slot Scheduler', path: '/ptm', icon: CalendarCheck },
+    { label: 'Digital Smart ID & Verify', path: '/smart-id', icon: QrCode },
+    { label: 'Substitution & Proxy Desk', path: '/substitutions', icon: Repeat },
+    { label: 'Online Quizzes & Report Card', path: '/assessments', icon: Award },
+    { label: 'Merit & Conduct Ledger', path: '/conduct', icon: Medal },
     { label: 'Library Overview', path: '/admin/library', icon: Library },
     { label: 'Hostel Overview', path: '/admin/hostel', icon: Home },
     { label: 'Transport Management', path: '/admin/transport', icon: Bus },
@@ -336,6 +349,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Front Desk & Reception', path: '/dashboard/reception', icon: UserPlus },
     { label: 'Campus Nurse Clinic', path: '/dashboard/nurse', icon: AlertCircle },
     { label: 'Gate Security Desk', path: '/dashboard/security', icon: Lock },
+    { label: 'PTM Slot Scheduler', path: '/ptm', icon: CalendarCheck },
+    { label: 'Digital Smart ID & Verify', path: '/smart-id', icon: QrCode },
+    { label: 'Substitution & Proxy Desk', path: '/substitutions', icon: Repeat },
+    { label: 'Online Quizzes & Report Card', path: '/assessments', icon: Award },
+    { label: 'Merit & Conduct Ledger', path: '/conduct', icon: Medal },
     { label: 'Students Directory', path: '/students', icon: Users },
     { label: 'Faculty Directory', path: '/faculty', icon: GraduationCap },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: UserCheck },

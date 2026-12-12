@@ -19,6 +19,7 @@ const DEFAULT_PLANS = [
     features: [
       'Up to 300 Students & 35 Staff included',
       'Core Academics, Attendance, Timetable & Exams',
+      'Teacher Substitution Desk & Student Conduct/Merit Ledger',
       'Fee Invoicing & Custom School Logo Receipts',
       'Parent Approvals & Live Notice Board',
     ],
@@ -44,6 +45,7 @@ const DEFAULT_PLANS = [
       'Everything in Starter + Expenses & Scholarships',
       'Library Circulation, Hostel & Mess Management',
       'Transport Manager, Exam Controller & Reception Desk',
+      'PTM Scheduler, Digital Smart ID Cards & Online Quizzes/Report Cards',
       'Campus Nurse Infirmary & Verified Document Vault',
     ],
     badgeText: 'Most Popular',

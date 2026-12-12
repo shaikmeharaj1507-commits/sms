@@ -117,6 +117,11 @@ import {
   SuperAdminAdmissionsPage,
 } from './pages/superadmin/SuperAdminDirectoryPages';
 import { PlatformNoticeBoardPage } from './pages/superadmin/PlatformNoticeBoardPage';
+import { PtmSchedulerPage } from './pages/operations/PtmSchedulerPage';
+import { SmartIdPage } from './pages/operations/SmartIdPage';
+import { SubstitutionDeskPage } from './pages/operations/SubstitutionDeskPage';
+import { AssessmentsPlusPage } from './pages/academics/AssessmentsPlusPage';
+import { ConductMeritPage } from './pages/academics/ConductMeritPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading, logout } = useAuth();
@@ -186,6 +191,11 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     ['/events', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'TRANSPORT_MANAGER']],
     ['/admissions/applications', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'RECEPTIONIST']],
     ['/documents', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/ptm', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'RECEPTIONIST', 'PARENT']],
+    ['/smart-id', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY']],
+    ['/substitutions', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT']],
+    ['/assessments', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER', 'STUDENT', 'PARENT']],
+    ['/conduct', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN', 'STUDENT', 'PARENT']],
   ];
   const pathRule = pathRoleRules.find(([prefix]) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));
   if (pathRule && !pathRule[1].includes(user.role)) {
@@ -362,6 +372,13 @@ export const AppContent: React.FC = () => {
       <Route path="/admin/reports" element={<ProtectedRoute><ReportsAnalyticsPage /></ProtectedRoute>} />
       <Route path="/admin/complaints" element={<ProtectedRoute><AdminComplaintsPage /></ProtectedRoute>} />
       <Route path="/admin/settings" element={<ProtectedRoute><InstitutionSettingsPage /></ProtectedRoute>} />
+
+      {/* Module 13: Real-Time Campus Expansion Features */}
+      <Route path="/ptm" element={<ProtectedRoute><PtmSchedulerPage /></ProtectedRoute>} />
+      <Route path="/smart-id" element={<ProtectedRoute><SmartIdPage /></ProtectedRoute>} />
+      <Route path="/substitutions" element={<ProtectedRoute><SubstitutionDeskPage /></ProtectedRoute>} />
+      <Route path="/assessments" element={<ProtectedRoute><AssessmentsPlusPage /></ProtectedRoute>} />
+      <Route path="/conduct" element={<ProtectedRoute><ConductMeritPage /></ProtectedRoute>} />
 
       {/* Fallback Redirection */}
       <Route path="*" element={<Navigate to={getDefaultRedirect()} replace />} />

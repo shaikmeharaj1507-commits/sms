@@ -9,6 +9,11 @@ const FEATURE_KEYS = {
   FRONT_DESK: 'FRONT_DESK',
   CAMPUS_CLINIC: 'CAMPUS_CLINIC',
   GATE_SECURITY: 'GATE_SECURITY',
+  PTM_SUITE: 'PTM_SUITE',
+  SMART_ID_CARDS: 'SMART_ID_CARDS',
+  SUBSTITUTION_DESK: 'SUBSTITUTION_DESK',
+  ASSESSMENT_PLUS: 'ASSESSMENT_PLUS',
+  CONDUCT_MERIT: 'CONDUCT_MERIT',
   DOCUMENTS_VAULT: 'DOCUMENTS_VAULT',
   REPORTS_ANALYTICS: 'REPORTS_ANALYTICS',
   AUDIT_LOGS: 'AUDIT_LOGS',
@@ -25,6 +30,11 @@ const FEATURE_LABELS = {
   FRONT_DESK: 'Front Desk Reception, Visitors & Admission Inquiries',
   CAMPUS_CLINIC: 'Campus Nurse Infirmary & Parent Health Alerts',
   GATE_SECURITY: 'Campus Gate Security & Outpass Verification',
+  PTM_SUITE: 'Parent-Teacher Meeting (PTM) Slot Scheduler & Live Queue',
+  SMART_ID_CARDS: 'Cryptographic Digital Smart ID Cards & One-Scan Verification',
+  SUBSTITUTION_DESK: 'Automated Teacher Substitution & Proxy Cover Desk',
+  ASSESSMENT_PLUS: 'Timed Online Quizzes & Official Branded Report Card PDFs',
+  CONDUCT_MERIT: 'Student Merit Points, House Leaderboard & Conduct Ledger',
   DOCUMENTS_VAULT: 'Verified Document Vault & Certificates',
   REPORTS_ANALYTICS: 'Executive MIS Reports & Analytics',
   AUDIT_LOGS: 'Institution Security Audit Logs',
@@ -39,8 +49,21 @@ const NEW_ROLE_FEATURES = [
   FEATURE_KEYS.GATE_SECURITY,
 ];
 
+const NEW_EXPANSION_FEATURES = [
+  FEATURE_KEYS.PTM_SUITE,
+  FEATURE_KEYS.SMART_ID_CARDS,
+  FEATURE_KEYS.SUBSTITUTION_DESK,
+  FEATURE_KEYS.ASSESSMENT_PLUS,
+  FEATURE_KEYS.CONDUCT_MERIT,
+];
+
 const DEFAULT_PLAN_FEATURES = {
-  STARTER: [FEATURE_KEYS.CORE_ACADEMICS, FEATURE_KEYS.FINANCE_BASIC],
+  STARTER: [
+    FEATURE_KEYS.CORE_ACADEMICS,
+    FEATURE_KEYS.FINANCE_BASIC,
+    FEATURE_KEYS.SUBSTITUTION_DESK,
+    FEATURE_KEYS.CONDUCT_MERIT,
+  ],
   GROWTH: [
     FEATURE_KEYS.CORE_ACADEMICS,
     FEATURE_KEYS.FINANCE_BASIC,
@@ -51,6 +74,11 @@ const DEFAULT_PLAN_FEATURES = {
     FEATURE_KEYS.EXAM_SUITE,
     FEATURE_KEYS.FRONT_DESK,
     FEATURE_KEYS.CAMPUS_CLINIC,
+    FEATURE_KEYS.PTM_SUITE,
+    FEATURE_KEYS.SMART_ID_CARDS,
+    FEATURE_KEYS.SUBSTITUTION_DESK,
+    FEATURE_KEYS.ASSESSMENT_PLUS,
+    FEATURE_KEYS.CONDUCT_MERIT,
     FEATURE_KEYS.DOCUMENTS_VAULT,
   ],
   ENTERPRISE: [...ALL_FEATURE_KEYS],
@@ -103,6 +131,15 @@ const resolveInstitutionEntitlements = (institution, plan) => {
   const hasAnyNewRoleFlag = planFeatures.some((key) => NEW_ROLE_FEATURES.includes(key));
   if (!hasAnyNewRoleFlag && planCode !== 'STARTER') {
     const defaultsForTier = getDefaultFeaturesForPlanCode(planCode);
+    planFeatures = Array.from(new Set([...planFeatures, ...defaultsForTier]));
+  }
+
+  // Backfill newly added campus suite features once for pre-existing plans that have not configured them yet.
+  const hasAnyExpansionFlag = planFeatures.some((key) => NEW_EXPANSION_FEATURES.includes(key));
+  if (!hasAnyExpansionFlag) {
+    const defaultsForTier = getDefaultFeaturesForPlanCode(planCode).filter((key) =>
+      NEW_EXPANSION_FEATURES.includes(key)
+    );
     planFeatures = Array.from(new Set([...planFeatures, ...defaultsForTier]));
   }
 
