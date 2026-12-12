@@ -39,6 +39,7 @@ export default function IndexGate() {
           <Animated.View style={[styles.progressFill, { width: widthInterpolated }]} />
         </View>
         <Text style={styles.caption}>Syncing campus portals &amp; live branding...</Text>
+        <Text style={styles.poweredBy}>POWERED BY</Text>
         <Image source={require('../assets/superlink-watermark.png')} style={styles.teamMark} resizeMode="contain" accessibilityLabel="Superlink IT Services" />
       </View>
     );
@@ -111,10 +112,18 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 4,
   },
+  poweredBy: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.8,
+    color: Colors.textMuted,
+    marginTop: 18,
+  },
   teamMark: {
-    width: 142,
-    height: 54,
-    marginTop: 20,
-    opacity: 0.92,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    backgroundColor: '#FFFFFF',
+    marginTop: 4,
   },
 });

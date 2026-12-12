@@ -118,6 +118,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
         >
           Skip Intro &amp; Explore Platform <ArrowRight className="w-3.5 h-3.5 text-emerald-600" />
         </button>
+
+        <div className="pt-3 flex flex-col items-center gap-1.5">
+          <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-400">Powered by</span>
+          <img
+            src="/superlink-watermark.png"
+            alt="Superlink IT Services"
+            className="h-20 w-20 rounded-full object-contain bg-white p-1 shadow-sm border border-slate-200/80"
+          />
+        </div>
       </div>
     </div>
   );
