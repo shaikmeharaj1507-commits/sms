@@ -1,5 +1,12 @@
 const mongoose = require('mongoose');
 
+const demoPolicySectionSchema = new mongoose.Schema({
+  id: String,
+  title: String,
+  text: String,
+  critical: Boolean,
+}, { _id: false });
+
 const institutionSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -95,6 +102,12 @@ const institutionSchema = new mongoose.Schema({
     index: true,
   },
   demoAppliedAt: { type: Date, default: null },
+  demoPolicyVersion: { type: String, default: '' },
+  demoPolicyAcceptedAt: { type: Date, default: null },
+  demoPolicySnapshot: { type: [demoPolicySectionSchema], default: [] },
+  demoPrivacyAccepted: { type: Boolean, default: false },
+  demoTermsAccepted: { type: Boolean, default: false },
+  demoRepresentativeConfirmed: { type: Boolean, default: false },
   demoApprovedAt: { type: Date, default: null },
   demoApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   demoStartsAt: { type: Date, default: null },

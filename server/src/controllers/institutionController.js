@@ -12,6 +12,7 @@ const { checkStudentQuota, checkStaffQuota, loadPlanForInstitution } = require('
 const { logAudit } = require('../utils/auditLogger');
 const { realtimeEmitter } = require('../utils/realtimeEvents');
 const { demoStateAt, refreshDemoState } = require('../utils/demoTrial');
+const { DEMO_POLICY_VERSION, DEMO_POLICY } = require('../utils/demoTerms');
 
 const ensureInstitutionSettings = async (institution) => {
   if (!institution?._id) return null;
@@ -143,7 +144,7 @@ exports.requestDemo = async (req, res, next) => {
   let createdInstitution = null;
   let createdUser = null;
   try {
-    const { institutionName, institutionCode, type = 'SCHOOL', gradeRange = '1-10', address = '', phone = '', email, website = '', affiliation = '', name, adminEmail, password } = req.body || {};
+    const { institutionName, institutionCode, type = 'SCHOOL', gradeRange = '1-10', address = '', phone = '', email, website = '', affiliation = '', name, adminEmail, password, policyVersion, privacyAccepted, demoTermsAccepted, representativeConfirmed } = req.body || {};
     const cleanName = String(institutionName || '').trim();
     const cleanCode = String(institutionCode || '').trim().toUpperCase();
     const cleanEmail = String(adminEmail || email || '').trim().toLowerCase();
@@ -152,6 +153,9 @@ exports.requestDemo = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Institution details, administrator name/email, and a password of at least 8 characters are required.' });
     }
     if (!['SCHOOL', 'COLLEGE'].includes(String(type).toUpperCase())) return res.status(400).json({ success: false, message: 'Institution type is invalid.' });
+    if (policyVersion !== DEMO_POLICY_VERSION || privacyAccepted !== true || demoTermsAccepted !== true || representativeConfirmed !== true) {
+      return res.status(400).json({ success: false, code: 'DEMO_POLICY_ACCEPTANCE_REQUIRED', message: 'Review the current privacy notice and demo terms, then confirm each required checkbox before submitting.' });
+    }
     if (await Institution.exists({ code: cleanCode })) return res.status(409).json({ success: false, message: 'This institution code is already registered.' });
     if (await User.exists({ email: cleanEmail })) return res.status(409).json({ success: false, message: 'This administrator email already has an account.' });
 
@@ -159,12 +163,14 @@ exports.requestDemo = async (req, res, next) => {
       name: cleanName, code: cleanCode, type: String(type).toUpperCase(), gradeRange: normalizeGradeRange(gradeRange),
       address: String(address).trim(), phone: String(phone).trim(), email: cleanEmail, website: String(website).trim(), affiliation: String(affiliation).trim(),
       isActive: false, suspendedReason: 'Demo application is awaiting Super Admin review.', billingCycle: 'TRIAL', subscriptionStatus: 'PENDING_PAYMENT',
-      demoStatus: 'PENDING_REVIEW', demoAppliedAt: new Date(),
+      demoStatus: 'PENDING_REVIEW', demoAppliedAt: new Date(), demoPolicyVersion: DEMO_POLICY_VERSION, demoPolicyAcceptedAt: new Date(),
+      demoPolicySnapshot: DEMO_POLICY.map((section) => ({ ...section })),
+      demoPrivacyAccepted: true, demoTermsAccepted: true, demoRepresentativeConfirmed: true,
     });
     await InstitutionSetting.create({ institutionId: createdInstitution._id, institutionName: createdInstitution.name, institutionCode: createdInstitution.code,
       gradeRange: normalizeGradeRange(gradeRange), address: String(address).trim(), contactEmail: cleanEmail, contactPhone: String(phone).trim(), website: String(website).trim(), affiliation: String(affiliation).trim() });
     createdUser = await User.create({ name: cleanAdminName, email: cleanEmail, password, role: 'INSTITUTION_ADMIN', institutionId: createdInstitution._id, phone: String(phone).trim(), accountApprovalStatus: 'APPROVED', isActive: false });
-    await logAudit({ action: 'DEMO_APPLICATION_SUBMITTED', actor: null, resource: `Demo application submitted for ${createdInstitution.name} (${createdInstitution.code})`, institutionId: createdInstitution._id, req }).catch(() => {});
+    await logAudit({ action: 'DEMO_APPLICATION_SUBMITTED', actor: null, resource: `Demo application submitted for ${createdInstitution.name} (${createdInstitution.code}); accepted policy ${DEMO_POLICY_VERSION}`, institutionId: createdInstitution._id, req }).catch(() => {});
     return res.status(201).json({ success: true, pendingReview: true, message: 'Your 30-day demo request was submitted. Portal access starts only after Super Admin approval.', application: { institutionName: createdInstitution.name, institutionCode: createdInstitution.code, status: createdInstitution.demoStatus } });
   } catch (error) {
     if (createdUser?._id) await User.deleteOne({ _id: createdUser._id }).catch(() => {});

@@ -19,6 +19,7 @@ const {
 } = require('../controllers/institutionController');
 const rateLimit = require('express-rate-limit');
 const { z } = require('zod');
+const { DEMO_POLICY_VERSION, DEMO_POLICY } = require('../utils/demoTerms');
 
 const demoRequestLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 const demoRequestSchema = z.object({
@@ -34,6 +35,10 @@ const demoRequestSchema = z.object({
   name: z.string().trim().min(2).max(120),
   adminEmail: z.string().email().max(254),
   password: z.string().min(8).max(128),
+  policyVersion: z.string().min(1).max(40),
+  privacyAccepted: z.literal(true),
+  demoTermsAccepted: z.literal(true),
+  representativeConfirmed: z.literal(true),
 }).strict();
 const validateDemoRequest = (req, res, next) => {
   const parsed = demoRequestSchema.safeParse(req.body || {});
@@ -42,6 +47,7 @@ const validateDemoRequest = (req, res, next) => {
   next();
 };
 
+router.get('/demo-terms', (_req, res) => res.status(200).json({ success: true, policyVersion: DEMO_POLICY_VERSION, effectiveDate: '2026-12-13', sections: DEMO_POLICY }));
 router.get('/public', getPublicInstitutions);
 router.get('/verify-code/:code', verifyInstitutionCode);
 router.post('/demo-requests', demoRequestLimiter, validateDemoRequest, requestDemo);
@@ -49,7 +55,6 @@ router.post('/demo-requests', demoRequestLimiter, validateDemoRequest, requestDe
 router.use(protect);
 
 router.get('/my-entitlements', getMyEntitlements);
-router.post('/subscription-request', authorize('INSTITUTION_ADMIN'), requestSubscription);
 router.post('/subscription-request', authorize('INSTITUTION_ADMIN'), requestSubscription);
 router.get('/', getInstitutions);
 router.post('/', authorize('SUPER_ADMIN'), createInstitution);

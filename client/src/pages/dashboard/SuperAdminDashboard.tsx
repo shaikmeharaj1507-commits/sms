@@ -73,6 +73,8 @@ interface InstitutionRow {
   demoEndsAt?: string;
   demoGraceEndsAt?: string;
   demoReviewNote?: string;
+  demoPolicyVersion?: string;
+  demoPolicyAcceptedAt?: string;
   demoManualUnlockUntil?: string;
   subscriptionRequestedPlanCode?: string;
   subscriptionRequestedBillingCycle?: 'MONTHLY' | 'YEARLY' | null;
@@ -632,6 +634,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   </div>
                   <p className="mt-1 text-xs text-slate-600">{inst.email || inst.admins?.[0]?.email || 'Administrator email unavailable'} · {inst.phone || 'No phone provided'}</p>
                   {inst.demoStatus === 'PENDING_REVIEW' && <p className="mt-1 text-[11px] text-amber-700">Applied {inst.demoAppliedAt ? new Date(inst.demoAppliedAt).toLocaleString() : 'date unavailable'} · {inst.demoReviewNote || 'Waiting for review'}</p>}
+                  {inst.demoStatus === 'PENDING_REVIEW' && <p className="mt-1 text-[11px] text-slate-500">Terms accepted: {inst.demoPolicyVersion || 'version unavailable'} · {inst.demoPolicyAcceptedAt ? new Date(inst.demoPolicyAcceptedAt).toLocaleString() : 'acceptance date unavailable'}</p>}
                   {['ACTIVE', 'GRACE'].includes(inst.demoStatus || '') && <p className="mt-1 text-[11px] text-slate-500">Trial ends {inst.demoEndsAt ? new Date(inst.demoEndsAt).toLocaleString() : 'date unavailable'} · Grace ends {inst.demoGraceEndsAt ? new Date(inst.demoGraceEndsAt).toLocaleString() : 'date unavailable'}</p>}
                   {inst.demoStatus === 'LOCKED' && <p className="mt-1 text-[11px] text-rose-700">Institution data is preserved. A subscription or audited temporary unlock is required to restore access.</p>}
                   {inst.subscriptionRequestedAt && <p className="mt-1 text-[11px] font-bold text-blue-700">Plan request: {inst.subscriptionRequestedPlanCode} · {inst.subscriptionRequestedBillingCycle} · {new Date(inst.subscriptionRequestedAt).toLocaleString()}</p>}
