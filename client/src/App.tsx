@@ -123,6 +123,7 @@ import { SmartIdPage } from './pages/operations/SmartIdPage';
 import { SubstitutionDeskPage } from './pages/operations/SubstitutionDeskPage';
 import { AssessmentsPlusPage } from './pages/academics/AssessmentsPlusPage';
 import { ConductMeritPage } from './pages/academics/ConductMeritPage';
+import { ProductDevicePreview } from './components/landing/ProductDevicePreview';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading, logout } = useAuth();
@@ -130,16 +131,17 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7FAF8]">
-        <div className="text-center space-y-3">
-          <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <div className="min-h-screen flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#F7FAF8] via-white to-[#DCFCE7] px-4 py-5">
+        <div className="w-full max-w-xl text-center space-y-2">
+          <div className="mx-auto grid h-9 w-9 place-items-center rounded-xl border-2 border-emerald-500 bg-white shadow-sm"><img src="/logo.png" alt="" className="h-6 w-6 object-contain" /></div>
           <p className="text-xs font-bold text-slate-600">Loading Edu Sync AI Platform...</p>
-          <div className="mt-7 flex flex-col items-center gap-1.5">
+          <ProductDevicePreview compact />
+          <div className="flex flex-col items-center gap-1">
             <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-slate-400">Powered by</span>
             <img
               src="/superlink-watermark.png"
               alt="Superlink IT Services"
-              className="h-20 w-20 rounded-full object-contain bg-white p-1 shadow-sm border border-slate-200/70"
+              className="h-12 w-12 rounded-full object-contain bg-white p-1 shadow-sm border border-slate-200/70"
             />
           </div>
         </div>

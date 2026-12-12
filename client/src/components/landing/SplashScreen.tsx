@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, PanelsTopLeft, ShieldCheck } from 'lucide-react';
+import { ProductDevicePreview } from './ProductDevicePreview';
 
 interface SplashScreenProps {
   onComplete: () => void;
@@ -67,7 +68,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       <div className="absolute -top-28 -left-28 w-96 h-96 bg-emerald-300/35 rounded-full blur-3xl animate-pulse pointer-events-none" />
       <div className="absolute -bottom-28 -right-28 w-96 h-96 bg-blue-300/35 rounded-full blur-3xl animate-pulse pointer-events-none" />
 
-      <div className="relative z-10 w-full max-w-md text-center space-y-6">
+      <div className="relative z-10 w-full max-w-2xl text-center space-y-3 sm:space-y-4">
         <div className="kpi-animated-border kpi-emerald w-24 h-24 mx-auto shadow-2xl">
           <div className="w-full h-full rounded-[1.35rem] bg-white flex items-center justify-center p-2.5">
             <img
@@ -80,7 +81,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
 
         <div className="space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100/90 text-emerald-800 text-[11px] font-extrabold tracking-wide uppercase">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+            <PanelsTopLeft className="w-3.5 h-3.5 text-emerald-600" />
             Multi-Tenant School & College OS
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
@@ -91,8 +92,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
           </p>
         </div>
 
+        <ProductDevicePreview />
+
         {/* Boot Progress Card */}
-        <div className="card-3d p-5 bg-white/90 backdrop-blur-xl text-left space-y-3">
+        <div className="card-3d mx-auto max-w-lg p-4 sm:p-5 bg-white/90 backdrop-blur-xl text-left space-y-3">
           <div className="flex items-center justify-between text-[11px] font-bold">
             <span className="text-slate-700 truncate pr-2">{BOOT_STEPS[stepIdx]}</span>
             <span className="font-mono text-emerald-700">{progress}%</span>

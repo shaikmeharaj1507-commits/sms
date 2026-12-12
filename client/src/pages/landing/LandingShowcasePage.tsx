@@ -14,10 +14,10 @@ import {
   Layers,
   Lock,
   LogIn,
+  PanelsTopLeft,
   Receipt,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   UserPlus,
   Zap,
 } from 'lucide-react';
@@ -420,7 +420,7 @@ export const LandingShowcasePage: React.FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-7 space-y-5">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Multi-Tenant SaaS • Web &amp; Mobile Unified
+                  <PanelsTopLeft className="w-3.5 h-3.5 text-emerald-600" /> Multi-Tenant SaaS • Web &amp; Mobile Unified
                 </div>
                 <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-[1.12]">
                   One Intelligent ERP for <span className="text-emerald-700">Every School</span> &amp;{' '}
