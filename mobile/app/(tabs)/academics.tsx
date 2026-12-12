@@ -101,6 +101,135 @@ export default function AcademicsTab() {
       };
     }
 
+    if (role === 'TRANSPORT_MANAGER') {
+      return {
+        title: 'Fleet & Routes',
+        subtitle: 'Bus routes, boarding & student transport directory',
+        items: [
+          {
+            title: 'Transport Routes & Vehicles',
+            subtitle: 'Manage routes, vehicles & stops',
+            route: '/(modules)/transport',
+            icon: <Users size={20} color={Colors.emeraldBrand} />,
+          },
+          {
+            title: 'Student Directory',
+            subtitle: 'Verify rider addresses & guardian phones',
+            route: '/(modules)/students',
+            icon: <GraduationCap size={20} color={Colors.blueBrand} />,
+          },
+          {
+            title: 'Live Trip & Fuel Console',
+            subtitle: 'Start trips, update checkpoints & log maintenance',
+            route: '/(tabs)/dashboard',
+            icon: <CheckSquare size={20} color={Colors.indigoBrand} />,
+          },
+        ],
+      };
+    }
+
+    if (role === 'EXAM_CONTROLLER') {
+      return {
+        title: 'Exam Control',
+        subtitle: 'Exam halls, timetable & result moderation',
+        items: [
+          {
+            title: 'Exams & Result Publishing',
+            subtitle: 'Inspect marks, schedules & publish results',
+            route: '/(modules)/exams',
+            icon: <FileSearch size={20} color={Colors.amberBrand} />,
+          },
+          {
+            title: 'Classes & Subjects',
+            subtitle: 'Review active grades, sections & subjects',
+            route: '/(modules)/academics',
+            icon: <BookOpen size={20} color={Colors.indigoBrand} />,
+          },
+          {
+            title: 'Student Candidates',
+            subtitle: 'Check enrolled students across classes',
+            route: '/(modules)/students',
+            icon: <Users size={20} color={Colors.emeraldBrand} />,
+          },
+          {
+            title: 'Exam Desk & Slots',
+            subtitle: 'Assign exam halls & batch publish from desk',
+            route: '/(tabs)/dashboard',
+            icon: <Calendar size={20} color={Colors.blueBrand} />,
+          },
+        ],
+      };
+    }
+
+    if (role === 'RECEPTIONIST') {
+      return {
+        title: 'Front Desk & Admissions',
+        subtitle: 'Visitor check-in, inquiries & admissions',
+        items: [
+          {
+            title: 'Admissions Registry',
+            subtitle: 'Track inquiries converted to applications',
+            route: '/(modules)/admissions',
+            icon: <FileText size={20} color={Colors.indigoBrand} />,
+          },
+          {
+            title: 'Student Directory',
+            subtitle: 'Look up parents, classes & emergency contacts',
+            route: '/(modules)/students',
+            icon: <Users size={20} color={Colors.emeraldBrand} />,
+          },
+          {
+            title: 'Visitor & Inquiry Console',
+            subtitle: 'Issue badges & log walk-in inquiries',
+            route: '/(tabs)/dashboard',
+            icon: <CheckSquare size={20} color={Colors.blueBrand} />,
+          },
+        ],
+      };
+    }
+
+    if (role === 'NURSE') {
+      return {
+        title: 'Campus Clinic',
+        subtitle: 'Student health records & infirmary care',
+        items: [
+          {
+            title: 'Infirmary & Health Profiles',
+            subtitle: 'Allergies, vitals, visits & parent pickup alerts',
+            route: '/(tabs)/dashboard',
+            icon: <CheckSquare size={20} color={Colors.emeraldBrand} />,
+          },
+          {
+            title: 'Student Directory',
+            subtitle: 'Verify student class & guardian phone numbers',
+            route: '/(modules)/students',
+            icon: <Users size={20} color={Colors.blueBrand} />,
+          },
+        ],
+      };
+    }
+
+    if (role === 'SECURITY') {
+      return {
+        title: 'Campus Gate & Passes',
+        subtitle: 'Leave passes, hostel outpasses & visitor badges',
+        items: [
+          {
+            title: 'Gate Scanner & Pass Log',
+            subtitle: 'Verify leave, outpass & visitor badges live',
+            route: '/(tabs)/dashboard',
+            icon: <CheckSquare size={20} color={Colors.emeraldBrand} />,
+          },
+          {
+            title: 'Student Directory',
+            subtitle: 'Confirm student IDs & guardian details',
+            route: '/(modules)/students',
+            icon: <Users size={20} color={Colors.blueBrand} />,
+          },
+        ],
+      };
+    }
+
     if (role === 'PRINCIPAL') {
       return {
         title: 'People & Directories',

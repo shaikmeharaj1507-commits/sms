@@ -10,7 +10,22 @@ const {
   deleteNotice,
 } = require('../controllers/noticeController');
 
-const CAMPUS_NOTICE_READERS = ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'];
+const CAMPUS_NOTICE_READERS = [
+  'INSTITUTION_ADMIN',
+  'PRINCIPAL',
+  'ADMIN',
+  'TEACHER',
+  'STUDENT',
+  'PARENT',
+  'ACCOUNTANT',
+  'LIBRARIAN',
+  'WARDEN',
+  'TRANSPORT_MANAGER',
+  'EXAM_CONTROLLER',
+  'RECEPTIONIST',
+  'NURSE',
+  'SECURITY',
+];
 
 // Only authenticated users of the school can view internal circulars (Super Admin uses Platform Notices)
 router.get('/', protect, authorize(...CAMPUS_NOTICE_READERS), getNotices);

@@ -10,7 +10,20 @@ const {
 } = require('../controllers/leaveController');
 
 router.use(protect);
-router.use(authorize('INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN'));
+router.use(
+  authorize(
+    'INSTITUTION_ADMIN',
+    'PRINCIPAL',
+    'TEACHER',
+    'STUDENT',
+    'WARDEN',
+    'TRANSPORT_MANAGER',
+    'EXAM_CONTROLLER',
+    'RECEPTIONIST',
+    'NURSE',
+    'SECURITY'
+  )
+);
 
 router.get('/recipients', getLeaveRecipients);
 

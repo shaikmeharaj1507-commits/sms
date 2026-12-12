@@ -5,6 +5,10 @@ const FEATURE_KEYS = {
   LIBRARY: 'LIBRARY',
   HOSTEL: 'HOSTEL',
   TRANSPORT: 'TRANSPORT',
+  EXAM_SUITE: 'EXAM_SUITE',
+  FRONT_DESK: 'FRONT_DESK',
+  CAMPUS_CLINIC: 'CAMPUS_CLINIC',
+  GATE_SECURITY: 'GATE_SECURITY',
   DOCUMENTS_VAULT: 'DOCUMENTS_VAULT',
   REPORTS_ANALYTICS: 'REPORTS_ANALYTICS',
   AUDIT_LOGS: 'AUDIT_LOGS',
@@ -16,13 +20,24 @@ const FEATURE_LABELS = {
   FINANCE_ADVANCED: 'Scholarships, Expenses & Full Financial Audit',
   LIBRARY: 'Library Catalog, Issue/Return & Fines',
   HOSTEL: 'Hostel Buildings, Rooms, Mess & Outpass',
-  TRANSPORT: 'Transport Fleet & Route Tracking',
+  TRANSPORT: 'Transport Fleet, Live Trips & Boarding Tracking',
+  EXAM_SUITE: 'Examination Controller, Seating & Result Publishing',
+  FRONT_DESK: 'Front Desk Reception, Visitors & Admission Inquiries',
+  CAMPUS_CLINIC: 'Campus Nurse Infirmary & Parent Health Alerts',
+  GATE_SECURITY: 'Campus Gate Security & Outpass Verification',
   DOCUMENTS_VAULT: 'Verified Document Vault & Certificates',
   REPORTS_ANALYTICS: 'Executive MIS Reports & Analytics',
   AUDIT_LOGS: 'Institution Security Audit Logs',
 };
 
 const ALL_FEATURE_KEYS = Object.values(FEATURE_KEYS);
+
+const NEW_ROLE_FEATURES = [
+  FEATURE_KEYS.EXAM_SUITE,
+  FEATURE_KEYS.FRONT_DESK,
+  FEATURE_KEYS.CAMPUS_CLINIC,
+  FEATURE_KEYS.GATE_SECURITY,
+];
 
 const DEFAULT_PLAN_FEATURES = {
   STARTER: [FEATURE_KEYS.CORE_ACADEMICS, FEATURE_KEYS.FINANCE_BASIC],
@@ -33,6 +48,9 @@ const DEFAULT_PLAN_FEATURES = {
     FEATURE_KEYS.LIBRARY,
     FEATURE_KEYS.HOSTEL,
     FEATURE_KEYS.TRANSPORT,
+    FEATURE_KEYS.EXAM_SUITE,
+    FEATURE_KEYS.FRONT_DESK,
+    FEATURE_KEYS.CAMPUS_CLINIC,
     FEATURE_KEYS.DOCUMENTS_VAULT,
   ],
   ENTERPRISE: [...ALL_FEATURE_KEYS],
@@ -50,7 +68,14 @@ const getDefaultFeaturesForPlanCode = (planCode = 'STARTER') => {
 
 const resolveInstitutionEntitlements = (institution, plan) => {
   const planCode = String(plan?.code || institution?.planCode || 'STARTER').trim().toUpperCase();
-  const planName = plan?.name || institution?.planName || (planCode === 'GROWTH' ? 'Growth Campus' : planCode === 'ENTERPRISE' ? 'Enterprise Multi-Campus' : 'Starter School');
+  const planName =
+    plan?.name ||
+    institution?.planName ||
+    (planCode === 'GROWTH'
+      ? 'Growth Campus'
+      : planCode === 'ENTERPRISE'
+        ? 'Enterprise Multi-Campus'
+        : 'Starter School');
 
   const baseStudentLimit = Number(plan?.includedStudents) || (planCode === 'ENTERPRISE' ? 5000 : planCode === 'GROWTH' ? 1200 : 300);
   const extraStudentQuota = Number(institution?.extraStudentQuota || 0);
@@ -68,10 +93,19 @@ const resolveInstitutionEntitlements = (institution, plan) => {
       : null;
   const staffLimit = customStaffLimit !== null ? Math.max(1, customStaffLimit) : baseStaffLimit + Math.max(0, extraStaffQuota);
 
-  const planFeatures =
+  let planFeatures =
     Array.isArray(plan?.allowedFeatures) && plan.allowedFeatures.length > 0
-      ? plan.allowedFeatures
+      ? [...plan.allowedFeatures]
       : getDefaultFeaturesForPlanCode(planCode);
+
+  // Backfill newly introduced role-suite keys only for pre-existing Growth/Enterprise plan documents
+  // that have not yet configured any of the new role flags.
+  const hasAnyNewRoleFlag = planFeatures.some((key) => NEW_ROLE_FEATURES.includes(key));
+  if (!hasAnyNewRoleFlag && planCode !== 'STARTER') {
+    const defaultsForTier = getDefaultFeaturesForPlanCode(planCode);
+    planFeatures = Array.from(new Set([...planFeatures, ...defaultsForTier]));
+  }
+
   const unlockedFeatures = Array.isArray(institution?.unlockedFeatures) ? institution.unlockedFeatures : [];
 
   const enabledFeatures = Array.from(

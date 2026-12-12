@@ -7,7 +7,12 @@ export type UserRole =
   | 'PARENT'
   | 'ACCOUNTANT'
   | 'LIBRARIAN'
-  | 'WARDEN';
+  | 'WARDEN'
+  | 'TRANSPORT_MANAGER'
+  | 'EXAM_CONTROLLER'
+  | 'RECEPTIONIST'
+  | 'NURSE'
+  | 'SECURITY';
 
 export interface InstitutionEntitlements {
   planCode: string;

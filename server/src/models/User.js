@@ -31,7 +31,12 @@ const userSchema = new mongoose.Schema({
       'PARENT',
       'ACCOUNTANT',
       'LIBRARIAN',
-      'WARDEN'
+      'WARDEN',
+      'TRANSPORT_MANAGER',
+      'EXAM_CONTROLLER',
+      'RECEPTIONIST',
+      'NURSE',
+      'SECURITY',
     ],
     default: 'STUDENT',
   },

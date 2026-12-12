@@ -14,6 +14,13 @@ import {
   LibrarianRoleDashboard,
   WardenRoleDashboard,
 } from '../../src/components/dashboards/StaffRoleDashboards';
+import {
+  TransportManagerRoleDashboard,
+  ExamControllerRoleDashboard,
+  ReceptionistRoleDashboard,
+  NurseRoleDashboard,
+  SecurityRoleDashboard,
+} from '../../src/components/dashboards/NewCampusRoleDashboards';
 import { formatRoleLabel } from '../../src/utils/formatters';
 import { Colors, Radii } from '../../src/theme/tokens';
 
@@ -48,6 +55,16 @@ export default function DashboardTab() {
         return <LibrarianRoleDashboard />;
       case 'WARDEN':
         return <WardenRoleDashboard />;
+      case 'TRANSPORT_MANAGER':
+        return <TransportManagerRoleDashboard />;
+      case 'EXAM_CONTROLLER':
+        return <ExamControllerRoleDashboard />;
+      case 'RECEPTIONIST':
+        return <ReceptionistRoleDashboard />;
+      case 'NURSE':
+        return <NurseRoleDashboard />;
+      case 'SECURITY':
+        return <SecurityRoleDashboard />;
       default:
         return <StudentRoleDashboard />;
     }

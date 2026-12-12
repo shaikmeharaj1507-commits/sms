@@ -53,6 +53,11 @@ export default function MoreTab() {
     'ACCOUNTANT',
     'LIBRARIAN',
     'WARDEN',
+    'TRANSPORT_MANAGER',
+    'EXAM_CONTROLLER',
+    'RECEPTIONIST',
+    'NURSE',
+    'SECURITY',
   ];
 
   const links: ModuleLink[] = [
@@ -71,7 +76,7 @@ export default function MoreTab() {
     {
       label: 'Students',
       route: '/(modules)/students',
-      roles: ['PRINCIPAL', 'TEACHER'],
+      roles: ['PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'TRANSPORT_MANAGER', 'SECURITY'],
       icon: <Users size={18} color={Colors.emeraldBrand} />,
     },
     {
@@ -83,7 +88,7 @@ export default function MoreTab() {
     {
       label: 'Classes & Subjects',
       route: '/(modules)/academics',
-      roles: ['PRINCIPAL', 'TEACHER'],
+      roles: ['PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER'],
       icon: <BookOpen size={18} color={Colors.indigoBrand} />,
     },
     {
@@ -95,7 +100,7 @@ export default function MoreTab() {
     {
       label: 'Timetable',
       route: '/(modules)/timetable',
-      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER', 'STUDENT', 'PARENT'],
       icon: <Calendar size={18} color={Colors.blueBrand} />,
     },
     {
@@ -107,7 +112,7 @@ export default function MoreTab() {
     {
       label: 'Exams & Results',
       route: '/(modules)/exams',
-      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER', 'STUDENT', 'PARENT'],
       icon: <FileSearch size={18} color={Colors.amberBrand} />,
     },
     {
@@ -125,27 +130,27 @@ export default function MoreTab() {
     {
       label: 'Transport Routes',
       route: '/(modules)/transport',
-      roles: ['PRINCIPAL', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'TRANSPORT_MANAGER', 'STUDENT', 'PARENT'],
       residencyFilter: 'Day Scholar',
       icon: <Bus size={18} color={Colors.emeraldBrand} />,
     },
     {
       label: 'Hostel & Mess',
       route: '/(modules)/hostel',
-      roles: ['PRINCIPAL', 'WARDEN', 'STUDENT', 'PARENT'],
+      roles: ['PRINCIPAL', 'WARDEN', 'SECURITY', 'STUDENT', 'PARENT'],
       residencyFilter: 'Hostel',
       icon: <Home size={18} color={Colors.blueBrand} />,
     },
     {
       label: 'Admissions',
       route: '/(modules)/admissions',
-      roles: ['PRINCIPAL'],
+      roles: ['PRINCIPAL', 'RECEPTIONIST'],
       icon: <UserPlus size={18} color={Colors.indigoBrand} />,
     },
     {
       label: 'Leave Requests',
       route: '/(modules)/leaves',
-      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT'],
+      roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN', 'LIBRARIAN', 'ACCOUNTANT', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'],
       icon: <CalendarCheck size={18} color={Colors.amberBrand} />,
     },
     {

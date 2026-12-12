@@ -139,7 +139,21 @@ exports.getDashboardStats = async (req, res) => {
       }),
       User.countDocuments({
         accountApprovalStatus: 'PENDING',
-        role: { $in: ['STUDENT', 'TEACHER', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
+        role: {
+          $in: [
+            'STUDENT',
+            'TEACHER',
+            'PRINCIPAL',
+            'ACCOUNTANT',
+            'LIBRARIAN',
+            'WARDEN',
+            'TRANSPORT_MANAGER',
+            'EXAM_CONTROLLER',
+            'RECEPTIONIST',
+            'NURSE',
+            'SECURITY',
+          ],
+        },
       }),
       LeaveRequest.countDocuments({ status: 'PENDING_APPROVAL' }),
       InstitutionSetting.findOne().lean(),
@@ -491,7 +505,12 @@ exports.createUser = async (req, res) => {
       'PARENT',
       'ACCOUNTANT',
       'LIBRARIAN',
-      'WARDEN'
+      'WARDEN',
+      'TRANSPORT_MANAGER',
+      'EXAM_CONTROLLER',
+      'RECEPTIONIST',
+      'NURSE',
+      'SECURITY',
     ];
     const assignedRole = validRoles.includes(role) ? role : 'TEACHER';
 
@@ -523,7 +542,14 @@ exports.createUser = async (req, res) => {
           message: `Student limit reached (${quota.currentStudents}/${quota.studentLimit} under ${quota.planName}). Request a limit extension from Platform Super Admin.`,
         });
       }
-    } else if (assignedRole === 'TEACHER') {
+    } else if ([
+      'TEACHER',
+      'TRANSPORT_MANAGER',
+      'EXAM_CONTROLLER',
+      'RECEPTIONIST',
+      'NURSE',
+      'SECURITY',
+    ].includes(assignedRole)) {
       const quota = await checkStaffQuota(resolvedInstId);
       if (!quota.allowed) {
         return res.status(403).json({

@@ -18,6 +18,11 @@ const ROLE_OPTIONS: { role: UserRole; label: string }[] = [
   { role: 'ACCOUNTANT', label: 'Accountant' },
   { role: 'LIBRARIAN', label: 'Librarian' },
   { role: 'WARDEN', label: 'Hostel Warden' },
+  { role: 'TRANSPORT_MANAGER', label: 'Transport & Fleet' },
+  { role: 'EXAM_CONTROLLER', label: 'Exam Controller' },
+  { role: 'RECEPTIONIST', label: 'Front Desk' },
+  { role: 'NURSE', label: 'Campus Nurse' },
+  { role: 'SECURITY', label: 'Gate Security' },
   { role: 'INSTITUTION_ADMIN', label: 'Institution Admin (Web)' },
   { role: 'SUPER_ADMIN', label: 'Super Admin (Web)' },
 ];

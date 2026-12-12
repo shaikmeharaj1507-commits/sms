@@ -224,6 +224,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
       case 'ACCOUNTANT': return '/dashboard/accountant';
       case 'LIBRARIAN': return '/dashboard/librarian';
       case 'WARDEN': return '/dashboard/hostel';
+      case 'TRANSPORT_MANAGER': return '/dashboard/transport';
+      case 'EXAM_CONTROLLER': return '/dashboard/exam-controller';
+      case 'RECEPTIONIST': return '/dashboard/reception';
+      case 'NURSE': return '/dashboard/nurse';
+      case 'SECURITY': return '/dashboard/security';
       default: return '/dashboard/admin';
     }
   };
@@ -240,17 +245,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   ];
 
   const navItems = [
-    { label: 'Dashboard', path: getDashboardPath(), icon: LayoutDashboard, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
-    { label: 'School SOP & Rules', path: '/sop', icon: BookOpenCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'] },
-    { label: 'Students', path: '/students', icon: Users, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
-    { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
+    { label: 'Dashboard', path: getDashboardPath(), icon: LayoutDashboard, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'] },
+    { label: 'School SOP & Rules', path: '/sop', icon: BookOpenCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'] },
+    { label: 'Students', path: '/students', icon: Users, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'NURSE', 'RECEPTIONIST', 'EXAM_CONTROLLER'] },
+    { label: 'Faculty', path: '/faculty', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER'] },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: GraduationCap, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
-    { label: 'Class Sections', path: '/academics/classes', icon: BookOpen, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
+    { label: 'Class Sections', path: '/academics/classes', icon: BookOpen, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER'] },
     { label: 'Mark Attendance', path: '/attendance/mark', icon: CheckSquare, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'] },
     { label: 'My Attendance', path: '/attendance/report', icon: CheckSquare, roles: ['STUDENT', 'PARENT', 'TEACHER'] },
     { label: 'Timetable', path: '/timetable/class', icon: Calendar, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT'] },
     { label: 'Assignments', path: '/assignments', icon: FileText, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT'] },
-    { label: 'Examinations', path: '/exams', icon: FileSearch, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'] },
+    { label: 'Examinations', path: '/exams', icon: FileSearch, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 'EXAM_CONTROLLER'] },
+    { label: 'Exam Results', path: '/exams/results', icon: Award, roles: ['EXAM_CONTROLLER'] },
     { label: 'Fees & Finance', path: '/finance/invoices', icon: IndianRupee, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Student Fee Management', path: '/finance/student-fees', icon: Users, roles: ['ACCOUNTANT'] },
     { label: 'Fee Structure', path: '/finance/fee-structure', icon: Building2, roles: ['ACCOUNTANT'] },
@@ -270,24 +276,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Lost & Damaged', path: '/library/lost-damaged', icon: AlertTriangle, roles: ['LIBRARIAN'] },
     { label: 'Fine Management', path: '/library/fines', icon: IndianRupee, roles: ['LIBRARIAN'] },
     { label: 'Library Reports', path: '/library/analytics', icon: BarChart3, roles: ['LIBRARIAN'] },
-    { label: 'Transport', path: '/transport/routes', icon: Bus, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
+    { label: 'Transport', path: '/transport/routes', icon: Bus, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT', 'TRANSPORT_MANAGER'] },
     { label: 'Hostel', path: '/hostel/buildings', icon: Home, roles: ['INSTITUTION_ADMIN', 'STUDENT', 'PARENT'] },
     { label: 'Hostel Students', path: '/hostel/students', icon: Users, roles: ['WARDEN'] },
     { label: 'Rooms & Blocks', path: '/hostel/rooms', icon: Home, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'] },
     { label: 'Hostel Attendance', path: '/hostel/attendance', icon: CheckSquare, roles: ['WARDEN'] },
-    { label: 'Leave & Outpass', path: '/hostel/outpass', icon: CalendarCheck, roles: ['WARDEN'] },
+    { label: 'Leave & Outpass', path: '/hostel/outpass', icon: CalendarCheck, roles: ['WARDEN', 'SECURITY'] },
     { label: 'Student Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['WARDEN'] },
     { label: 'Complaints', path: '/hostel/complaints', icon: AlertCircle, roles: ['WARDEN'] },
     { label: 'Visitors', path: '/hostel/visitors', icon: UserCheck, roles: ['WARDEN'] },
     { label: 'Mess Management', path: '/hostel/mess', icon: Utensils, roles: ['WARDEN'] },
     { label: 'Announcements', path: '/hostel/announcements', icon: Bell, roles: ['WARDEN'] },
     { label: 'Hostel Reports', path: '/hostel/reports', icon: BarChart3, roles: ['WARDEN'] },
-    { label: 'Admissions', path: '/admissions/applications', icon: UserPlus, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
-    { label: 'Notice Board', path: '/communication/notices', icon: Bell, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
+    { label: 'Admissions', path: '/admissions/applications', icon: UserPlus, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'RECEPTIONIST'] },
+    { label: 'Notice Board', path: '/communication/notices', icon: Bell, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'] },
     { label: 'Platform Admin Notices', path: '/communication/platform-notices', icon: ShieldCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
-    { label: 'Academic Calendar', path: '/events', icon: Calendar, roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'] },
+    { label: 'Academic Calendar', path: '/events', icon: Calendar, roles: ['PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'TRANSPORT_MANAGER'] },
     { label: 'Parent Communication', path: '/communication/messages', icon: MessageSquare, roles: ['INSTITUTION_ADMIN', 'TEACHER', 'PARENT'] },
-    { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN'] },
+    { label: 'Leave Requests', path: '/leave/requests', icon: CalendarCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'] },
     { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Reports & Analytics', path: '/reports/analytics', icon: BarChart3, roles: ['INSTITUTION_ADMIN', 'PRINCIPAL'] },
     { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, roles: ['INSTITUTION_ADMIN'] },
@@ -306,6 +312,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Fees & Financial Overview', path: '/admin/finance', icon: IndianRupee },
     { label: 'Role & User Management', path: '/admin/users', icon: ShieldCheck },
     { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck },
+    { label: 'Transport & Fleet Ops', path: '/dashboard/transport', icon: Bus },
+    { label: 'Exam Controller Desk', path: '/dashboard/exam-controller', icon: FileSearch },
+    { label: 'Front Desk & Reception', path: '/dashboard/reception', icon: UserPlus },
+    { label: 'Campus Nurse Clinic', path: '/dashboard/nurse', icon: AlertCircle },
+    { label: 'Gate Security Desk', path: '/dashboard/security', icon: Lock },
     { label: 'Library Overview', path: '/admin/library', icon: Library },
     { label: 'Hostel Overview', path: '/admin/hostel', icon: Home },
     { label: 'Transport Management', path: '/admin/transport', icon: Bus },
@@ -320,6 +331,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Dashboard', path: '/dashboard/principal', icon: LayoutDashboard },
     { label: 'Approvals & Leave Desk', path: '/leave/requests', icon: CalendarCheck },
     { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck },
+    { label: 'Transport & Fleet Ops', path: '/dashboard/transport', icon: Bus },
+    { label: 'Exam Controller Desk', path: '/dashboard/exam-controller', icon: FileSearch },
+    { label: 'Front Desk & Reception', path: '/dashboard/reception', icon: UserPlus },
+    { label: 'Campus Nurse Clinic', path: '/dashboard/nurse', icon: AlertCircle },
+    { label: 'Gate Security Desk', path: '/dashboard/security', icon: Lock },
     { label: 'Students Directory', path: '/students', icon: Users },
     { label: 'Faculty Directory', path: '/faculty', icon: GraduationCap },
     { label: 'Class Allocation', path: '/teacher/allocation', icon: UserCheck },

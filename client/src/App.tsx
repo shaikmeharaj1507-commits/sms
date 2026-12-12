@@ -23,6 +23,11 @@ import { ParentDashboard } from './pages/dashboard/ParentDashboard';
 import { AccountantDashboard } from './pages/dashboard/AccountantDashboard';
 import { LibrarianDashboard } from './pages/dashboard/LibrarianDashboard';
 import { HostelDashboard } from './pages/dashboard/HostelDashboard';
+import { TransportManagerDashboard } from './pages/dashboard/TransportManagerDashboard';
+import { ExamControllerDashboard } from './pages/dashboard/ExamControllerDashboard';
+import { ReceptionistDashboard } from './pages/dashboard/ReceptionistDashboard';
+import { NurseDashboard } from './pages/dashboard/NurseDashboard';
+import { SecurityDashboard } from './pages/dashboard/SecurityDashboard';
 
 // Module 3: Student & Faculty Views
 import { StudentListPage } from './pages/students/StudentListPage';
@@ -147,32 +152,39 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     ['/dashboard/accountant', ['ACCOUNTANT']],
     ['/dashboard/librarian', ['LIBRARIAN']],
     ['/dashboard/hostel', ['WARDEN']],
+    ['/dashboard/transport', ['TRANSPORT_MANAGER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/dashboard/exam-controller', ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/dashboard/reception', ['RECEPTIONIST', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/dashboard/nurse', ['NURSE', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/dashboard/security', ['SECURITY', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/communication/platform-notices', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/approvals/parents', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/leave/requests', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN']],
+    ['/leave/requests', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY']],
     ['/attendance/report', ['STUDENT', 'PARENT', 'TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/attendance/reports', ['STUDENT', 'PARENT', 'TEACHER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/finance/invoices', ['STUDENT', 'PARENT', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
     ['/library/books', ['STUDENT', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN']],
-    ['/transport/routes', ['STUDENT', 'PARENT', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/transport/routes', ['STUDENT', 'PARENT', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TRANSPORT_MANAGER']],
     ['/hostel/buildings', ['STUDENT', 'PARENT', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
+    ['/hostel/outpass', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN', 'SECURITY']],
     ['/admin', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/audit-logs', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/settings', ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
-    ['/reports', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
+    ['/reports', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT', 'EXAM_CONTROLLER']],
     ['/finance', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT']],
-    ['/students', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN']],
-    ['/faculty', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
-    ['/academics', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
+    ['/students', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'NURSE', 'RECEPTIONIST', 'EXAM_CONTROLLER']],
+    ['/faculty', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER']],
+    ['/academics', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER']],
     ['/attendance', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER']],
     ['/assignments', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
-    ['/exams', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
+    ['/exams', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'EXAM_CONTROLLER']],
     ['/library', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'LIBRARIAN']],
-    ['/transport', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/transport', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TRANSPORT_MANAGER']],
     ['/hostel', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN']],
     ['/communication/messages', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']],
-    ['/communication/notices', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']],
-    ['/admissions/applications', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/communication/notices', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY']],
+    ['/events', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'TRANSPORT_MANAGER']],
+    ['/admissions/applications', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'RECEPTIONIST']],
     ['/documents', ['INSTITUTION_ADMIN', 'PRINCIPAL']],
   ];
   const pathRule = pathRoleRules.find(([prefix]) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));
@@ -202,6 +214,11 @@ export const AppContent: React.FC = () => {
       case 'ACCOUNTANT': return '/dashboard/accountant';
       case 'LIBRARIAN': return '/dashboard/librarian';
       case 'WARDEN': return '/dashboard/hostel';
+      case 'TRANSPORT_MANAGER': return '/dashboard/transport';
+      case 'EXAM_CONTROLLER': return '/dashboard/exam-controller';
+      case 'RECEPTIONIST': return '/dashboard/reception';
+      case 'NURSE': return '/dashboard/nurse';
+      case 'SECURITY': return '/dashboard/security';
       default: return '/dashboard/admin';
     }
   };
@@ -232,6 +249,11 @@ export const AppContent: React.FC = () => {
       <Route path="/dashboard/accountant" element={<ProtectedRoute><AccountantDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/librarian" element={<ProtectedRoute><LibrarianDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/hostel" element={<ProtectedRoute><HostelDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/transport" element={<ProtectedRoute><TransportManagerDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/exam-controller" element={<ProtectedRoute><ExamControllerDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/reception" element={<ProtectedRoute><ReceptionistDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/nurse" element={<ProtectedRoute><NurseDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard/security" element={<ProtectedRoute><SecurityDashboard /></ProtectedRoute>} />
 
       {/* Module 3: Students & Faculty */}
       <Route path="/students" element={<ProtectedRoute><StudentListPage /></ProtectedRoute>} />

@@ -37,6 +37,11 @@ export const LoginPage: React.FC = () => {
         case 'ACCOUNTANT': navigate('/dashboard/accountant'); break;
         case 'LIBRARIAN': navigate('/dashboard/librarian'); break;
         case 'WARDEN': navigate('/dashboard/hostel'); break;
+        case 'TRANSPORT_MANAGER': navigate('/dashboard/transport'); break;
+        case 'EXAM_CONTROLLER': navigate('/dashboard/exam-controller'); break;
+        case 'RECEPTIONIST': navigate('/dashboard/reception'); break;
+        case 'NURSE': navigate('/dashboard/nurse'); break;
+        case 'SECURITY': navigate('/dashboard/security'); break;
         default: navigate('/dashboard/admin'); break;
       }
     } catch (err: any) {

@@ -168,6 +168,11 @@ exports.register = async (req, res, next) => {
       'ACCOUNTANT',
       'LIBRARIAN',
       'WARDEN',
+      'TRANSPORT_MANAGER',
+      'EXAM_CONTROLLER',
+      'RECEPTIONIST',
+      'NURSE',
+      'SECURITY',
     ];
     if (!validRoles.includes(requestedRole)) {
       return res.status(400).json({ success: false, message: `Invalid role '${requestedRole}'.` });
@@ -291,7 +296,14 @@ exports.register = async (req, res, next) => {
             message: `Student enrollment limit reached (${quota.currentStudents}/${quota.studentLimit} for ${quota.planName}). Contact your school administration or request a limit extension from Super Admin.`,
           });
         }
-      } else if (requestedRole === 'TEACHER') {
+      } else if ([
+        'TEACHER',
+        'TRANSPORT_MANAGER',
+        'EXAM_CONTROLLER',
+        'RECEPTIONIST',
+        'NURSE',
+        'SECURITY',
+      ].includes(requestedRole)) {
         const quota = await checkStaffQuota(instId);
         if (!quota.allowed) {
           return res.status(403).json({
@@ -305,7 +317,17 @@ exports.register = async (req, res, next) => {
 
     const assignedRole = requestedRole;
     const requiresInstitutionApproval = [
-      'STUDENT', 'TEACHER', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN',
+      'STUDENT',
+      'TEACHER',
+      'PRINCIPAL',
+      'ACCOUNTANT',
+      'LIBRARIAN',
+      'WARDEN',
+      'TRANSPORT_MANAGER',
+      'EXAM_CONTROLLER',
+      'RECEPTIONIST',
+      'NURSE',
+      'SECURITY',
     ].includes(assignedRole);
     const user = await User.create({
       name: name.trim(),

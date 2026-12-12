@@ -59,6 +59,16 @@ export default function TabsLayout() {
         return { title: 'Catalog', icon: BookOpen };
       case 'WARDEN':
         return { title: 'Rooms', icon: Home };
+      case 'TRANSPORT_MANAGER':
+        return { title: 'Routes', icon: Bus };
+      case 'EXAM_CONTROLLER':
+        return { title: 'Exams', icon: BookOpen };
+      case 'RECEPTIONIST':
+        return { title: 'Visitors', icon: Briefcase };
+      case 'NURSE':
+        return { title: 'Clinic', icon: Briefcase };
+      case 'SECURITY':
+        return { title: 'Passes', icon: Briefcase };
       case 'PRINCIPAL':
         return { title: 'People', icon: GraduationCap };
       case 'TEACHER':
@@ -83,6 +93,16 @@ export default function TabsLayout() {
         return { title: 'Desk', icon: Briefcase };
       case 'WARDEN':
         return { title: 'Hostel Ops', icon: Briefcase };
+      case 'TRANSPORT_MANAGER':
+        return { title: 'Fleet Ops', icon: Bus };
+      case 'EXAM_CONTROLLER':
+        return { title: 'Results', icon: BookOpen };
+      case 'RECEPTIONIST':
+        return { title: 'Inquiries', icon: Briefcase };
+      case 'NURSE':
+        return { title: 'Profiles', icon: Briefcase };
+      case 'SECURITY':
+        return { title: 'Gate Log', icon: Briefcase };
       case 'TEACHER':
         return { title: 'Coursework', icon: BookOpen };
       default:

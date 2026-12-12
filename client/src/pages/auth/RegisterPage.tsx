@@ -50,6 +50,11 @@ export const RegisterPage: React.FC = () => {
     'ACCOUNTANT',
     'LIBRARIAN',
     'WARDEN',
+    'TRANSPORT_MANAGER',
+    'EXAM_CONTROLLER',
+    'RECEPTIONIST',
+    'NURSE',
+    'SECURITY',
     'INSTITUTION_ADMIN',
     'SUPER_ADMIN',
   ];
@@ -87,6 +92,11 @@ export const RegisterPage: React.FC = () => {
     { role: 'ACCOUNTANT', label: 'Accountant' },
     { role: 'LIBRARIAN', label: 'Librarian' },
     { role: 'WARDEN', label: 'Hostel Warden' },
+    { role: 'TRANSPORT_MANAGER', label: 'Transport & Fleet Manager' },
+    { role: 'EXAM_CONTROLLER', label: 'Examination Controller' },
+    { role: 'RECEPTIONIST', label: 'Front Desk & Receptionist' },
+    { role: 'NURSE', label: 'Campus Nurse / Infirmary' },
+    { role: 'SECURITY', label: 'Campus Gate Security' },
     { role: 'INSTITUTION_ADMIN', label: 'Admin (Institution Admin)' },
     { role: 'SUPER_ADMIN', label: 'Super Admin (Platform Owner)' },
   ];
@@ -200,6 +210,11 @@ export const RegisterPage: React.FC = () => {
         case 'ACCOUNTANT': navigate('/dashboard/accountant'); break;
         case 'LIBRARIAN': navigate('/dashboard/librarian'); break;
         case 'WARDEN': navigate('/dashboard/hostel'); break;
+        case 'TRANSPORT_MANAGER': navigate('/dashboard/transport'); break;
+        case 'EXAM_CONTROLLER': navigate('/dashboard/exam-controller'); break;
+        case 'RECEPTIONIST': navigate('/dashboard/reception'); break;
+        case 'NURSE': navigate('/dashboard/nurse'); break;
+        case 'SECURITY': navigate('/dashboard/security'); break;
         default: navigate('/dashboard/admin'); break;
       }
     } catch (err: any) {

@@ -5,6 +5,10 @@ export type FeatureKey =
   | 'LIBRARY'
   | 'HOSTEL'
   | 'TRANSPORT'
+  | 'EXAM_SUITE'
+  | 'FRONT_DESK'
+  | 'CAMPUS_CLINIC'
+  | 'GATE_SECURITY'
   | 'DOCUMENTS_VAULT'
   | 'REPORTS_ANALYTICS'
   | 'AUDIT_LOGS';
@@ -13,7 +17,11 @@ export const FEATURE_CATALOG: Array<{ key: FeatureKey; label: string; descriptio
   { key: 'FINANCE_ADVANCED', label: 'Advanced Finance & Audit', description: 'Scholarships, Expenses & Financial MIS Audit' },
   { key: 'LIBRARY', label: 'Library Management', description: 'Book Catalog, Issue/Return Circulation & Fines' },
   { key: 'HOSTEL', label: 'Hostel & Mess Suite', description: 'Buildings, Room Allocations, Mess & Outpass' },
-  { key: 'TRANSPORT', label: 'Transport Routes', description: 'Fleet Tracking, Bus Routes & Stop Allocations' },
+  { key: 'TRANSPORT', label: 'Transport & Fleet Ops', description: 'Live Bus Trips, Boarding, Routes & Maintenance' },
+  { key: 'EXAM_SUITE', label: 'Examination Controller Suite', description: 'Exam Hall Seating, Invigilators & Result Publishing' },
+  { key: 'FRONT_DESK', label: 'Front Desk & Reception', description: 'Campus Visitors & Walk-in Admission Inquiries' },
+  { key: 'CAMPUS_CLINIC', label: 'Campus Nurse & Infirmary', description: 'Medical Profiles, Clinic Visits & Parent Pickup Alerts' },
+  { key: 'GATE_SECURITY', label: 'Campus Gate Security', description: 'Live Outpass & Leave Gate Pass Verification' },
   { key: 'DOCUMENTS_VAULT', label: 'Documents & Vault', description: 'Verified Digital Certificates & Archive' },
   { key: 'REPORTS_ANALYTICS', label: 'Executive Reports & MIS', description: 'Cross-module Institutional Analytics & Exports' },
   { key: 'AUDIT_LOGS', label: 'Security Audit Logs', description: 'Tamper-evident Activity & Access Logs' },
@@ -25,7 +33,12 @@ export const PATH_FEATURE_MAP: Array<[string, FeatureKey]> = [
   ['/hostel', 'HOSTEL'],
   ['/admin/hostel', 'HOSTEL'],
   ['/transport', 'TRANSPORT'],
+  ['/dashboard/transport', 'TRANSPORT'],
   ['/admin/transport', 'TRANSPORT'],
+  ['/dashboard/exam-controller', 'EXAM_SUITE'],
+  ['/dashboard/reception', 'FRONT_DESK'],
+  ['/dashboard/nurse', 'CAMPUS_CLINIC'],
+  ['/dashboard/security', 'GATE_SECURITY'],
   ['/documents', 'DOCUMENTS_VAULT'],
   ['/admin/documents', 'DOCUMENTS_VAULT'],
   ['/finance/expenses', 'FINANCE_ADVANCED'],

@@ -5,7 +5,12 @@ export type MobileUserRole =
   | 'PARENT'
   | 'ACCOUNTANT'
   | 'LIBRARIAN'
-  | 'WARDEN';
+  | 'WARDEN'
+  | 'TRANSPORT_MANAGER'
+  | 'EXAM_CONTROLLER'
+  | 'RECEPTIONIST'
+  | 'NURSE'
+  | 'SECURITY';
 
 export type WebOnlyRole = 'SUPER_ADMIN' | 'INSTITUTION_ADMIN' | 'ADMIN';
 

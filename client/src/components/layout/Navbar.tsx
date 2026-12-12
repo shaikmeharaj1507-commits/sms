@@ -269,6 +269,11 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
       'leave_updated',
       'notice_updated',
       'platform_notice_updated',
+      'transport_updated',
+      'exam_updated',
+      'visitor_updated',
+      'health_updated',
+      'gate_updated',
     ],
     () => {
       void fetchAlertsAndCount();

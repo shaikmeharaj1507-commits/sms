@@ -28,6 +28,11 @@ const ALL_ROLES = [
   'ACCOUNTANT',
   'LIBRARIAN',
   'WARDEN',
+  'TRANSPORT_MANAGER',
+  'EXAM_CONTROLLER',
+  'RECEPTIONIST',
+  'NURSE',
+  'SECURITY',
 ];
 
 export const RoleUserManagementPage: React.FC = () => {

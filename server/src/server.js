@@ -108,6 +108,9 @@ const planRoutes = require('./routes/planRoutes');
 const platformNoticeRoutes = require('./routes/platformNoticeRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
 const sopRoutes = require('./routes/sopRoutes');
+const frontDeskRoutes = require('./routes/frontDeskRoutes');
+const healthRoutes = require('./routes/healthRoutes');
+const gateRoutes = require('./routes/gateRoutes');
 
 // API Routes Base Endpoint
 app.get('/api/v1', (req, res) => {
@@ -145,6 +148,9 @@ const routeMounts = [
   ['/transport', transportRoutes],
   ['/principal', principalRoutes],
   ['/realtime', realtimeRoutes],
+  ['/front-desk', frontDeskRoutes],
+  ['/health', healthRoutes],
+  ['/gate', gateRoutes],
 ];
 
 // Mount every API router on both /api/v1/<route> and root /<route> so clients

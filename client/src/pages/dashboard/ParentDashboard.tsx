@@ -52,6 +52,8 @@ export const ParentDashboard: React.FC = () => {
     totalPending: 0,
     status: 'NO_FEE_PLAN',
   });
+  const [liveTrips, setLiveTrips] = useState<any[]>([]);
+  const [clinicVisits, setClinicVisits] = useState<any[]>([]);
   const [selectedTeacherEmail, setSelectedTeacherEmail] = useState('');
   const [selectedTeacherName, setSelectedTeacherName] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('General Academics');
@@ -128,7 +130,7 @@ export const ParentDashboard: React.FC = () => {
       const studentEmail = s.email || '';
 
       // 2. Fetch live child data in parallel
-      const [asgRes, subRes, notRes, msgRes, tchRes, roomRes, routeRes, feeRes] = await Promise.allSettled([
+      const [asgRes, subRes, notRes, msgRes, tchRes, roomRes, routeRes, feeRes, tripRes, healthRes] = await Promise.allSettled([
         API.get('/assignments'),
         API.get('/assignments/my-submissions'),
         API.get('/notices'),
@@ -137,6 +139,8 @@ export const ParentDashboard: React.FC = () => {
         API.get('/hostel/rooms'),
         API.get('/transport/routes'),
         API.get('/finance/my-invoices'),
+        API.get('/transport/my-trip'),
+        API.get('/health/my-child'),
       ]);
 
       if (asgRes.status === 'fulfilled') {
@@ -204,6 +208,12 @@ export const ParentDashboard: React.FC = () => {
       if (feeRes.status === 'fulfilled' && feeRes.value.data?.feeSummary) {
         setFeeSummary(feeRes.value.data.feeSummary);
       }
+      if (tripRes.status === 'fulfilled') {
+        setLiveTrips(tripRes.value.data?.trips || []);
+      }
+      if (healthRes.status === 'fulfilled') {
+        setClinicVisits(healthRes.value.data?.visits || []);
+      }
     } catch (err) {
       console.error('Error fetching parent portal records:', err);
       if (forceCheck) {
@@ -262,7 +272,7 @@ export const ParentDashboard: React.FC = () => {
   }, [user?._id]);
 
   useRealtimeSync(
-    ['student_updated', 'notice_updated', 'event_updated', 'finance_updated', 'hostel_updated', 'leave_updated', 'allocation_updated', 'parent_approval_updated'],
+    ['student_updated', 'notice_updated', 'event_updated', 'finance_updated', 'hostel_updated', 'leave_updated', 'allocation_updated', 'parent_approval_updated', 'transport_updated', 'health_updated', 'exam_updated', 'gate_updated'],
     () => {
       fetchChildPortalData(true);
     }
@@ -509,6 +519,46 @@ export const ParentDashboard: React.FC = () => {
           </div>
         )}
       </ElevatedCard>
+
+      {/* Live Bus Trip & Campus Clinic Sync (when active) */}
+      {(liveTrips.length > 0 || clinicVisits.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {liveTrips.length > 0 && (
+            <ElevatedCard title="Live School Bus Trip" subtitle="Updated in real time by Transport Manager">
+              <div className="space-y-2 text-xs mt-1">
+                {liveTrips.slice(0, 2).map((t: any) => (
+                  <div key={t._id} className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-slate-900">{t.routeName} • {t.vehicleNo}</p>
+                      <p className="text-[11px] text-slate-600">Current Stop: {t.currentStop}</p>
+                    </div>
+                    <Badge variant={t.status === 'COMPLETED' ? 'green' : 'amber'}>{t.status}</Badge>
+                  </div>
+                ))}
+              </div>
+            </ElevatedCard>
+          )}
+          {clinicVisits.length > 0 && (
+            <ElevatedCard title="Campus Infirmary Alerts" subtitle="Privacy-scoped clinic logs for your child">
+              <div className="space-y-2 text-xs mt-1">
+                {clinicVisits.slice(0, 2).map((v: any) => (
+                  <div key={v._id} className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-slate-900">{v.symptoms}</p>
+                      <p className="text-[11px] text-slate-600">
+                        {v.temperature ? `${v.temperature} • ` : ''}{new Date(v.checkInAt).toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <Badge variant={v.disposition === 'RETURNED_TO_CLASS' ? 'green' : 'amber'}>
+                      {String(v.disposition || '').replace(/_/g, ' ')}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </ElevatedCard>
+          )}
+        </div>
+      )}
 
       {/* Academic Stat Cards Grid from Live Database */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

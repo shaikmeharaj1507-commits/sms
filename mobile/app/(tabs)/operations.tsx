@@ -183,6 +183,117 @@ export default function OperationsTab() {
       };
     }
 
+    if (role === 'TRANSPORT_MANAGER') {
+      return {
+        title: 'Fleet Operations',
+        subtitle: 'Live bus routes, maintenance & staff leave',
+        items: [
+          {
+            title: 'Transport Routes',
+            subtitle: 'Active bus routes, drivers & student riders',
+            route: '/(modules)/transport',
+            icon: <Bus size={20} color={Colors.emeraldBrand} />,
+          },
+          {
+            title: 'Apply for Staff Leave',
+            subtitle: 'Submit leave request to Principal / Admin',
+            route: '/(modules)/leaves',
+            icon: <CalendarCheck size={20} color={Colors.amberBrand} />,
+          },
+        ],
+      };
+    }
+
+    if (role === 'EXAM_CONTROLLER') {
+      return {
+        title: 'Examination Operations',
+        subtitle: 'Schedules, result publishing & staff leave',
+        items: [
+          {
+            title: 'Exams & Results',
+            subtitle: 'Inspect marks & exam records',
+            route: '/(modules)/exams',
+            icon: <FileText size={20} color={Colors.amberBrand} />,
+          },
+          {
+            title: 'Timetable Overview',
+            subtitle: 'Check class schedules before slot allocation',
+            route: '/(modules)/timetable',
+            icon: <Calendar size={20} color={Colors.blueBrand} />,
+          },
+          {
+            title: 'Apply for Staff Leave',
+            subtitle: 'Submit leave request to Principal / Admin',
+            route: '/(modules)/leaves',
+            icon: <CalendarCheck size={20} color={Colors.emeraldBrand} />,
+          },
+        ],
+      };
+    }
+
+    if (role === 'RECEPTIONIST') {
+      return {
+        title: 'Front Desk Operations',
+        subtitle: 'Admissions, visitors & staff leave',
+        items: [
+          {
+            title: 'Admissions & Inquiries',
+            subtitle: 'Review converted applications',
+            route: '/(modules)/admissions',
+            icon: <FileText size={20} color={Colors.indigoBrand} />,
+          },
+          {
+            title: 'Apply for Staff Leave',
+            subtitle: 'Submit leave request to Principal / Admin',
+            route: '/(modules)/leaves',
+            icon: <CalendarCheck size={20} color={Colors.amberBrand} />,
+          },
+        ],
+      };
+    }
+
+    if (role === 'NURSE') {
+      return {
+        title: 'Clinic Operations',
+        subtitle: 'Infirmary care, parent alerts & staff leave',
+        items: [
+          {
+            title: 'Clinic Queue & Visits',
+            subtitle: 'Open infirmary console on Dashboard',
+            route: '/(tabs)/dashboard',
+            icon: <CheckSquare size={20} color={Colors.emeraldBrand} />,
+          },
+          {
+            title: 'Apply for Staff Leave',
+            subtitle: 'Submit leave request to Principal / Admin',
+            route: '/(modules)/leaves',
+            icon: <CalendarCheck size={20} color={Colors.amberBrand} />,
+          },
+        ],
+      };
+    }
+
+    if (role === 'SECURITY') {
+      return {
+        title: 'Gate & Outpass Ops',
+        subtitle: 'Hostel outpasses, leaves & gate security',
+        items: [
+          {
+            title: 'Hostel Outpasses',
+            subtitle: 'Inspect active student outpasses',
+            route: '/(modules)/hostel?tab=outpass',
+            icon: <Home size={20} color={Colors.indigoBrand} />,
+          },
+          {
+            title: 'Leave Requests',
+            subtitle: 'Verify approved day-leave records',
+            route: '/(modules)/leaves',
+            icon: <CalendarCheck size={20} color={Colors.amberBrand} />,
+          },
+        ],
+      };
+    }
+
     // Principal Campus Operations
     return {
       title: 'Campus Operations',

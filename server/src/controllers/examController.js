@@ -1,12 +1,14 @@
 const Exam = require('../models/Exam');
 const ExamResult = require('../models/ExamResult');
+const ExamScheduleSlot = require('../models/ExamScheduleSlot');
+const ResultPublicationBatch = require('../models/ResultPublicationBatch');
 const TeacherAllocation = require('../models/TeacherAllocation');
 const Student = require('../models/Student');
 const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
-const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
+const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER'];
 const teacherHasClass = async (req, gradeClass) => {
   if (req.user?.role !== 'TEACHER') return true;
   return Boolean(await TeacherAllocation.exists({
@@ -66,7 +68,11 @@ exports.createExam = async (req, res, next) => {
       }
 
       const createdExams = await Exam.insertMany(validDocs);
-      emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { term, gradeClass, count: createdExams.length } });
+      emitRealtimeEvent({
+        event: 'exam_updated',
+        roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER', 'TEACHER', 'STUDENT', 'PARENT'],
+        data: { term, gradeClass, count: createdExams.length },
+      });
       return res.status(201).json({
         success: true,
         message: `Scheduled ${createdExams.length} subject examination(s) for ${term} (${gradeClass})!`,
@@ -88,7 +94,11 @@ exports.createExam = async (req, res, next) => {
       totalMarks: Number(totalMarks) || 100,
       status: status || 'Scheduled',
     });
-    emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { examId: exam._id } });
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER', 'TEACHER', 'STUDENT', 'PARENT'],
+      data: { examId: exam._id },
+    });
     res.status(201).json({ success: true, message: `Exam for "${exam.subject}" scheduled successfully!`, data: exam });
   } catch (err) {
     next(err);
@@ -113,7 +123,11 @@ exports.updateExam = async (req, res, next) => {
     if (status !== undefined) exam.status = status;
 
     await exam.save();
-    emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { examId: exam._id } });
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER', 'TEACHER', 'STUDENT', 'PARENT'],
+      data: { examId: exam._id },
+    });
     res.status(200).json({ success: true, message: `Exam "${exam.subject}" updated successfully!`, data: exam });
   } catch (err) {
     next(err);
@@ -126,7 +140,11 @@ exports.deleteExam = async (req, res, next) => {
     if (!exam) return res.status(404).json({ success: false, message: 'Exam not found.' });
     if (!await teacherHasClass(req, exam.gradeClass)) return res.status(403).json({ success: false, message: 'You may only delete exams for your assigned classes.' });
     await Exam.deleteOne({ _id: exam._id });
-    emitRealtimeEvent({ event: 'exam_updated', roles: ['*'], data: { examId: exam._id, deleted: true } });
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER', 'TEACHER'],
+      data: { examId: exam._id, deleted: true },
+    });
     res.status(200).json({ success: true, message: 'Exam removed successfully.' });
   } catch (err) {
     next(err);
@@ -228,6 +246,13 @@ exports.createExamResult = async (req, res, next) => {
       req,
     });
 
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL'],
+      emails: [student.email, student.parentEmail].filter(Boolean),
+      data: { action: 'RESULT_SAVED', resultId: result._id },
+    });
+
     res.status(201).json({ success: true, message: 'Student marksheet saved to database!', data: result });
   } catch (err) {
     next(err);
@@ -241,6 +266,175 @@ exports.deleteExamResult = async (req, res, next) => {
     if (!await teacherHasClass(req, result.gradeClass)) return res.status(403).json({ success: false, message: 'You may only delete results for your assigned classes.' });
     await ExamResult.deleteOne({ _id: result._id });
     res.status(200).json({ success: true, message: 'Marksheet record deleted.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Exam Controller Suite: Seating Slots & Result Moderation/Publication
+exports.getControllerDashboard = async (req, res, next) => {
+  try {
+    const [exams, slots, results, batches, studentCount] = await Promise.all([
+      Exam.find().sort({ date: 1 }).limit(30),
+      ExamScheduleSlot.find().sort({ examDate: 1, startTime: 1 }).limit(40),
+      ExamResult.find().lean(),
+      ResultPublicationBatch.find().sort({ updatedAt: -1 }),
+      Student.countDocuments(),
+    ]);
+
+    const publishedBatches = batches.filter((b) => b.moderationStatus === 'PUBLISHED').length;
+    const passCount = results.filter((r) => Number(r.percentage) >= 40).length;
+    const avgPercentage =
+      results.length > 0
+        ? Number((results.reduce((acc, r) => acc + (Number(r.percentage) || 0), 0) / results.length).toFixed(1))
+        : 0;
+    const passRate = results.length > 0 ? Number(((passCount / results.length) * 100).toFixed(1)) : 0;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        stats: {
+          scheduledExams: exams.length,
+          publishedSlots: slots.filter((s) => s.status === 'PUBLISHED').length,
+          totalSlots: slots.length,
+          resultsRecorded: results.length,
+          publishedBatches,
+          totalStudents: studentCount,
+          avgPercentage,
+          passRate,
+        },
+        exams,
+        slots,
+        batches,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getExamSlots = async (req, res, next) => {
+  try {
+    const role = String(req.user?.role || '').toUpperCase();
+    const filter = {};
+    if (role === 'STUDENT' || role === 'PARENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (!student || (role === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({ success: true, slots: [], data: [] });
+      }
+      filter.gradeClass = student.gradeClass;
+      filter.status = { $in: ['PUBLISHED', 'COMPLETED'] };
+    }
+    const slots = await ExamScheduleSlot.find(filter).sort({ examDate: 1, startTime: 1 });
+    res.status(200).json({ success: true, count: slots.length, slots, data: slots });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.createExamSlot = async (req, res, next) => {
+  try {
+    const {
+      term,
+      subject,
+      gradeClass,
+      section = 'All',
+      examDate,
+      startTime,
+      endTime,
+      room,
+      seatRange = '',
+      invigilatorName = '',
+      invigilatorEmail = '',
+      status = 'PUBLISHED',
+    } = req.body;
+
+    if (!term || !subject || !gradeClass || !examDate || !startTime || !endTime || !room) {
+      return res.status(400).json({
+        success: false,
+        message: 'Term, subject, grade/class, date, time window, and hall/room are required.',
+      });
+    }
+
+    const slot = await ExamScheduleSlot.create({
+      term: String(term).trim(),
+      subject: String(subject).trim(),
+      gradeClass: String(gradeClass).trim(),
+      section: String(section).trim(),
+      examDate: String(examDate).trim(),
+      startTime: String(startTime).trim(),
+      endTime: String(endTime).trim(),
+      room: String(room).trim(),
+      seatRange: String(seatRange).trim(),
+      invigilatorName: String(invigilatorName).trim(),
+      invigilatorEmail: String(invigilatorEmail).trim().toLowerCase(),
+      status: ['DRAFT', 'PUBLISHED', 'COMPLETED'].includes(status) ? status : 'PUBLISHED',
+      createdBy: req.user?.name || 'Exam Controller',
+    });
+
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      emails: slot.invigilatorEmail ? [slot.invigilatorEmail] : [],
+      data: { action: 'SLOT_CREATED', slotId: slot._id, gradeClass: slot.gradeClass },
+    });
+
+    res.status(201).json({ success: true, message: 'Exam hall & invigilation slot saved.', slot, data: slot });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.deleteExamSlot = async (req, res, next) => {
+  try {
+    const slot = await ExamScheduleSlot.findByIdAndDelete(req.params.id);
+    if (!slot) return res.status(404).json({ success: false, message: 'Exam slot not found.' });
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'],
+      data: { action: 'SLOT_DELETED', slotId: slot._id },
+    });
+    res.status(200).json({ success: true, message: 'Exam slot removed.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.publishResultBatch = async (req, res, next) => {
+  try {
+    const { term, gradeClass, section = 'All', moderationStatus = 'PUBLISHED', remarks = '' } = req.body;
+    if (!term || !gradeClass) {
+      return res.status(400).json({ success: false, message: 'Exam term and grade/class are required.' });
+    }
+    if (!['OPEN', 'LOCKED', 'PUBLISHED'].includes(moderationStatus)) {
+      return res.status(400).json({ success: false, message: 'Invalid batch moderation status.' });
+    }
+
+    const batch = await ResultPublicationBatch.findOneAndUpdate(
+      { term: String(term).trim(), gradeClass: String(gradeClass).trim(), section: String(section).trim() },
+      {
+        moderationStatus,
+        remarks: String(remarks).trim(),
+        publishedAt: moderationStatus === 'PUBLISHED' ? new Date() : null,
+        publishedBy: req.user?.name || 'Exam Controller',
+      },
+      { upsert: true, new: true }
+    );
+
+    const targets = await Student.find({ gradeClass: String(gradeClass).trim() }).select('email parentEmail');
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      emails: targets.flatMap((s) => [s.email, s.parentEmail]).filter(Boolean),
+      data: { action: 'BATCH_STATUS', term: batch.term, gradeClass: batch.gradeClass, moderationStatus },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `${batch.term} (${batch.gradeClass}) marked as ${moderationStatus}.`,
+      batch,
+      data: batch,
+    });
   } catch (err) {
     next(err);
   }
