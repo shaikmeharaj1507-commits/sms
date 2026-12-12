@@ -2,8 +2,10 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const RefreshSession = require('../models/RefreshSession');
+const Institution = require('../models/Institution');
 const { getAccessSecret } = require('../config/jwt');
 const { realtimeEmitter } = require('../utils/realtimeEvents');
+const { demoStateAt, refreshDemoState } = require('../utils/demoTrial');
 
 const router = express.Router();
 
@@ -30,6 +32,17 @@ router.get('/stream', async (req, res) => {
       .lean();
     if (!user || user.isActive === false) {
       return res.status(401).json({ success: false, message: 'User not active.' });
+    }
+
+    let institution = null;
+    if (user.role !== 'SUPER_ADMIN') {
+      institution = user.institutionId ? await Institution.findById(user.institutionId) : null;
+      if (!institution) return res.status(403).json({ success: false, message: 'Institution access is unavailable.' });
+      institution = await refreshDemoState(institution);
+      const state = demoStateAt(institution);
+      if (['PENDING_REVIEW', 'REJECTED', 'LOCKED'].includes(state) || institution.isActive === false) {
+        return res.status(403).json({ success: false, code: state === 'LOCKED' ? 'DEMO_EXPIRED' : 'INSTITUTION_SUSPENDED', message: 'Institution access is unavailable.' });
+      }
     }
 
     const userRole = String(user.role || '').toUpperCase().trim();
@@ -88,8 +101,19 @@ router.get('/stream', async (req, res) => {
     };
 
     realtimeEmitter.on('realtime_event', onEvent);
-    const keepAlive = setInterval(() => {
-      res.write(': ping\n\n');
+    const keepAlive = setInterval(async () => {
+      try {
+        const activeSession = await RefreshSession.exists({ sessionId: decoded.sid, userId: decoded.id, revokedAt: null, expiresAt: { $gt: new Date() } });
+        let hasAccess = Boolean(activeSession);
+        if (hasAccess && userRole !== 'SUPER_ADMIN') {
+          let currentInstitution = await Institution.findById(userInstitutionId);
+          if (currentInstitution) currentInstitution = await refreshDemoState(currentInstitution);
+          const currentState = demoStateAt(currentInstitution);
+          hasAccess = Boolean(currentInstitution && currentInstitution.isActive !== false && !['PENDING_REVIEW', 'REJECTED', 'LOCKED'].includes(currentState));
+        }
+        if (!hasAccess) { clearInterval(keepAlive); res.end(); return; }
+        res.write(': ping\n\n');
+      } catch { clearInterval(keepAlive); res.end(); }
     }, 25000);
 
     req.on('close', () => {

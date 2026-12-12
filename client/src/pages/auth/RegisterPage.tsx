@@ -243,6 +243,9 @@ export const RegisterPage: React.FC = () => {
           <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-emerald-700">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Showcase &amp; Pricing
           </Link>
+          <Link to="/demo-request" className="ml-4 inline-flex items-center gap-1.5 text-xs font-black text-emerald-700 hover:text-emerald-900">
+            Request a 30-day institution demo
+          </Link>
         </div>
 
         <div className="text-center mb-5">

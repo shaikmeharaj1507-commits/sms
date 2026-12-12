@@ -67,6 +67,16 @@ interface InstitutionRow {
   amountPaid?: number;
   paymentReference?: string;
   subscriptionEndDate?: string;
+  demoStatus?: 'NONE' | 'PENDING_REVIEW' | 'REJECTED' | 'ACTIVE' | 'GRACE' | 'LOCKED' | 'CONVERTED';
+  demoAppliedAt?: string;
+  demoStartsAt?: string;
+  demoEndsAt?: string;
+  demoGraceEndsAt?: string;
+  demoReviewNote?: string;
+  demoManualUnlockUntil?: string;
+  subscriptionRequestedPlanCode?: string;
+  subscriptionRequestedBillingCycle?: 'MONTHLY' | 'YEARLY' | null;
+  subscriptionRequestedAt?: string;
   studentCount?: number;
   teacherCount?: number;
   userCount?: number;
@@ -212,6 +222,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
   useEffect(() => {
     fetchPlatformData();
+    const refreshInstitutions = window.setInterval(() => { void fetchPlatformData(); }, 30_000);
     const refreshAlerts = () => {
       API.get('/platform-notices', { params: { direction: 'SCHOOL_TO_SUPER_ADMIN' } })
         .then((res) => {
@@ -221,7 +232,10 @@ export const SuperAdminDashboard: React.FC = () => {
         .catch(() => {});
     };
     window.addEventListener('eduos_platform_notices_updated', refreshAlerts);
-    return () => window.removeEventListener('eduos_platform_notices_updated', refreshAlerts);
+    return () => {
+      window.clearInterval(refreshInstitutions);
+      window.removeEventListener('eduos_platform_notices_updated', refreshAlerts);
+    };
   }, []);
 
   const openCreateModal = () => {
@@ -302,10 +316,36 @@ export const SuperAdminDashboard: React.FC = () => {
     }
   };
 
+  const handleReviewDemo = async (inst: InstitutionRow, decision: 'APPROVE' | 'REJECT') => {
+    const note = decision === 'REJECT' ? window.prompt('Reason for rejecting this demo application?') : (window.prompt('Optional approval note:') || '');
+    if (decision === 'REJECT' && !note?.trim()) return;
+    try {
+      const res = await API.patch(`/institutions/${inst._id}/demo-review`, { decision, note: note || '' });
+      showToast(res.data?.message || 'Demo application reviewed.');
+      await fetchPlatformData();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Could not review this demo application.', 'error');
+    }
+  };
+
+  const handleUnlockDemo = async (inst: InstitutionRow) => {
+    const reason = window.prompt('Enter the reason for the temporary institution unlock:');
+    if (!reason?.trim()) return;
+    const rawDays = window.prompt('Unlock duration in days (1–30):', '7');
+    if (!rawDays) return;
+    try {
+      const res = await API.patch(`/institutions/${inst._id}/demo-unlock`, { reason: reason.trim(), days: Number(rawDays) });
+      showToast(res.data?.message || 'Institution access unlocked.');
+      await fetchPlatformData();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Could not unlock this institution.', 'error');
+    }
+  };
+
   const openPayModal = (inst: InstitutionRow) => {
     const matchedPlan =
-      plans.find((p) => p._id === inst.planId || p.code === inst.planCode) || plans.find((p) => p.isPopular) || plans[0];
-    const cycle: 'MONTHLY' | 'YEARLY' = inst.billingCycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
+      plans.find((p) => p.code === inst.subscriptionRequestedPlanCode) || plans.find((p) => p._id === inst.planId || p.code === inst.planCode) || plans.find((p) => p.isPopular) || plans[0];
+    const cycle: 'MONTHLY' | 'YEARLY' = inst.subscriptionRequestedBillingCycle || (inst.billingCycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY');
     const expectedAmt = matchedPlan
       ? cycle === 'YEARLY'
         ? matchedPlan.yearlyPrice
@@ -578,6 +618,37 @@ export const SuperAdminDashboard: React.FC = () => {
           />
         </div>
       </div>
+
+      {institutions.some((inst) => ['PENDING_REVIEW', 'ACTIVE', 'GRACE', 'LOCKED'].includes(inst.demoStatus || '')) && (
+        <ElevatedCard title="30-Day Demo Applications & Access" subtitle="Live institution requests, trial dates, grace periods, and Super Admin review actions">
+          <div className="grid gap-3">
+            {institutions.filter((inst) => ['PENDING_REVIEW', 'ACTIVE', 'GRACE', 'LOCKED'].includes(inst.demoStatus || '')).map((inst) => (
+              <div key={inst._id} className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-black text-slate-900">{inst.name}</p>
+                    <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-black uppercase text-indigo-700">{inst.demoStatus?.replace('_', ' ')}</span>
+                    <span className="font-mono text-[10px] font-bold text-slate-500">{inst.code}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">{inst.email || inst.admins?.[0]?.email || 'Administrator email unavailable'} · {inst.phone || 'No phone provided'}</p>
+                  {inst.demoStatus === 'PENDING_REVIEW' && <p className="mt-1 text-[11px] text-amber-700">Applied {inst.demoAppliedAt ? new Date(inst.demoAppliedAt).toLocaleString() : 'date unavailable'} · {inst.demoReviewNote || 'Waiting for review'}</p>}
+                  {['ACTIVE', 'GRACE'].includes(inst.demoStatus || '') && <p className="mt-1 text-[11px] text-slate-500">Trial ends {inst.demoEndsAt ? new Date(inst.demoEndsAt).toLocaleString() : 'date unavailable'} · Grace ends {inst.demoGraceEndsAt ? new Date(inst.demoGraceEndsAt).toLocaleString() : 'date unavailable'}</p>}
+                  {inst.demoStatus === 'LOCKED' && <p className="mt-1 text-[11px] text-rose-700">Institution data is preserved. A subscription or audited temporary unlock is required to restore access.</p>}
+                  {inst.subscriptionRequestedAt && <p className="mt-1 text-[11px] font-bold text-blue-700">Plan request: {inst.subscriptionRequestedPlanCode} · {inst.subscriptionRequestedBillingCycle} · {new Date(inst.subscriptionRequestedAt).toLocaleString()}</p>}
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {inst.demoStatus === 'PENDING_REVIEW' && <>
+                    <PillButton size="sm" variant="green" onClick={() => handleReviewDemo(inst, 'APPROVE')}>Approve · Start 30 days</PillButton>
+                    <PillButton size="sm" variant="danger" onClick={() => handleReviewDemo(inst, 'REJECT')}>Reject</PillButton>
+                  </>}
+                  {inst.demoStatus === 'LOCKED' && <PillButton size="sm" variant="blue" onClick={() => handleUnlockDemo(inst)}>Temporary unlock</PillButton>}
+                  {inst.subscriptionRequestedAt && <PillButton size="sm" variant="green" onClick={() => openPayModal(inst)}>Review plan/payment</PillButton>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </ElevatedCard>
+      )}
 
       {activeTab === 'institutions' ? (
         <ElevatedCard

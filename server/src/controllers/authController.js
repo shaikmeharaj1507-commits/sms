@@ -15,6 +15,7 @@ const { loadPlanForInstitution, checkStudentQuota, checkStaffQuota } = require('
 const connectDB = require('../config/db');
 const { getAccessSecret, getRefreshSecret } = require('../config/jwt');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
+const { demoStateAt, refreshDemoState } = require('../utils/demoTrial');
 
 const generateTokens = (id, role, sessionId = crypto.randomUUID(), rememberSession = true) => {
   const accessToken = jwt.sign(
@@ -277,10 +278,12 @@ exports.register = async (req, res, next) => {
         });
       }
 
-      if (resolvedInstitution.isActive === false) {
+      resolvedInstitution = await refreshDemoState(resolvedInstitution);
+      const currentDemoState = demoStateAt(resolvedInstitution);
+      if (resolvedInstitution.isActive === false || ['PENDING_REVIEW', 'REJECTED', 'LOCKED'].includes(currentDemoState)) {
         return res.status(403).json({
           success: false,
-          code: 'INSTITUTION_SUSPENDED',
+          code: currentDemoState === 'LOCKED' ? 'DEMO_EXPIRED' : currentDemoState === 'PENDING_REVIEW' ? 'DEMO_PENDING_REVIEW' : currentDemoState === 'REJECTED' ? 'DEMO_APPLICATION_REJECTED' : 'INSTITUTION_SUSPENDED',
           message: 'Registration is closed because this institution access is currently suspended or pending activation.',
         });
       }
@@ -507,10 +510,6 @@ exports.login = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials. Please verify your email and password.' });
     }
 
-    if (!user.isActive) {
-      return res.status(403).json({ success: false, message: 'Your account has been deactivated. Please contact your administrator.' });
-    }
-
     if (user.accountApprovalStatus === 'PENDING') {
       return res.status(403).json({
         success: false,
@@ -546,7 +545,18 @@ exports.login = async (req, res, next) => {
           message: 'Your assigned institution could not be found.',
         });
       }
-      if (institution.isActive === false) {
+      institution = await refreshDemoState(institution);
+      const lifecycle = demoStateAt(institution);
+      if (lifecycle === 'PENDING_REVIEW') {
+        return res.status(403).json({ success: false, code: 'DEMO_PENDING_REVIEW', message: 'Your demo request is awaiting Super Admin approval. The 30-day trial starts after approval.' });
+      }
+      if (lifecycle === 'REJECTED') {
+        return res.status(403).json({ success: false, code: 'DEMO_APPLICATION_REJECTED', message: institution.demoReviewNote || 'Your demo request was not approved.' });
+      }
+      if (lifecycle === 'LOCKED') {
+        return res.status(403).json({ success: false, code: 'DEMO_EXPIRED', message: 'The demo and 5-day grace period have ended. Contact the platform administrator to restore access.' });
+      }
+      if (institution.isActive === false && lifecycle !== 'GRACE') {
         return res.status(403).json({
           success: false,
           code: 'INSTITUTION_SUSPENDED',
@@ -560,6 +570,10 @@ exports.login = async (req, res, next) => {
         loadPlanForInstitution(institution),
       ]);
       branding = buildInstitutionBranding(institution, setting, plan);
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({ success: false, message: 'Your account has been deactivated. Please contact your administrator.' });
     }
 
     // Ensure student record exists only for STUDENT user (never auto-create/leak for unapproved PARENT)
@@ -644,8 +658,12 @@ exports.refreshToken = async (req, res, next) => {
     }
 
     if (user.role !== 'SUPER_ADMIN') {
-      const inst = user.institutionId ? await Institution.findById(user.institutionId) : null;
-      if (!inst || inst.isActive === false) {
+      let inst = user.institutionId ? await Institution.findById(user.institutionId) : null;
+      if (inst) inst = await refreshDemoState(inst);
+      const lifecycle = demoStateAt(inst);
+      if (lifecycle === 'PENDING_REVIEW') return res.status(403).json({ success: false, code: 'DEMO_PENDING_REVIEW', message: 'Your institution demo request is awaiting Super Admin review.' });
+      if (lifecycle === 'LOCKED') return res.status(403).json({ success: false, code: 'DEMO_EXPIRED', message: 'The demo and grace period have ended. Contact the platform administrator to restore access.' });
+      if (!inst || (inst.isActive === false && lifecycle !== 'GRACE')) {
         return res.status(403).json({
           success: false,
           code: 'INSTITUTION_SUSPENDED',

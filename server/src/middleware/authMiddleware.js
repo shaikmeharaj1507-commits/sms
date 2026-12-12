@@ -5,6 +5,7 @@ const Institution = require('../models/Institution');
 const RefreshSession = require('../models/RefreshSession');
 const { getAccessSecret } = require('../config/jwt');
 const { tenantStorage } = require('../utils/tenantContext');
+const { demoStateAt, refreshDemoState } = require('../utils/demoTrial');
 
 const protect = async (req, res, next) => {
   let token;
@@ -76,7 +77,7 @@ const protect = async (req, res, next) => {
         });
       }
 
-      const institution = await Institution.findById(user.institutionId);
+      let institution = await Institution.findById(user.institutionId);
       if (!institution) {
         return res.status(403).json({
           success: false,
@@ -85,7 +86,19 @@ const protect = async (req, res, next) => {
         });
       }
 
-      if (institution.isActive === false) {
+      institution = await refreshDemoState(institution);
+      const demoState = demoStateAt(institution);
+      if (demoState === 'PENDING_REVIEW') {
+        return res.status(403).json({ success: false, code: 'DEMO_PENDING_REVIEW', message: 'Your institution demo request is awaiting Super Admin review.' });
+      }
+      if (demoState === 'REJECTED') {
+        return res.status(403).json({ success: false, code: 'DEMO_APPLICATION_REJECTED', message: institution.demoReviewNote || 'The institution demo request was not approved.' });
+      }
+      if (demoState === 'LOCKED') {
+        return res.status(403).json({ success: false, code: 'DEMO_EXPIRED', message: 'The demo and grace period have ended. Contact the platform administrator to restore institution access.' });
+      }
+
+      if (institution.isActive === false && demoState !== 'GRACE') {
         return res.status(403).json({
           success: false,
           code: 'INSTITUTION_SUSPENDED',

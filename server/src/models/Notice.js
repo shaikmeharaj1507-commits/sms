@@ -25,6 +25,7 @@ const noticeSchema = new mongoose.Schema({
     type: String,
     trim: true,
   },
+  systemKey: { type: String, default: undefined, select: false },
   priority: {
     type: String,
     enum: ['Normal', 'Important', 'Urgent'],
@@ -51,6 +52,11 @@ const noticeSchema = new mongoose.Schema({
       default: null,
     },
 }, { timestamps: true });
+
+noticeSchema.index({ institutionId: 1, systemKey: 1 }, {
+  unique: true,
+  partialFilterExpression: { systemKey: { $type: 'string' } },
+});
 
 module.exports = mongoose.model('Notice', noticeSchema);
 

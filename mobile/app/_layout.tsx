@@ -1,4 +1,5 @@
 import React from 'react';
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,6 +8,7 @@ import { AuthProvider } from '../src/context/AuthContext';
 import { ToastProvider } from '../src/context/ToastContext';
 import { ConfirmProvider } from '../src/context/ConfirmContext';
 import { Colors } from '../src/theme/tokens';
+import { DemoTrialNotice } from '../src/components/DemoTrialNotice';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,12 +27,10 @@ export default function RootLayout() {
           <ConfirmProvider>
             <AuthProvider>
               <StatusBar style="dark" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: Colors.bgMain },
-                }}
-              />
+              <View style={{ flex: 1, backgroundColor: Colors.bgMain }}>
+                <DemoTrialNotice />
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.bgMain } }} />
+              </View>
             </AuthProvider>
           </ConfirmProvider>
         </ToastProvider>

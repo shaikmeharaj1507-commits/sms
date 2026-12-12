@@ -144,6 +144,9 @@ const resolveInstitutionEntitlements = (institution, plan) => {
   }
 
   const unlockedFeatures = Array.isArray(institution?.unlockedFeatures) ? institution.unlockedFeatures : [];
+  const hasDemoAccess = ['ACTIVE', 'GRACE'].includes(String(institution?.demoStatus || '').toUpperCase()) ||
+    (String(institution?.demoStatus || '').toUpperCase() === 'LOCKED' && institution?.isActive === true && institution?.demoManualUnlockUntil && new Date(institution.demoManualUnlockUntil) > new Date());
+  if (hasDemoAccess) planFeatures = [...ALL_FEATURE_KEYS];
 
   const enabledFeatures = Array.from(
     new Set([
@@ -151,6 +154,7 @@ const resolveInstitutionEntitlements = (institution, plan) => {
       FEATURE_KEYS.FINANCE_BASIC,
       ...planFeatures,
       ...unlockedFeatures,
+      ...(hasDemoAccess ? ALL_FEATURE_KEYS : []),
     ])
   );
 
@@ -168,6 +172,8 @@ const resolveInstitutionEntitlements = (institution, plan) => {
     planFeatures,
     unlockedFeatures,
     enabledFeatures,
+    isDemo: hasDemoAccess,
+    demoStatus: hasDemoAccess ? institution.demoStatus : null,
   };
 };
 

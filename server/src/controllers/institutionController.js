@@ -11,6 +11,7 @@ const { resolveInstitutionEntitlements, ALL_FEATURE_KEYS } = require('../utils/p
 const { checkStudentQuota, checkStaffQuota, loadPlanForInstitution } = require('../middleware/featureMiddleware');
 const { logAudit } = require('../utils/auditLogger');
 const { realtimeEmitter } = require('../utils/realtimeEvents');
+const { demoStateAt, refreshDemoState } = require('../utils/demoTrial');
 
 const ensureInstitutionSettings = async (institution) => {
   if (!institution?._id) return null;
@@ -38,12 +39,13 @@ exports.verifyInstitutionCode = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Institution code is required.' });
     }
 
-    const institution = await Institution.findOne({ code });
+    let institution = await Institution.findOne({ code });
     if (!institution) {
       return res.status(404).json({ success: false, message: `No institution found with code '${code}'.` });
     }
 
-    if (institution.isActive === false) {
+    institution = await refreshDemoState(institution);
+    if (institution.isActive === false || ['PENDING_REVIEW', 'REJECTED', 'LOCKED'].includes(demoStateAt(institution))) {
       return res.status(403).json({
         success: false,
         code: 'INSTITUTION_SUSPENDED',
@@ -72,9 +74,13 @@ exports.verifyInstitutionCode = async (req, res, next) => {
 
 exports.getPublicInstitutions = async (req, res, next) => {
   try {
-    const institutions = await Institution.find({ isActive: { $ne: false } })
-      .select('_id name code type logo address')
-      .sort({ name: 1 });
+    const candidates = await Institution.find({ isActive: { $ne: false } }).sort({ name: 1 });
+    const institutions = [];
+    for (let institution of candidates) {
+      institution = await refreshDemoState(institution);
+      if (['PENDING_REVIEW', 'REJECTED', 'LOCKED'].includes(demoStateAt(institution))) continue;
+      institutions.push({ _id: institution._id, name: institution.name, code: institution.code, type: institution.type, logo: institution.logo, address: institution.address });
+    }
 
     res.status(200).json({
       success: true,
@@ -97,7 +103,7 @@ exports.getMyEntitlements = async (req, res, next) => {
         quota: null,
       });
     }
-    const inst = req.institution || (await Institution.findById(instId));
+    const inst = await refreshDemoState(req.institution || (await Institution.findById(instId)));
     if (!inst) {
       return res.status(404).json({ success: false, message: 'Institution not found.' });
     }
@@ -107,10 +113,21 @@ exports.getMyEntitlements = async (req, res, next) => {
       checkStaffQuota(inst),
     ]);
     const entitlements = resolveInstitutionEntitlements(inst, plan);
+    const effectiveDemoStatus = demoStateAt(inst);
+    const effectiveDemoEnd = inst.demoStatus === 'LOCKED' && inst.demoManualUnlockUntil ? inst.demoManualUnlockUntil : (effectiveDemoStatus === 'GRACE' ? inst.demoGraceEndsAt : inst.demoEndsAt);
     res.status(200).json({
       success: true,
       gradeRange: normalizeGradeRange(inst.gradeRange),
       entitlements,
+      demo: ['ACTIVE', 'GRACE'].includes(effectiveDemoStatus) ? {
+        status: effectiveDemoStatus,
+        startsAt: inst.demoStartsAt,
+        endsAt: inst.demoEndsAt,
+        graceEndsAt: effectiveDemoEnd,
+        remainingMs: Math.max(0, (effectiveDemoEnd)?.getTime?.() - Date.now() || 0),
+      } : null,
+      subscriptionRequest: inst.subscriptionRequestedAt ? { planCode: inst.subscriptionRequestedPlanCode, billingCycle: inst.subscriptionRequestedBillingCycle, requestedAt: inst.subscriptionRequestedAt } : null,
+      subscriptionRequest: inst.subscriptionRequestedAt ? { planCode: inst.subscriptionRequestedPlanCode, billingCycle: inst.subscriptionRequestedBillingCycle, requestedAt: inst.subscriptionRequestedAt } : null,
       quota: {
         ...studentQuota,
         currentStaff: staffQuota.currentStaff,
@@ -120,6 +137,119 @@ exports.getMyEntitlements = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+};
+
+exports.requestDemo = async (req, res, next) => {
+  let createdInstitution = null;
+  let createdUser = null;
+  try {
+    const { institutionName, institutionCode, type = 'SCHOOL', gradeRange = '1-10', address = '', phone = '', email, website = '', affiliation = '', name, adminEmail, password } = req.body || {};
+    const cleanName = String(institutionName || '').trim();
+    const cleanCode = String(institutionCode || '').trim().toUpperCase();
+    const cleanEmail = String(adminEmail || email || '').trim().toLowerCase();
+    const cleanAdminName = String(name || '').trim();
+    if (!cleanName || !/^[A-Z0-9][A-Z0-9-]{2,49}$/.test(cleanCode) || !cleanEmail || !cleanAdminName || typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ success: false, message: 'Institution details, administrator name/email, and a password of at least 8 characters are required.' });
+    }
+    if (!['SCHOOL', 'COLLEGE'].includes(String(type).toUpperCase())) return res.status(400).json({ success: false, message: 'Institution type is invalid.' });
+    if (await Institution.exists({ code: cleanCode })) return res.status(409).json({ success: false, message: 'This institution code is already registered.' });
+    if (await User.exists({ email: cleanEmail })) return res.status(409).json({ success: false, message: 'This administrator email already has an account.' });
+
+    createdInstitution = await Institution.create({
+      name: cleanName, code: cleanCode, type: String(type).toUpperCase(), gradeRange: normalizeGradeRange(gradeRange),
+      address: String(address).trim(), phone: String(phone).trim(), email: cleanEmail, website: String(website).trim(), affiliation: String(affiliation).trim(),
+      isActive: false, suspendedReason: 'Demo application is awaiting Super Admin review.', billingCycle: 'TRIAL', subscriptionStatus: 'PENDING_PAYMENT',
+      demoStatus: 'PENDING_REVIEW', demoAppliedAt: new Date(),
+    });
+    await InstitutionSetting.create({ institutionId: createdInstitution._id, institutionName: createdInstitution.name, institutionCode: createdInstitution.code,
+      gradeRange: normalizeGradeRange(gradeRange), address: String(address).trim(), contactEmail: cleanEmail, contactPhone: String(phone).trim(), website: String(website).trim(), affiliation: String(affiliation).trim() });
+    createdUser = await User.create({ name: cleanAdminName, email: cleanEmail, password, role: 'INSTITUTION_ADMIN', institutionId: createdInstitution._id, phone: String(phone).trim(), accountApprovalStatus: 'APPROVED', isActive: false });
+    await logAudit({ action: 'DEMO_APPLICATION_SUBMITTED', actor: null, resource: `Demo application submitted for ${createdInstitution.name} (${createdInstitution.code})`, institutionId: createdInstitution._id, req }).catch(() => {});
+    return res.status(201).json({ success: true, pendingReview: true, message: 'Your 30-day demo request was submitted. Portal access starts only after Super Admin approval.', application: { institutionName: createdInstitution.name, institutionCode: createdInstitution.code, status: createdInstitution.demoStatus } });
+  } catch (error) {
+    if (createdUser?._id) await User.deleteOne({ _id: createdUser._id }).catch(() => {});
+    if (createdInstitution?._id) {
+      await InstitutionSetting.deleteOne({ institutionId: createdInstitution._id }).catch(() => {});
+      await Institution.deleteOne({ _id: createdInstitution._id }).catch(() => {});
+    }
+    if (error?.code === 11000) return res.status(409).json({ success: false, message: 'The institution code or administrator email is already registered.' });
+    next(error);
+  }
+};
+
+exports.reviewDemo = async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(String(req.params.id))) return res.status(400).json({ success: false, message: 'Invalid institution ID.' });
+    const decision = String(req.body?.decision || '').toUpperCase();
+    const note = String(req.body?.note || '').trim().slice(0, 1000);
+    if (!['APPROVE', 'REJECT'].includes(decision)) return res.status(400).json({ success: false, message: 'Decision must be APPROVE or REJECT.' });
+    const now = new Date();
+    const fields = { demoReviewedAt: now, demoReviewedBy: req.user._id, demoReviewNote: note };
+    if (decision === 'APPROVE') {
+      const startsAt = now;
+      const endsAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      Object.assign(fields, { demoStatus: 'ACTIVE', demoApprovedAt: now, demoApprovedBy: req.user._id, demoStartsAt: startsAt, demoEndsAt: endsAt,
+        demoGraceEndsAt: new Date(endsAt.getTime() + 5 * 24 * 60 * 60 * 1000), demoReminderKeys: [], billingCycle: 'TRIAL', subscriptionStatus: 'TRIAL', isActive: true, suspendedReason: '' });
+      await User.updateMany({ institutionId: req.params.id, role: 'INSTITUTION_ADMIN' }, { $set: { isActive: true, accountApprovalStatus: 'APPROVED' } }, { bypassTenantFilter: true });
+    } else {
+      Object.assign(fields, { demoStatus: 'REJECTED', isActive: false, suspendedReason: note || 'Demo application was not approved.' });
+    }
+    const institution = await Institution.findOneAndUpdate(
+      { _id: req.params.id, demoStatus: 'PENDING_REVIEW' },
+      { $set: fields },
+      { new: true, runValidators: true }
+    );
+    if (!institution) {
+      const exists = await Institution.exists({ _id: req.params.id });
+      return res.status(exists ? 409 : 404).json({ success: false, message: exists ? 'This demo application has already been reviewed.' : 'Institution not found.' });
+    }
+    if (decision === 'REJECT') {
+      await User.updateMany({ institutionId: institution._id }, { $set: { isActive: false } }, { bypassTenantFilter: true });
+    }
+    await logAudit({ action: decision === 'APPROVE' ? 'DEMO_APPLICATION_APPROVED' : 'DEMO_APPLICATION_REJECTED', actor: req.user, resource: `${decision} demo application for ${institution.name} (${institution.code})`, institutionId: institution._id, req }).catch(() => {});
+    return res.status(200).json({ success: true, message: decision === 'APPROVE' ? 'Demo approved. The 30-day trial has started.' : 'Demo application rejected.', institution });
+  } catch (error) { next(error); }
+};
+
+exports.unlockDemo = async (req, res, next) => {
+  try {
+    const institution = await Institution.findById(req.params.id);
+    if (!institution) return res.status(404).json({ success: false, message: 'Institution not found.' });
+    if (institution.demoStatus !== 'LOCKED') return res.status(409).json({ success: false, message: 'Only a locked demo institution can use the temporary demo unlock action.' });
+    const days = Math.min(30, Math.max(1, Number(req.body?.days) || 1));
+    const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+    if (!reason) return res.status(400).json({ success: false, message: 'A reason is required to unlock institution access.' });
+    institution.demoStatus = 'LOCKED';
+    institution.demoManualUnlockUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    institution.demoManualUnlockReason = reason;
+    institution.isActive = true;
+    institution.suspendedReason = '';
+    await institution.save();
+    await logAudit({ action: 'DEMO_TENANT_MANUALLY_UNLOCKED', actor: req.user, resource: `${institution.name} unlocked for ${days} day(s): ${reason}`, institutionId: institution._id, req }).catch(() => {});
+    return res.status(200).json({ success: true, message: `Institution access unlocked for ${days} day(s).`, institution });
+  } catch (error) { next(error); }
+};
+
+exports.requestSubscription = async (req, res, next) => {
+  try {
+    const institution = req.institution;
+    const { planCode, billingCycle, note = '' } = req.body || {};
+    const cycle = String(billingCycle || '').toUpperCase();
+    if (!institution || req.user?.role !== 'INSTITUTION_ADMIN') return res.status(403).json({ success: false, message: 'Only the institution administrator can request a subscription.' });
+    if (!['ACTIVE', 'GRACE'].includes(demoStateAt(institution))) return res.status(409).json({ success: false, message: 'Subscription requests are available only during the demo and grace periods.' });
+    if (!['MONTHLY', 'YEARLY'].includes(cycle)) return res.status(400).json({ success: false, message: 'Choose a monthly or yearly billing cycle.' });
+    const plan = await SubscriptionPlan.findOne({ code: String(planCode || '').trim().toUpperCase(), isActive: true });
+    if (!plan) return res.status(404).json({ success: false, message: 'The selected active subscription plan was not found.' });
+    institution.subscriptionRequestedPlanId = plan._id;
+    institution.subscriptionRequestedPlanCode = plan.code;
+    institution.subscriptionRequestedBillingCycle = cycle;
+    institution.subscriptionRequestedAt = new Date();
+    institution.subscriptionRequestNote = String(note).trim().slice(0, 1000);
+    await institution.save();
+    realtimeEmitter.emit('realtime_event', { event: 'subscription_request_updated', roles: ['SUPER_ADMIN'], emails: [], institutionId: institution._id, data: { institutionId: String(institution._id), institutionName: institution.name, planCode: plan.code, billingCycle: cycle } });
+    await logAudit({ action: 'INSTITUTION_SUBSCRIPTION_REQUESTED', actor: req.user, resource: `${institution.name} requested ${plan.name} ${cycle}`, institutionId: institution._id, req }).catch(() => {});
+    return res.status(200).json({ success: true, message: 'Plan request sent to Super Admin for payment instructions and verification.', requested: { planCode: plan.code, planName: plan.name, billingCycle: cycle, requestedAt: institution.subscriptionRequestedAt } });
+  } catch (error) { next(error); }
 };
 
 exports.getInstitutions = async (req, res, next) => {
@@ -488,6 +618,12 @@ exports.recordSubscriptionPayment = async (req, res, next) => {
     institution.subscriptionEndDate = end;
     institution.subscriptionStatus = activateAccess ? 'ACTIVE' : 'PENDING_PAYMENT';
     if (activateAccess) {
+      if (['ACTIVE', 'GRACE', 'LOCKED'].includes(institution.demoStatus)) institution.demoStatus = 'CONVERTED';
+      institution.subscriptionRequestedPlanId = null;
+      institution.subscriptionRequestedPlanCode = '';
+      institution.subscriptionRequestedBillingCycle = null;
+      institution.subscriptionRequestedAt = null;
+      institution.subscriptionRequestNote = '';
       institution.isActive = true;
       institution.suspendedReason = '';
     }

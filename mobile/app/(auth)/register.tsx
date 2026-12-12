@@ -118,6 +118,7 @@ export default function RegisterScreen() {
   return (
     <ScreenShell title="Create Account" subtitle="Real-Time Cloud Registration" showBack>
       <View style={styles.brandBlock}><Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="contain" /><Text style={styles.brandTitle}>Edu Sync AI</Text><Text style={styles.brandSub}>School &amp; College Management System</Text></View>
+      <PillButton label="Institution: request a 30-day demo" variant="outline" onPress={() => router.push({ pathname: '/(auth)/demo' } as never)} style={{ marginBottom: 12 }} />
       <ElevatedCard title="Account Details" subtitle="All accounts persist in MongoDB Atlas">
         <View style={styles.gap}>
           <FormField

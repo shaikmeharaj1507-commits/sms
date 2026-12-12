@@ -343,6 +343,9 @@ export const LandingShowcasePage: React.FC = () => {
               </PillButton>
             ) : (
               <>
+                <Link to="/demo-request" className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-black transition-all hover:bg-emerald-100">
+                  30-day Demo
+                </Link>
                 <Link
                   to="/login"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition-all shadow-2xs"

@@ -7,6 +7,7 @@ import { FeatureGate } from './components/ui/FeatureGate';
 // Module 1: Auth Views
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { DemoRequestPage } from './pages/auth/DemoRequestPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { LandingShowcasePage } from './pages/landing/LandingShowcasePage';
@@ -242,6 +243,7 @@ export const AppContent: React.FC = () => {
       {/* Public Auth Routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/demo-request" element={<DemoRequestPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 

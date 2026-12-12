@@ -15,6 +15,7 @@ const tenantPlugin = require('./utils/tenantPlugin');
 mongoose.plugin(tenantPlugin);
 
 const connectDB = require('./config/db');
+const { startDemoTrialJobs } = require('./utils/demoTrial');
 const errorHandler = require('./middleware/errorHandler');
 const { requireDb } = require('./middleware/requireDb');
 
@@ -22,6 +23,7 @@ const app = express();
 
 // Database Connection
 connectDB();
+mongoose.connection.once('connected', startDemoTrialJobs);
 
 // Core Middleware
 app.use(helmet());
