@@ -104,6 +104,19 @@ Schools can onboard either via **Direct Paid Package Selection** (Monthly / Year
 - **Enterprise Multi-Campus** (`ENTERPRISE`): All modules unlocked including `GATE_SECURITY`, `REPORTS_ANALYTICS`, and `AUDIT_LOGS`
 - **30-Day Demo Lifecycle**: `PENDING_REVIEW` → `ACTIVE` (30 days full product features unlocked on Super Admin approval) → `GRACE` (5 days reminder phase) → `LOCKED` (data preserved until subscription activation).
 
+### Demo application: account creation and review
+
+The `/demo` application is available in both the web client and mobile app. It creates a **pending application**, not an immediately usable school portal:
+
+1. Enter the institution name and unique institution code, institution type, grade range, optional contact information, and the proposed first administrator's name, email, and password.
+2. Review the current privacy notice and demo terms. The applicant must accept the notice, accept the trial terms, and confirm authority to apply for the institution.
+3. The backend validates and normalizes the request, records the accepted policy version and server timestamp, then creates the institution and inactive administrator account for Super Admin review. The administrator can sign in only after approval.
+4. Super Admin approval starts the 30-day trial. The trial is followed by a five-day grace period; after that, the tenant is locked with its data preserved until an authorized subscription activation or Super Admin unlock.
+
+The institution code must be 3–50 characters and use letters, digits, or hyphens (beginning with a letter or digit); it is stored in uppercase. Institution and administrator names must contain at least two characters. Administrator email must be valid, and the password must be 8–128 characters. Optional contact fields may be left blank. Duplicate institution codes and administrator emails are rejected. Demo submissions are rate-limited to five per hour per client IP.
+
+If the application is rejected by validation, the web and mobile clients show the specific field and reason returned by the API. If details look correct but submission still fails, check that the institution code is unused and that the administrator email is not already registered. The API returns HTTP `400` for invalid fields, `409` for duplicate institution codes or administrator emails, and `429` when the submission rate limit is reached. The current policy text and version are served by `GET /api/v1/institutions/demo-terms`; the application is submitted to `POST /api/v1/institutions/demo-requests`.
+
 ---
 
 ## 🛠️ Tech Stack & Architecture

@@ -22,18 +22,26 @@ const { z } = require('zod');
 const { DEMO_POLICY_VERSION, DEMO_POLICY } = require('../utils/demoTerms');
 
 const demoRequestLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
+const optionalText = (max) => z.preprocess(
+  (value) => typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.string().trim().max(max).optional(),
+);
+const optionalEmail = z.preprocess(
+  (value) => typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.string().trim().email().max(254).optional(),
+);
 const demoRequestSchema = z.object({
   institutionName: z.string().trim().min(2).max(160),
-  institutionCode: z.string().trim().min(3).max(50),
+  institutionCode: z.string().trim().min(3).max(50).transform((value) => value.toUpperCase()),
   type: z.enum(['SCHOOL', 'COLLEGE']).optional(),
-  gradeRange: z.string().optional(),
-  address: z.string().max(500).optional(),
-  phone: z.string().max(40).optional(),
-  email: z.string().email().max(254).optional(),
-  website: z.string().max(200).optional(),
-  affiliation: z.string().max(200).optional(),
+  gradeRange: optionalText(40),
+  address: optionalText(500),
+  phone: optionalText(40),
+  email: optionalEmail,
+  website: optionalText(200),
+  affiliation: optionalText(200),
   name: z.string().trim().min(2).max(120),
-  adminEmail: z.string().email().max(254),
+  adminEmail: z.string().trim().email().max(254),
   password: z.string().min(8).max(128),
   policyVersion: z.string().min(1).max(40),
   privacyAccepted: z.literal(true),
@@ -42,7 +50,7 @@ const demoRequestSchema = z.object({
 }).strict();
 const validateDemoRequest = (req, res, next) => {
   const parsed = demoRequestSchema.safeParse(req.body || {});
-  if (!parsed.success) return res.status(400).json({ success: false, message: 'Please check the institution and administrator details.', errors: parsed.error.issues.map(({ path, message }) => ({ field: path.join('.'), message })) });
+  if (!parsed.success) return res.status(400).json({ success: false, message: 'Some application details need attention. Review the fields shown and try again.', errors: parsed.error.issues.map(({ path, message }) => ({ field: path.join('.'), message })) });
   req.body = parsed.data;
   next();
 };

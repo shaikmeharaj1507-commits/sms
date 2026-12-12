@@ -62,7 +62,12 @@ export const DemoRequestPage: React.FC = () => {
         setError('The privacy notice changed. Review the current version before submitting again.');
         return;
       }
-      setError(requestError.response?.data?.message || 'Could not submit your demo request. Check your connection and try again.');
+      const fieldErrors = requestError.response?.data?.errors as Array<{ field?: string; message?: string }> | undefined;
+      if (fieldErrors?.length) {
+        setError(`Please correct: ${fieldErrors.map(({ field, message }) => `${field || 'Application'}: ${message || 'invalid value'}`).join('; ')}`);
+      } else {
+        setError(requestError.response?.data?.message || 'Could not submit your demo request. Check your connection and try again.');
+      }
     } finally { setLoading(false); }
   };
 

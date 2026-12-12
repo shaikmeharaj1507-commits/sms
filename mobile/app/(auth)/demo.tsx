@@ -65,7 +65,10 @@ export default function DemoRequestScreen() {
         API.get('/institutions/demo-terms').then((response) => setPolicy(response.data)).catch(() => {});
         setError('The privacy notice changed. Review the current version before submitting again.');
       } else {
-        setError(requestError.response?.data?.message || 'Check your connection and try again.');
+        const fieldErrors = requestError.response?.data?.errors as Array<{ field?: string; message?: string }> | undefined;
+        setError(fieldErrors?.length
+          ? `Please correct: ${fieldErrors.map(({ field, message }) => `${field || 'Application'}: ${message || 'invalid value'}`).join('; ')}`
+          : requestError.response?.data?.message || 'Check your connection and try again.');
       }
     } finally { setLoading(false); }
   };
