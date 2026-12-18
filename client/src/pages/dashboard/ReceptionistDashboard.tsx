@@ -3,7 +3,20 @@ import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
-import { UserCheck, UserPlus, Clock, LogOut, ArrowRightCircle, Users } from 'lucide-react';
+import {
+  UserCheck,
+  UserPlus,
+  Clock,
+  LogOut,
+  ArrowRightCircle,
+  Users,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  Printer,
+  X,
+  BadgeCheck,
+} from 'lucide-react';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { useAuth } from '../../context/AuthContext';
@@ -27,6 +40,13 @@ export const ReceptionistDashboard: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [visitorError, setVisitorError] = useState<string | null>(null);
+  const [inquiryError, setInquiryError] = useState<string | null>(null);
+
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [savingInquiry, setSavingInquiry] = useState(false);
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [generatedPass, setGeneratedPass] = useState<any | null>(null);
 
   const [visitorForm, setVisitorForm] = useState({
     visitorName: '',
@@ -48,9 +68,16 @@ export const ReceptionistDashboard: React.FC = () => {
     counselingNotes: '',
   });
 
+  // Keep targetGrade synchronized whenever institution gradeRange loads
+  useEffect(() => {
+    if (allowedGrades.length > 0 && !allowedGrades.includes(inquiryForm.targetGrade)) {
+      setInquiryForm((p) => ({ ...p, targetGrade: allowedGrades[0] }));
+    }
+  }, [allowedGrades, inquiryForm.targetGrade]);
+
   const flash = (text: string, type: 'success' | 'error' = 'success') => {
     setToast({ type, text });
-    setTimeout(() => setToast(null), 4000);
+    setTimeout(() => setToast(null), 5000);
   };
 
   const fetchOverview = useCallback(async () => {
@@ -74,9 +101,21 @@ export const ReceptionistDashboard: React.FC = () => {
 
   const handleCheckInVisitor = async (e: React.FormEvent) => {
     e.preventDefault();
+    setVisitorError(null);
+
+    if (!visitorForm.visitorName.trim() || !visitorForm.phone.trim() || !visitorForm.personToMeetName.trim()) {
+      setVisitorError('Visitor name, mobile number, and person to meet are required.');
+      return;
+    }
+
+    setCheckingIn(true);
     try {
       const res = await API.post('/front-desk/visitors/check-in', visitorForm);
-      flash(res.data?.message || 'Visitor checked in.');
+      const createdVisitor = res.data?.visitor || res.data?.data || null;
+      flash(res.data?.message || 'Visitor checked in & pass generated!');
+      if (createdVisitor) {
+        setGeneratedPass(createdVisitor);
+      }
       setVisitorForm({
         visitorName: '',
         phone: '',
@@ -88,46 +127,72 @@ export const ReceptionistDashboard: React.FC = () => {
       });
       await fetchOverview();
     } catch (err: any) {
-      flash(err.response?.data?.message || 'Visitor check-in failed.', 'error');
+      const errMsg = err.response?.data?.message || err.message || 'Visitor check-in failed.';
+      setVisitorError(errMsg);
+      flash(errMsg, 'error');
+    } finally {
+      setCheckingIn(false);
     }
   };
 
   const handleCheckOutVisitor = async (id: string) => {
+    setActionId(id);
     try {
       const res = await API.patch(`/front-desk/visitors/${id}/check-out`);
       flash(res.data?.message || 'Visitor checked out.');
       await fetchOverview();
     } catch (err: any) {
       flash(err.response?.data?.message || 'Check-out failed.', 'error');
+    } finally {
+      setActionId(null);
     }
   };
 
   const handleCreateInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
+    setInquiryError(null);
+
+    if (!inquiryForm.applicantName.trim() || !inquiryForm.parentName.trim() || !inquiryForm.phone.trim()) {
+      setInquiryError('Student name, parent name, and phone number are required.');
+      return;
+    }
+
+    setSavingInquiry(true);
     try {
-      const res = await API.post('/front-desk/inquiries', inquiryForm);
-      flash(res.data?.message || 'Admission inquiry saved.');
+      const res = await API.post('/front-desk/inquiries', {
+        ...inquiryForm,
+        targetGrade: inquiryForm.targetGrade || allowedGrades[0] || 'Grade 1',
+      });
+      flash(res.data?.message || 'Admission inquiry lead saved!');
       setInquiryForm((p) => ({
         ...p,
         applicantName: '',
         parentName: '',
         phone: '',
         email: '',
+        followUpDate: '',
         counselingNotes: '',
       }));
       await fetchOverview();
     } catch (err: any) {
-      flash(err.response?.data?.message || 'Could not record inquiry.', 'error');
+      const errMsg = err.response?.data?.message || err.message || 'Could not save inquiry lead.';
+      setInquiryError(errMsg);
+      flash(errMsg, 'error');
+    } finally {
+      setSavingInquiry(false);
     }
   };
 
   const handleConvertInquiry = async (id: string) => {
+    setActionId(id);
     try {
       const res = await API.post(`/front-desk/inquiries/${id}/convert`);
       flash(res.data?.message || 'Converted to Admission Application.');
       await fetchOverview();
     } catch (err: any) {
       flash(err.response?.data?.message || 'Conversion failed.', 'error');
+    } finally {
+      setActionId(null);
     }
   };
 
@@ -142,11 +207,18 @@ export const ReceptionistDashboard: React.FC = () => {
 
       {toast && (
         <div
-          className={`px-4 py-3 rounded-2xl text-xs font-bold border ${
-            toast.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
+          className={`px-4 py-3 rounded-2xl text-xs font-bold border flex items-center gap-2 ${
+            toast.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
           }`}
         >
-          {toast.text}
+          {toast.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          )}
+          <span>{toast.text}</span>
         </div>
       )}
 
@@ -159,7 +231,14 @@ export const ReceptionistDashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 space-y-6">
+          {/* Card 1: Visitor Check-In & Pass */}
           <ElevatedCard title="Issue Visitor Check-In Pass" subtitle="Syncs live to Gate Security &amp; Administration">
+            {visitorError && (
+              <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{visitorError}</span>
+              </div>
+            )}
             <form onSubmit={handleCheckInVisitor} className="space-y-3 text-xs mt-2">
               <div className="grid grid-cols-2 gap-3">
                 <input
@@ -207,13 +286,27 @@ export const ReceptionistDashboard: React.FC = () => {
                 onChange={(e) => setVisitorForm({ ...visitorForm, notes: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200"
               />
-              <PillButton type="submit" variant="green" size="md" className="w-full" icon={<UserCheck className="w-4 h-4" />}>
-                Check In &amp; Generate Pass
+              <PillButton
+                type="submit"
+                variant="green"
+                size="md"
+                className="w-full"
+                disabled={checkingIn}
+                icon={checkingIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
+              >
+                {checkingIn ? 'Generating Pass...' : 'Check In & Generate Pass'}
               </PillButton>
             </form>
           </ElevatedCard>
 
+          {/* Card 2: Walk-In Admission Inquiry */}
           <ElevatedCard title="Log Walk-In Admission Inquiry" subtitle="Convert qualified leads directly into Admissions">
+            {inquiryError && (
+              <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{inquiryError}</span>
+              </div>
+            )}
             <form onSubmit={handleCreateInquiry} className="space-y-3 text-xs mt-2">
               <div className="grid grid-cols-2 gap-3">
                 <input
@@ -267,8 +360,22 @@ export const ReceptionistDashboard: React.FC = () => {
                   className="px-3 py-2 rounded-xl border border-slate-200"
                 />
               </div>
-              <PillButton type="submit" variant="blue" size="md" className="w-full" icon={<UserPlus className="w-4 h-4" />}>
-                Save Inquiry Lead
+              <input
+                type="text"
+                placeholder="Counseling notes / previous school (optional)"
+                value={inquiryForm.counselingNotes}
+                onChange={(e) => setInquiryForm({ ...inquiryForm, counselingNotes: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200"
+              />
+              <PillButton
+                type="submit"
+                variant="blue"
+                size="md"
+                className="w-full"
+                disabled={savingInquiry}
+                icon={savingInquiry ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+              >
+                {savingInquiry ? 'Saving Lead...' : 'Save Inquiry Lead'}
               </PillButton>
             </form>
           </ElevatedCard>
@@ -287,16 +394,24 @@ export const ReceptionistDashboard: React.FC = () => {
                         {v.visitorName} <span className="font-mono text-emerald-700">[{v.badgeNumber}]</span>
                       </p>
                       <p className="text-[11px] text-slate-600">
-                        Meeting: {v.personToMeetName} • {v.purpose.replace('_', ' ')} • {v.phone}
+                        Meeting: {v.personToMeetName} • {String(v.purpose || 'VISIT').replace('_', ' ')} • {v.phone}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant={v.status === 'CHECKED_IN' ? 'green' : 'blue'}>{v.status}</Badge>
+                      <button
+                        type="button"
+                        onClick={() => setGeneratedPass(v)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold cursor-pointer"
+                      >
+                        <BadgeCheck className="w-3 h-3" /> View Pass
+                      </button>
                       {v.status === 'CHECKED_IN' && (
                         <button
                           type="button"
+                          disabled={actionId === v._id}
                           onClick={() => void handleCheckOutVisitor(v._id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer disabled:opacity-50"
                         >
                           <LogOut className="w-3 h-3" /> Check Out
                         </button>
@@ -328,10 +443,11 @@ export const ReceptionistDashboard: React.FC = () => {
                       {inq.status !== 'CONVERTED' && (
                         <button
                           type="button"
+                          disabled={actionId === inq._id}
                           onClick={() => void handleConvertInquiry(inq._id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50"
                         >
-                          <ArrowRightCircle className="w-3 h-3" /> Convert
+                          <ArrowRightCircle className="w-3 h-3" /> {actionId === inq._id ? 'Converting...' : 'Convert'}
                         </button>
                       )}
                     </div>
@@ -342,6 +458,84 @@ export const ReceptionistDashboard: React.FC = () => {
           </ElevatedCard>
         </div>
       </div>
+
+      {/* Generated Visitor Gate Pass Modal */}
+      {generatedPass && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <BadgeCheck className="w-5 h-5 text-emerald-600" />
+                <h3 className="text-base font-black text-slate-900">Official Visitor Gate Pass</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGeneratedPass(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-blue-50 border-2 border-emerald-200 space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    {institution?.name || 'Campus Institution'}
+                  </p>
+                  <p className="text-lg font-black text-slate-900 mt-0.5">{generatedPass.visitorName}</p>
+                </div>
+                <span className="px-3 py-1 rounded-xl bg-slate-900 text-white font-mono font-black text-xs">
+                  {generatedPass.badgeNumber}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-emerald-200/70">
+                <div>
+                  <span className="text-[10px] text-slate-500 block font-semibold">Mobile</span>
+                  <span className="font-bold text-slate-800">{generatedPass.phone}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-500 block font-semibold">Purpose</span>
+                  <span className="font-bold text-slate-800">{String(generatedPass.purpose || '').replace('_', ' ')}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-500 block font-semibold">Person to Meet</span>
+                  <span className="font-bold text-slate-800">{generatedPass.personToMeetName}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-500 block font-semibold">Status</span>
+                  <span className="font-black text-emerald-700">{generatedPass.status}</span>
+                </div>
+              </div>
+
+              {generatedPass.notes && (
+                <p className="text-[11px] text-slate-600 pt-1">
+                  <strong>Notes / ID:</strong> {generatedPass.notes}
+                </p>
+              )}
+              <p className="text-[10px] text-slate-400">
+                Checked In: {generatedPass.checkInAt ? new Date(generatedPass.checkInAt).toLocaleString() : 'Just now'}
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <PillButton type="button" variant="outline" size="sm" onClick={() => setGeneratedPass(null)}>
+                Close
+              </PillButton>
+              <PillButton
+                type="button"
+                variant="green"
+                size="sm"
+                icon={<Printer className="w-3.5 h-3.5" />}
+                onClick={() => window.print()}
+              >
+                Print Pass
+              </PillButton>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

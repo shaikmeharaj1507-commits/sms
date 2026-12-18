@@ -105,6 +105,7 @@ exports.checkInVisitor = async (req, res, next) => {
     emitRealtimeEvent({
       event: 'visitor_updated',
       roles: ['RECEPTIONIST', 'SECURITY', 'PRINCIPAL', 'INSTITUTION_ADMIN'],
+      institutionId: visitor.institutionId || req.tenantId || req.user?.institutionId,
       data: { action: 'CHECK_IN', visitorId: visitor._id, badgeNumber: visitor.badgeNumber },
     });
 
@@ -131,6 +132,7 @@ exports.checkOutVisitor = async (req, res, next) => {
     emitRealtimeEvent({
       event: 'visitor_updated',
       roles: ['RECEPTIONIST', 'SECURITY', 'PRINCIPAL', 'INSTITUTION_ADMIN'],
+      institutionId: visitor.institutionId || req.tenantId || req.user?.institutionId,
       data: { action: 'CHECK_OUT', visitorId: visitor._id },
     });
 
@@ -183,6 +185,7 @@ exports.createInquiry = async (req, res, next) => {
     emitRealtimeEvent({
       event: 'admission_updated',
       roles: ['RECEPTIONIST', 'PRINCIPAL', 'INSTITUTION_ADMIN'],
+      institutionId: inquiry.institutionId || req.tenantId || req.user?.institutionId,
       data: { action: 'INQUIRY_CREATED', inquiryId: inquiry._id },
     });
 
@@ -209,6 +212,7 @@ exports.updateInquiryStatus = async (req, res, next) => {
     emitRealtimeEvent({
       event: 'admission_updated',
       roles: ['RECEPTIONIST', 'PRINCIPAL', 'INSTITUTION_ADMIN'],
+      institutionId: inquiry.institutionId || req.tenantId || req.user?.institutionId,
       data: { action: 'INQUIRY_UPDATED', inquiryId: inquiry._id, status: inquiry.status },
     });
 
@@ -227,16 +231,16 @@ exports.convertInquiryToAdmission = async (req, res, next) => {
     }
 
     const totalAdm = await Admission.countDocuments();
-    const applicationNo = `ADM-${new Date().getFullYear()}-${String(totalAdm + 101)}`;
+    const applicationId = `ADM-${new Date().getFullYear()}-${String(totalAdm + 101)}`;
     const admission = await Admission.create({
-      applicationNo,
+      applicationId,
       applicantName: inquiry.applicantName,
+      applyingFor: inquiry.targetGrade,
+      previousSchool: inquiry.counselingNotes || 'Walk-in Reception Lead',
       parentName: inquiry.parentName,
-      email: inquiry.email || `${inquiry.phone.replace(/[^0-9]/g, '').slice(-8) || 'applicant'}@pending.local`,
-      phone: inquiry.phone,
-      applyingForGrade: inquiry.targetGrade,
-      status: 'SUBMITTED',
-      remarks: inquiry.counselingNotes || 'Converted from Front Desk Reception Inquiry',
+      parentEmail: inquiry.email || `${inquiry.phone.replace(/[^0-9]/g, '').slice(-8) || 'applicant'}@pending.local`,
+      parentPhone: inquiry.phone,
+      status: 'UNDER_REVIEW',
     });
 
     inquiry.status = 'CONVERTED';
@@ -248,19 +252,20 @@ exports.convertInquiryToAdmission = async (req, res, next) => {
       actorEmail: req.user?.email,
       actorRole: req.user?.role,
       action: 'CONVERT_INQUIRY_TO_ADMISSION',
-      resource: `${inquiry.applicantName} -> ${applicationNo}`,
+      resource: `${inquiry.applicantName} -> ${applicationId}`,
       req,
     });
 
     emitRealtimeEvent({
       event: 'admission_updated',
       roles: ['RECEPTIONIST', 'PRINCIPAL', 'INSTITUTION_ADMIN'],
+      institutionId: inquiry.institutionId || req.tenantId || req.user?.institutionId,
       data: { action: 'INQUIRY_CONVERTED', inquiryId: inquiry._id, admissionId: admission._id },
     });
 
     res.status(201).json({
       success: true,
-      message: `Converted ${inquiry.applicantName} to Admission Application #${applicationNo}.`,
+      message: `Converted ${inquiry.applicantName} to Admission Application #${applicationId}.`,
       admission,
       inquiry,
     });

@@ -21,6 +21,12 @@ const admissionInquirySchema = new mongoose.Schema(
     },
     convertedAdmissionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Admission', default: null },
     handledBy: { type: String, default: '', trim: true },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );

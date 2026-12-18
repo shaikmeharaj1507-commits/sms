@@ -22,6 +22,12 @@ const campusVisitorSchema = new mongoose.Schema(
       default: 'CHECKED_IN',
     },
     loggedBy: { type: String, default: '', trim: true },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );
