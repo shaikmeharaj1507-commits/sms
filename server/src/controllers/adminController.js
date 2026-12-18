@@ -425,50 +425,53 @@ exports.approveAndLinkParent = async (req, res) => {
       });
     }
 
-    if (!student) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please select a student to link with this parent before approving website access.',
-      });
-    }
-
     parentUser.role = 'PARENT';
     parentUser.parentApproved = true;
     parentUser.parentApprovalStatus = 'APPROVED';
+    parentUser.accountApprovalStatus = 'APPROVED';
     parentUser.parentApprovalRemark = String(remark || '').trim() || 'Approved for student portal access';
     parentUser.parentReviewedBy = reviewerName;
     parentUser.parentReviewedAt = new Date();
     parentUser.isActive = true;
-    parentUser.linkedStudentId = student._id;
-    parentUser.linkedStudentEmail = student.email;
-    await parentUser.save();
 
-    student.parentUserId = parentUser._id;
-    student.parentEmail = parentUser.email;
-    if (!student.parentName || student.parentName === 'Not specified') {
-      student.parentName = parentUser.name;
+    if (student) {
+      parentUser.linkedStudentId = student._id;
+      parentUser.linkedStudentEmail = student.email || '';
+      await parentUser.save();
+
+      const studentPatch = {
+        parentUserId: parentUser._id,
+        parentEmail: parentUser.email,
+      };
+      if (!student.parentName || student.parentName === 'Not specified') {
+        studentPatch.parentName = parentUser.name;
+      }
+      await Student.findByIdAndUpdate(student._id, { $set: studentPatch });
+    } else {
+      await parentUser.save();
     }
-    await student.save();
 
     await logAudit({
       actor: reviewerName,
       actorEmail: req.user?.email,
       actorRole: req.user?.role || 'INSTITUTION_ADMIN',
       action: 'APPROVE_LINK_PARENT',
-      resource: `Parent ${parentUser.email} -> Student ${student.name} (Roll ${student.rollNo})`,
+      resource: student
+        ? `Parent ${parentUser.email} -> Student ${student.name} (Roll ${student.rollNo})`
+        : `Parent ${parentUser.email} (Portal access approved; child link pending)`,
       req,
     });
 
     emitRealtimeEvent({
       event: 'parent_approval_updated',
       roles: ['PRINCIPAL', 'INSTITUTION_ADMIN', 'ADMIN'],
-      emails: [parentUser.email, student.email],
+      emails: [parentUser.email, ...(student?.email ? [student.email] : [])],
       institutionId: parentUser.institutionId,
       data: {
         action: 'APPROVED',
         parentId: parentUser._id,
         parentEmail: parentUser.email,
-        studentId: student._id,
+        studentId: student?._id || null,
       },
     });
 
@@ -478,7 +481,9 @@ exports.approveAndLinkParent = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: `${parentUser.name} approved for website access & linked exclusively to ${student.name} (Roll ${student.rollNo})!`,
+      message: student
+        ? `${parentUser.name} approved for website access & linked exclusively to ${student.name} (Roll ${student.rollNo || 'N/A'})!`
+        : `${parentUser.name} approved for website access! You can link their child once a student record is enrolled.`,
       data: updated,
     });
   } catch (err) {

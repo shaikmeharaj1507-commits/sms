@@ -288,7 +288,7 @@ export const TransportManagerDashboard: React.FC = () => {
       return {
         ...prev,
         vehicleIds: nextIds,
-        busCount: Math.max(prev.busCount, nextIds.length || 1),
+        busCount: Math.max(1, nextIds.length),
         vehicleNo: selectedDocs.map((v: any) => v.registrationNo).join(', '),
         driverName: selectedDocs.map((v: any) => v.driverName).filter(Boolean).join(', '),
         driverPhone: selectedDocs[0]?.driverPhone || prev.driverPhone,
@@ -297,7 +297,8 @@ export const TransportManagerDashboard: React.FC = () => {
   };
 
   const handleBusCountChange = (val: string) => {
-    const num = Math.max(1, Number(val) || 1);
+    const maxAvail = Math.max(1, (data.vehicles || []).length);
+    const num = Math.min(maxAvail, Math.max(1, Number(val) || 1));
     setScheduleForm((prev) => {
       const allVehicles = data.vehicles || [];
       let nextIds = [...prev.vehicleIds];
@@ -314,8 +315,8 @@ export const TransportManagerDashboard: React.FC = () => {
         ...prev,
         busCount: num,
         vehicleIds: nextIds,
-        vehicleNo: selectedDocs.length > 0 ? selectedDocs.map((v: any) => v.registrationNo).join(', ') : prev.vehicleNo,
-        driverName: selectedDocs.length > 0 ? selectedDocs.map((v: any) => v.driverName).filter(Boolean).join(', ') : prev.driverName,
+        vehicleNo: selectedDocs.length > 0 ? selectedDocs.map((v: any) => v.registrationNo).join(', ') : '',
+        driverName: selectedDocs.length > 0 ? selectedDocs.map((v: any) => v.driverName).filter(Boolean).join(', ') : '',
         driverPhone: selectedDocs[0]?.driverPhone || prev.driverPhone,
       };
     });
@@ -711,12 +712,25 @@ export const TransportManagerDashboard: React.FC = () => {
             </div>
 
             {filteredTrips.length === 0 ? (
-              <div className="py-12 text-center space-y-2 text-xs text-slate-500">
+              <div className="py-12 text-center space-y-2.5 text-xs text-slate-500">
                 <CalendarClock className="w-9 h-9 text-slate-300 mx-auto" />
-                <p className="font-bold text-slate-700">No bus trips scheduled yet.</p>
-                <p className="text-[11px] text-slate-400">
-                  Click &quot;Schedule Bus Trip&quot; to assign buses and timings to a location.
+                <p className="font-bold text-slate-700">
+                  {data.vehicles.length === 0
+                    ? 'Step 1: Register Buses in Fleet Buses & Routes first.'
+                    : 'No bus trips scheduled yet.'}
                 </p>
+                <p className="text-[11px] text-slate-400">
+                  {data.vehicles.length === 0
+                    ? 'Once you add buses to Fleet Buses, you can select how many buses & which bus to schedule here.'
+                    : 'Click "Schedule Bus Trip" to assign buses and timings to a location.'}
+                </p>
+                {data.vehicles.length === 0 && (
+                  <div className="pt-1">
+                    <PillButton variant="green" size="sm" icon={<Bus className="w-3.5 h-3.5" />} onClick={openBusModal}>
+                      Add Fleet Bus Now
+                    </PillButton>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -1093,7 +1107,39 @@ export const TransportManagerDashboard: React.FC = () => {
               </div>
             )}
 
+            {data.vehicles.length === 0 ? (
+              <div className="py-8 text-center space-y-3 text-xs text-slate-600">
+                <Bus className="w-10 h-10 text-slate-300 mx-auto" />
+                <p className="font-bold text-slate-800">
+                  No buses added in Fleet Buses &amp; Routes yet.
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Add your fleet buses first so Schedule Bus Trip automatically displays how many buses are available and which bus(es) to schedule.
+                </p>
+                <PillButton
+                  variant="green"
+                  size="sm"
+                  onClick={() => {
+                    setShowScheduleModal(false);
+                    openBusModal();
+                  }}
+                >
+                  Add Bus First
+                </PillButton>
+              </div>
+            ) : (
             <form onSubmit={handleSaveScheduledTrip} className="space-y-3.5 mt-4 text-xs">
+              {/* Auto-detected Fleet Capacity Banner */}
+              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-black text-emerald-900 inline-flex items-center gap-1.5">
+                  <Bus className="w-4 h-4 text-emerald-700" />
+                  Total Buses Available in Fleet: {data.vehicles.length} Bus{data.vehicles.length > 1 ? 'es' : ''}
+                </span>
+                <span className="text-[11px] font-bold text-emerald-700">
+                  {scheduleForm.vehicleIds.length} Selected to Schedule
+                </span>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">
@@ -1110,12 +1156,12 @@ export const TransportManagerDashboard: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    No. of Buses Used *
+                    No. of Buses Used (Max {data.vehicles.length}) *
                   </label>
                   <input
                     type="number"
                     min={1}
-                    max={50}
+                    max={data.vehicles.length}
                     required
                     value={scheduleForm.busCount}
                     onChange={(e) => handleBusCountChange(e.target.value)}
@@ -1154,60 +1200,49 @@ export const TransportManagerDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* Multi-Bus Selection */}
+              {/* Multi-Bus Selection (Strictly registered fleet buses) */}
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block font-bold text-slate-700">
-                    Select Bus(es) Provided for This Location *
+                    Which Bus(es) Should Run for This Location? *
                   </label>
                   <span className="text-[10px] font-bold text-emerald-700">
-                    {scheduleForm.vehicleIds.length} selected
+                    {scheduleForm.vehicleIds.length} of {data.vehicles.length} buses selected
                   </span>
                 </div>
-                {data.vehicles.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50/70">
-                    {data.vehicles.map((v: any) => {
-                      const checked = scheduleForm.vehicleIds.includes(v._id);
-                      return (
-                        <button
-                          key={v._id}
-                          type="button"
-                          onClick={() => handleToggleBusInSchedule(v)}
-                          className={`p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                            checked
-                              ? 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-2xs'
-                              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50/70">
+                  {data.vehicles.map((v: any) => {
+                    const checked = scheduleForm.vehicleIds.includes(v._id);
+                    return (
+                      <button
+                        key={v._id}
+                        type="button"
+                        onClick={() => handleToggleBusInSchedule(v)}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          checked
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-2xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-black truncate">
+                            {v.vehicleCode} · {v.registrationNo}
+                          </p>
+                          <p className="text-[10px] text-slate-500 truncate">
+                            {v.driverName} · {resolveBusPlace(v, data.scheduledTrips, data.routes)}
+                          </p>
+                        </div>
+                        <span
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            checked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <p className="font-black truncate">
-                              {v.vehicleCode} · {v.registrationNo}
-                            </p>
-                            <p className="text-[10px] text-slate-500 truncate">{v.driverName}</p>
-                          </div>
-                          <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                              checked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300'
-                            }`}
-                          >
-                            {checked && <CheckCircle2 className="w-3 h-3" />}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <input
-                    type="text"
-                    required
-                    placeholder="Enter bus numbers separated by comma (e.g. TS09UB1042, TS09UB1043)"
-                    value={scheduleForm.vehicleNo}
-                    onChange={(e) =>
-                      setScheduleForm({ ...scheduleForm, vehicleNo: e.target.value.toUpperCase() })
-                    }
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 uppercase"
-                  />
-                )}
+                          {checked && <CheckCircle2 className="w-3 h-3" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1292,6 +1327,7 @@ export const TransportManagerDashboard: React.FC = () => {
                 </PillButton>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}

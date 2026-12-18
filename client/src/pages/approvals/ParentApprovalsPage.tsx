@@ -74,6 +74,7 @@ export const ParentApprovalsPage: React.FC = () => {
   const [selectedStudents, setSelectedStudents] = useState<Record<string, string>>({});
   const [remarksMap, setRemarksMap] = useState<Record<string, string>>({});
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
@@ -128,25 +129,35 @@ export const ParentApprovalsPage: React.FC = () => {
   });
 
   const handleDecision = async (parent: ParentRequestItem, action: 'APPROVE' | 'REJECT') => {
-    const studentId = selectedStudents[parent._id] || parent.linkedStudentId?._id || parent.suggestedStudent?._id || '';
-    if (action === 'APPROVE' && !studentId) {
-      showFeedback('error', `Please select the child/student to link with ${parent.name} before approving portal access.`);
-      return;
-    }
+    const studentId =
+      selectedStudents[parent._id] ||
+      parent.linkedStudentId?._id ||
+      parent.suggestedStudent?._id ||
+      '';
 
+    setCardErrors((prev) => {
+      const next = { ...prev };
+      delete next[parent._id];
+      return next;
+    });
     setProcessingId(parent._id);
     try {
       const res = await API.put(`/admin/users/${parent._id}/approve-parent`, {
         approved: action === 'APPROVE',
         action,
-        studentId: action === 'APPROVE' ? studentId : undefined,
+        ...(action === 'APPROVE' && studentId ? { studentId } : {}),
         remark: remarksMap[parent._id] || '',
       });
       showFeedback('success', res.data?.message || `Parent visit ${action.toLowerCase()}d.`);
       await fetchApprovals(true);
       window.dispatchEvent(new Event('eduos_parent_approvals_changed'));
     } catch (err: any) {
-      showFeedback('error', err.response?.data?.message || `Failed to ${action.toLowerCase()} parent access.`);
+      const errMsg =
+        err.response?.data?.message ||
+        err.message ||
+        `Failed to ${action.toLowerCase()} parent access.`;
+      setCardErrors((prev) => ({ ...prev, [parent._id]: errMsg }));
+      showFeedback('error', errMsg);
     } finally {
       setProcessingId(null);
     }
@@ -421,7 +432,11 @@ export const ParentApprovalsPage: React.FC = () => {
                         }
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 font-bold text-slate-700 focus:outline-none focus:border-emerald-500"
                       >
-                        <option value="">Select Child to Link...</option>
+                        <option value="">
+                          {students.length === 0
+                            ? 'No enrolled students yet (approve portal access directly)'
+                            : 'Optional: Select Child to Link...'}
+                        </option>
                         {students.map((s) => (
                           <option key={s._id} value={s._id}>
                             {s.name} ({s.gradeClass || 'Class'}{s.section ? `-${s.section}` : ''}, Roll #{s.rollNo || 'N/A'})
@@ -440,8 +455,16 @@ export const ParentApprovalsPage: React.FC = () => {
                       />
                     </div>
 
+                    {cardErrors[parent._id] && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{cardErrors[parent._id]}</span>
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-end gap-2">
-                      {parent.approvalStatus !== 'APPROVED' && (
+                      {(parent.approvalStatus !== 'APPROVED' ||
+                        (Boolean(selectedStudentId) && selectedStudentId !== parent.linkedStudentId?._id)) && (
                         <button
                           type="button"
                           disabled={isBusy}
@@ -453,7 +476,7 @@ export const ParentApprovalsPage: React.FC = () => {
                           ) : (
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           )}
-                          Approve Parent
+                          {parent.approvalStatus === 'APPROVED' ? 'Link Selected Child' : 'Approve Parent'}
                         </button>
                       )}
 

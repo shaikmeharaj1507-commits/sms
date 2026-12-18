@@ -115,6 +115,7 @@ exports.getRoutes = async (req, res, next) => {
 
 exports.createRoute = async (req, res, next) => {
   try {
+    await TransportRoute.collection.dropIndex('routeName_1').catch(() => {});
     const { routeName, vehicleNo, driver, phone, morningPickup, eveningDrop, stops, capacity } = req.body;
     if (!routeName || !vehicleNo || !driver || !phone) {
       return res.status(400).json({ success: false, message: 'Route name, vehicle number, driver name, and phone are required.' });
@@ -174,6 +175,9 @@ exports.getVehicles = async (req, res, next) => {
 
 exports.createVehicle = async (req, res, next) => {
   try {
+    // Drop legacy non-tenant global unique index if still present on Atlas
+    await TransportVehicle.collection.dropIndex('vehicleCode_1').catch(() => {});
+
     const {
       vehicleCode: requestedCode,
       registrationNo,

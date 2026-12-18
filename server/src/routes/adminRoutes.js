@@ -21,8 +21,8 @@ router.put('/users/:id/account-approval', authorize('INSTITUTION_ADMIN'), adminC
 router.put('/users/:id/role', authorize(...ADMIN_ROLES), adminController.updateUserRole);
 router.put('/users/:id/status', authorize(...ADMIN_ROLES), adminController.toggleUserStatus);
 router.put('/users/:id/reset-password', authorize(...ADMIN_ROLES), adminController.resetUserPassword);
-router.put('/users/:id/approve-parent', authorize(...ADMIN_ROLES), adminController.approveAndLinkParent);
-router.get('/parent-approvals', authorize(...ADMIN_ROLES), adminController.getParentApprovals);
+router.put('/users/:id/approve-parent', authorize(...ADMIN_ROLES, 'SUPER_ADMIN'), adminController.approveAndLinkParent);
+router.get('/parent-approvals', authorize(...ADMIN_ROLES, 'SUPER_ADMIN'), adminController.getParentApprovals);
 
 // 4. Events & Academic Calendar
 router.get('/events', adminController.getEvents);
