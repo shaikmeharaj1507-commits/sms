@@ -35,6 +35,25 @@ const ALL_ROLES = [
   'SECURITY',
 ];
 
+const ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  INSTITUTION_ADMIN: 'Institution Admin',
+  PRINCIPAL: 'Principal',
+  TEACHER: 'Teacher / Faculty',
+  STUDENT: 'Student',
+  PARENT: 'Parent / Guardian',
+  ACCOUNTANT: 'Accountant',
+  LIBRARIAN: 'Librarian',
+  WARDEN: 'Hostel Warden',
+  TRANSPORT_MANAGER: 'Transport & Fleet Ops (TRANSPORT_MANAGER)',
+  EXAM_CONTROLLER: 'Exam Controller Desk (EXAM_CONTROLLER)',
+  RECEPTIONIST: 'Front Desk & Reception (RECEPTIONIST)',
+  NURSE: 'Campus Nurse Clinic (NURSE)',
+  SECURITY: 'Gate Security Desk',
+};
+
+const formatRoleLabel = (role: string) => ROLE_LABELS[role] || role.replace(/_/g, ' ');
+
 export const RoleUserManagementPage: React.FC = () => {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<any[]>([]);
@@ -229,7 +248,7 @@ export const RoleUserManagementPage: React.FC = () => {
 
   const studentCount = users.filter((u) => u.role === 'STUDENT').length;
   const facultyCount = users.filter((u) => u.role === 'TEACHER').length;
-  const adminOpsCount = users.filter((u) => ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'].includes(u.role)).length;
+  const adminOpsCount = users.filter((u) => ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'].includes(u.role)).length;
 
   return (
     <div className="space-y-6">
@@ -338,7 +357,7 @@ export const RoleUserManagementPage: React.FC = () => {
               <option value="ALL">All Roles ({ALL_ROLES.length})</option>
               {ALL_ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {r.replace('_', ' ')}
+                  {formatRoleLabel(r)}
                 </option>
               ))}
             </select>
@@ -374,7 +393,7 @@ export const RoleUserManagementPage: React.FC = () => {
                     <td className="py-3.5 px-4 font-mono text-slate-600">{user.email}</td>
                     <td className="py-3.5 px-4">
                       <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800">
-                        {user.role}
+                        {formatRoleLabel(user.role)}
                       </span>
                       {user.role === 'PARENT' && (
                         <span className="block text-[10px] font-semibold mt-1">
@@ -535,7 +554,7 @@ export const RoleUserManagementPage: React.FC = () => {
                 >
                   {ALL_ROLES.map((r) => (
                     <option key={r} value={r}>
-                      {r.replace('_', ' ')}
+                      {formatRoleLabel(r)}
                     </option>
                   ))}
                 </select>
@@ -625,7 +644,7 @@ export const RoleUserManagementPage: React.FC = () => {
                 >
                   {ALL_ROLES.map((r) => (
                     <option key={r} value={r}>
-                      {r.replace('_', ' ')}
+                      {formatRoleLabel(r)}
                     </option>
                   ))}
                 </select>

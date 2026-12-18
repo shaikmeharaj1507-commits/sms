@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
@@ -165,9 +166,19 @@ export const TransportManagerDashboard: React.FC = () => {
     }
   }, []);
 
+  const [searchParams] = useSearchParams();
+
   useEffect(() => {
     void fetchOverview();
   }, [fetchOverview]);
+
+  useEffect(() => {
+    const section = searchParams.get('section');
+    if (section) {
+      const el = document.getElementById(`section-${section}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [searchParams]);
 
   useRealtimeSync(['transport_updated', 'student_updated'], () => {
     void fetchOverview();
@@ -668,6 +679,7 @@ export const TransportManagerDashboard: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Scheduled Bus Trips + Fuel & Maintenance Ledger */}
         <div className="lg:col-span-7 space-y-6">
+          <div id="section-trips">
           <ElevatedCard
             title="Scheduled Bus Trips by Location"
             subtitle="Displays location, number of buses used, assigned buses, timing, and driver contacts"
@@ -844,8 +856,10 @@ export const TransportManagerDashboard: React.FC = () => {
               </div>
             )}
           </ElevatedCard>
+          </div>
 
           {/* Fuel & Maintenance Cost Ledger */}
+          <div id="section-fuel">
           <ElevatedCard
             title="Fuel & Maintenance Cost Ledger"
             subtitle={`Fuel: ₹${Number(data.totalFuelCost || 0).toLocaleString('en-IN')} · Other Maintenance: ₹${Number(data.totalMaintenanceCost || 0).toLocaleString('en-IN')}`}
@@ -921,10 +935,11 @@ export const TransportManagerDashboard: React.FC = () => {
               </div>
             )}
           </ElevatedCard>
+          </div>
         </div>
 
         {/* Right: Bus Fleet & Routes Management */}
-        <div className="lg:col-span-5 space-y-6">
+        <div id="section-fleet" className="lg:col-span-5 space-y-6">
           <ElevatedCard
             title="Fleet Buses & Routes"
             subtitle="Registered buses with auto-linked place & one-click fuel/maintenance logging"

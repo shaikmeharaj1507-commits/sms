@@ -1,21 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import {
   AlertCircle,
   CheckCircle2,
-  Download,
   Edit3,
-  FileText,
   Loader2,
   PhoneCall,
   Plus,
   RotateCcw,
   Search,
   Trash2,
-  Upload,
-  X,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
@@ -69,15 +66,9 @@ const getCurrentTimeHHMM = () => {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 };
 
-interface MedicalDocPayload {
-  fileName: string;
-  mimeType: string;
-  fileSize: number;
-  dataUrl: string;
-}
-
 export const NurseDashboard: React.FC = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const defaultReporter = `${user?.name || 'Campus Nurse'} (${user?.role || 'NURSE'})`;
 
   const [visits, setVisits] = useState<any[]>([]);
@@ -107,8 +98,6 @@ export const NurseDashboard: React.FC = () => {
       firstAidProvided: [] as string[],
       medicationGiven: '',
       currentStatus: 'Resting in Infirmary' as string,
-      medicalDocument: null as MedicalDocPayload | null,
-      removeDocument: false,
       parentContacted: 'No' as 'Yes' | 'No',
       timeOfCall: '',
       spokenTo: '' as '' | 'Mother' | 'Father' | 'Guardian',
@@ -118,6 +107,14 @@ export const NurseDashboard: React.FC = () => {
   );
 
   const [form, setForm] = useState(buildInitialForm);
+
+  useEffect(() => {
+    const section = searchParams.get('section');
+    if (section) {
+      const el = document.getElementById(`section-${section}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [searchParams]);
 
   const flash = (text: string, type: 'success' | 'error' = 'success') => {
     setToast({ type, text });
@@ -201,30 +198,6 @@ export const NurseDashboard: React.FC = () => {
     });
   };
 
-  const handleDocumentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setFormError('Medical document must be 5 MB or smaller.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFormError(null);
-      setForm((p) => ({
-        ...p,
-        removeDocument: false,
-        medicalDocument: {
-          fileName: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          fileSize: file.size,
-          dataUrl: String(reader.result || ''),
-        },
-      }));
-    };
-    reader.readAsDataURL(file);
-  };
-
   const handleParentContactToggle = (value: 'Yes' | 'No') => {
     setForm((p) => ({
       ...p,
@@ -289,8 +262,6 @@ export const NurseDashboard: React.FC = () => {
       firstAidProvided: Array.isArray(v.firstAidProvided) ? v.firstAidProvided : [],
       medicationGiven: v.medicationGiven || '',
       currentStatus: v.currentStatus || 'Resting in Infirmary',
-      medicalDocument: v.medicalDocument?.fileName ? v.medicalDocument : null,
-      removeDocument: false,
       parentContacted: v.parentContacted === 'Yes' ? 'Yes' : 'No',
       timeOfCall: v.timeOfCall || '',
       spokenTo: v.spokenTo || '',
@@ -391,6 +362,7 @@ export const NurseDashboard: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* 1. Student & Incident Details */}
+          <div id="section-student-incident">
           <ElevatedCard
             title="Student & Incident Details"
             subtitle="Student identification, campus location & reporting staff"
@@ -487,8 +459,10 @@ export const NurseDashboard: React.FC = () => {
               </div>
             </div>
           </ElevatedCard>
+          </div>
 
           {/* 2. Issue Classification */}
+          <div id="section-classification">
           <ElevatedCard
             title="Issue Classification"
             subtitle="Category, specific condition, severity level & description"
@@ -564,11 +538,13 @@ export const NurseDashboard: React.FC = () => {
               </div>
             </div>
           </ElevatedCard>
+          </div>
 
           {/* 3. Medical Action & Status */}
+          <div id="section-medical-action">
           <ElevatedCard
             title="Medical Action & Status"
-            subtitle="First aid administered, medication dosage, status & medical documents"
+            subtitle="First aid administered, medication dosage & current status"
           >
             <div className="space-y-3 text-xs mt-2">
               <div>
@@ -619,42 +595,12 @@ export const NurseDashboard: React.FC = () => {
                   </select>
                 </div>
               </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Document Upload (Doctor&apos;s Note / Prescription / Medical Clearance)
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{form.medicalDocument ? 'Replace Document' : 'Upload Document'}</span>
-                    <input
-                      type="file"
-                      accept=".pdf,image/*,.doc,.docx"
-                      onChange={handleDocumentChange}
-                      className="hidden"
-                    />
-                  </label>
-                  {form.medicalDocument && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 font-semibold text-[11px]">
-                      <FileText className="w-3.5 h-3.5 shrink-0" />
-                      <span className="max-w-[180px] truncate">{form.medicalDocument.fileName}</span>
-                      <button
-                        type="button"
-                        onClick={() => setForm({ ...form, medicalDocument: null, removeDocument: true })}
-                        className="text-blue-600 hover:text-rose-600 cursor-pointer"
-                        title="Remove document"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  )}
-                </div>
-              </div>
             </div>
           </ElevatedCard>
+          </div>
 
           {/* 4. Parent Communication */}
+          <div id="section-parent-comm">
           <ElevatedCard
             title="Parent Communication"
             subtitle="Call log & real-time Parent Acknowledgment tracking"
@@ -754,10 +700,12 @@ export const NurseDashboard: React.FC = () => {
               </div>
             </div>
           </ElevatedCard>
+          </div>
         </div>
       </form>
 
       {/* Live Saved Clinic Incident Records */}
+      <div id="section-clinic-log">
       <ElevatedCard
         title="Live Clinic Incident Log"
         subtitle="Real-time medical logs synchronized across Campus Nurse Clinic, Administration & Verified Parents"
@@ -881,15 +829,6 @@ export const NurseDashboard: React.FC = () => {
                         Medication: {v.medicationGiven}
                       </span>
                     )}
-                    {v.medicalDocument?.dataUrl && (
-                      <a
-                        href={v.medicalDocument.dataUrl}
-                        download={v.medicalDocument.fileName || 'medical-document'}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold hover:bg-indigo-100"
-                      >
-                        <Download className="w-3 h-3" /> {v.medicalDocument.fileName}
-                      </a>
-                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -919,6 +858,7 @@ export const NurseDashboard: React.FC = () => {
           </div>
         )}
       </ElevatedCard>
+      </div>
     </div>
   );
 };

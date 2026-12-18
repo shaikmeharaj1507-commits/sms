@@ -568,20 +568,9 @@ export const ParentDashboard: React.FC = () => {
                       </p>
                     )}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex items-center gap-2">
-                        <Badge variant={v.parentAcknowledgment === 'Verified' ? 'green' : 'amber'}>
-                          Parent Ack: {v.parentAcknowledgment || 'Pending'}
-                        </Badge>
-                        {v.medicalDocument?.dataUrl && (
-                          <a
-                            href={v.medicalDocument.dataUrl}
-                            download={v.medicalDocument.fileName || 'medical-note'}
-                            className="text-[11px] font-bold text-indigo-700 underline"
-                          >
-                            Download {v.medicalDocument.fileName}
-                          </a>
-                        )}
-                      </div>
+                      <Badge variant={v.parentAcknowledgment === 'Verified' ? 'green' : 'amber'}>
+                        Parent Ack: {v.parentAcknowledgment || 'Pending'}
+                      </Badge>
                       {v.parentAcknowledgment !== 'Verified' && (
                         <button
                           type="button"

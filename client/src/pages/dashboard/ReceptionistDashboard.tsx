@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
@@ -91,9 +92,19 @@ export const ReceptionistDashboard: React.FC = () => {
     }
   }, []);
 
+  const [searchParams] = useSearchParams();
+
   useEffect(() => {
     void fetchOverview();
   }, [fetchOverview]);
+
+  useEffect(() => {
+    const section = searchParams.get('section');
+    if (section) {
+      const el = document.getElementById(`section-${section}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [searchParams]);
 
   useRealtimeSync(['visitor_updated', 'admission_updated'], () => {
     void fetchOverview();
@@ -232,6 +243,7 @@ export const ReceptionistDashboard: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 space-y-6">
           {/* Card 1: Visitor Check-In & Pass */}
+          <div id="section-visitors">
           <ElevatedCard title="Issue Visitor Check-In Pass" subtitle="Syncs live to Gate Security &amp; Administration">
             {visitorError && (
               <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
@@ -298,8 +310,10 @@ export const ReceptionistDashboard: React.FC = () => {
               </PillButton>
             </form>
           </ElevatedCard>
+          </div>
 
           {/* Card 2: Walk-In Admission Inquiry */}
+          <div id="section-inquiries">
           <ElevatedCard title="Log Walk-In Admission Inquiry" subtitle="Convert qualified leads directly into Admissions">
             {inquiryError && (
               <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
@@ -379,6 +393,7 @@ export const ReceptionistDashboard: React.FC = () => {
               </PillButton>
             </form>
           </ElevatedCard>
+          </div>
         </div>
 
         <div className="lg:col-span-7 space-y-6">

@@ -66,7 +66,8 @@ export const PATH_FEATURE_MAP: Array<[string, FeatureKey]> = [
 ];
 
 export const getFeatureForPath = (path: string): FeatureKey | null => {
-  const match = PATH_FEATURE_MAP.find(([prefix]) => path === prefix || path.startsWith(prefix + '/'));
+  const cleanPath = String(path || '').split('?')[0].split('#')[0];
+  const match = PATH_FEATURE_MAP.find(([prefix]) => cleanPath === prefix || cleanPath.startsWith(prefix + '/'));
   return match ? match[1] : null;
 };
 
