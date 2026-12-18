@@ -170,7 +170,7 @@ export const LandingShowcasePage: React.FC = () => {
   const [calcStudents, setCalcStudents] = useState<number>(600);
   const [calcCampuses, setCalcCampuses] = useState<number>(1);
 
-  const fetchPlans = useCallback(async () => {
+  const fetchPlans = useCallback(async (): Promise<boolean> => {
     try {
       const res = await API.get('/plans/public');
       const list: PublicPlan[] = res.data?.plans || [];
@@ -180,40 +180,50 @@ export const LandingShowcasePage: React.FC = () => {
           list.some((p) => p.code === prev) ? prev : (list.find((p) => p.isPopular) || list[0]).code
         );
       }
+      return true;
     } catch {
       // Keep previously loaded plans if temporarily unavailable
+      return false;
     } finally {
       setPlansLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchPlans();
-
-    // Real-time SSE listener: updates landing page instantly when Super Admin updates package pricing
+    let active = true;
     let es: EventSource | null = null;
-    try {
-      es = new EventSource(`${apiBaseURL}/plans/stream`);
-      es.addEventListener('plans_updated', (evt: MessageEvent) => {
-        try {
-          const payload = JSON.parse(evt.data);
-          if (Array.isArray(payload?.plans) && payload.plans.length > 0) {
-            setPlans(payload.plans);
-            setLiveSyncPulse(true);
-            window.setTimeout(() => setLiveSyncPulse(false), 1800);
+
+    const connectStream = () => {
+      if (!active || es) return;
+      try {
+        es = new EventSource(`${apiBaseURL}/plans/stream`);
+        es.addEventListener('plans_updated', (evt: MessageEvent) => {
+          try {
+            const payload = JSON.parse(evt.data);
+            if (Array.isArray(payload?.plans) && payload.plans.length > 0) {
+              setPlans(payload.plans);
+              setLiveSyncPulse(true);
+              window.setTimeout(() => setLiveSyncPulse(false), 1800);
+            }
+          } catch {
+            fetchPlans();
           }
-        } catch {
-          fetchPlans();
-        }
-      });
-    } catch {
-      // Fallback gracefully
-    }
+        });
+      } catch {
+        // Fallback gracefully
+      }
+    };
+
+    // Wait for initial plans response (waking backend cleanly) before opening SSE stream
+    fetchPlans().then((ok) => {
+      if (ok) connectStream();
+    });
 
     const onFocus = () => fetchPlans();
     window.addEventListener('focus', onFocus);
 
     return () => {
+      active = false;
       window.removeEventListener('focus', onFocus);
       if (es) es.close();
     };

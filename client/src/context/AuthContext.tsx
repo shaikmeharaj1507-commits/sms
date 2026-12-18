@@ -75,6 +75,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     let mounted = true;
     const bootstrapAuth = async () => {
+      // Skip hitting /auth/refresh-token when visitor has no saved session (avoids noisy 400 + preflight on / & /login)
+      if (!getStoredRefreshToken() && !readSessionJson('user')) {
+        if (mounted) setLoading(false);
+        return;
+      }
       try {
         const refreshedToken = await refreshWebSession();
         if (!mounted) return;

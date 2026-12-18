@@ -56,6 +56,8 @@ router.get('/stream', async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.flushHeaders?.();
 
     res.write(`data: ${JSON.stringify({ event: 'connected', role: userRole })}\n\n`);

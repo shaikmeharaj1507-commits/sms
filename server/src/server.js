@@ -20,39 +20,79 @@ const errorHandler = require('./middleware/errorHandler');
 const { requireDb } = require('./middleware/requireDb');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Database Connection
 connectDB();
 mongoose.connection.once('connected', startDemoTrialJobs);
 
-// Core Middleware
-app.use(helmet());
+// Core Middleware & Cross-Origin Policy
+const normalizeOrigin = (value) => String(value || '').trim().replace(/\/+$/, '');
 const allowedOrigins = new Set(
-  [process.env.CLIENT_URL, ...(process.env.CLIENT_URLS || '').split(',')]
-    .map((value) => String(value || '').trim())
+  [
+    'https://sms-rouge-psi.vercel.app',
+    process.env.CLIENT_URL,
+    ...(process.env.CLIENT_URLS || '').split(','),
+  ]
+    .map(normalizeOrigin)
     .filter(Boolean)
 );
-app.use(cors({
+
+const isOriginAllowed = (origin) => {
+  if (!origin) return true;
+  const clean = normalizeOrigin(origin);
+  if (allowedOrigins.has(clean)) return true;
+  if (/^https:\/\/sms(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(clean)) return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) return true;
+  return false;
+};
+
+const corsOptions = {
   origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.has(origin)) {
+    if (isOriginAllowed(origin)) {
       return callback(null, true);
     }
-    if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error('Origin is not allowed by CORS'));
+    return callback(null, false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Institution-Id', 'X-Client-Type'],
-}));
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Requested-With',
+    'X-Institution-Id',
+    'X-Client-Type',
+    'Cache-Control',
+    'Accept',
+  ],
+  optionsSuccessStatus: 204,
+  maxAge: 86400,
+};
+
+// Handle preflight & CORS headers before Helmet/routes/rate-limiters
+app.options('*', cors(corsOptions));
+app.use(cors(corsOptions));
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && isOriginAllowed(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', normalizeOrigin(origin));
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Vary', 'Origin');
+  }
+  next();
+});
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginOpenerPolicy: false,
+  })
+);
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(morgan('dev'));
 
 // Health check endpoint with real MongoDB status
-app.get('/health', (req, res) => {
+const healthHandler = (req, res) => {
   const isConnected = mongoose.connection.readyState === 1;
   res.status(200).json({
     success: true,
@@ -67,7 +107,9 @@ app.get('/health', (req, res) => {
     message: 'School & College Management System API Server Running',
     timestamp: new Date().toISOString()
   });
-});
+};
+app.get('/health', healthHandler);
+app.get('/api/v1/health', healthHandler);
 
 const dbStatusHandler = (req, res) => {
   const isConnected = mongoose.connection.readyState === 1;

@@ -18,6 +18,25 @@ const BRANDING_KEY = 'institution_branding';
 
 let accessToken: string | null = null;
 let refreshPromise: Promise<string> | null = null;
+let warmUpPromise: Promise<void> | null = null;
+
+export function warmUpBackend(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (!warmUpPromise) {
+    const healthUrl = /^https?:\/\//i.test(apiBaseURL)
+      ? `${apiBaseURL.replace(/\/api\/v1$/i, '')}/health`
+      : `${apiBaseURL}/health`;
+    warmUpPromise = fetch(healthUrl, { method: 'GET', cache: 'no-store' })
+      .then(() => undefined)
+      .catch(() => undefined)
+      .finally(() => {
+        setTimeout(() => {
+          warmUpPromise = null;
+        }, 15000);
+      });
+  }
+  return warmUpPromise;
+}
 
 export function getAccessToken() {
   return accessToken;
@@ -150,7 +169,7 @@ export function refreshWebSession(): Promise<string> {
 
 const API = axios.create({
   baseURL: apiBaseURL,
-  timeout: 30000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -179,8 +198,21 @@ API.interceptors.request.use(
 API.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
+    const originalRequest = error.config as any;
     const url = originalRequest?.url || '';
+
+    // Retry transient network / cold-start 502-504 errors (e.g. Render free-tier wake-up)
+    const isTransientWakeError =
+      originalRequest &&
+      (!error.response || [502, 503, 504].includes(error.response?.status)) &&
+      error.code !== 'ERR_CANCELED';
+    const retryCount = Number(originalRequest?._coldRetryCount || 0);
+    if (isTransientWakeError && retryCount < 2) {
+      originalRequest._coldRetryCount = retryCount + 1;
+      await warmUpBackend();
+      await new Promise((resolve) => setTimeout(resolve, retryCount === 0 ? 1800 : 3200));
+      return API(originalRequest);
+    }
 
     // Never intercept auth endpoints (login, register, forgot-password, reset-password)
     const isAuthRoute =

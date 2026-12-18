@@ -34,13 +34,25 @@ const loginSchema = z.object({
 const recoverySchema = z.object({ email: z.string().trim().email().max(254) }).passthrough();
 const resetSchema = z.object({ token: z.string().min(1).max(500), newPassword: z.string().min(6).max(128) }).passthrough();
 const refreshSchema = z.object({ refreshToken: z.string().max(5000).optional() }).passthrough();
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 25,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 const recoveryLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 const registrationLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 
 router.post('/register', registrationLimiter, validateBody(registerSchema), register);
 router.post('/login', loginLimiter, validateBody(loginSchema), login);
-router.post('/refresh-token', loginLimiter, validateBody(refreshSchema), refreshToken);
+router.post('/refresh-token', refreshLimiter, validateBody(refreshSchema), refreshToken);
 router.post('/logout', protect, logout);
 router.post('/forgot-password', recoveryLimiter, validateBody(recoverySchema), forgotPassword);
 router.post('/reset-password', recoveryLimiter, validateBody(resetSchema), resetPassword);
