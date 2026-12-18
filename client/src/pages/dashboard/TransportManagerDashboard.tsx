@@ -19,9 +19,25 @@ import {
   Phone,
   Search,
   Route,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
+
+interface BulkCostRow {
+  vehicleId: string;
+  vehicleCode: string;
+  registrationNo: string;
+  location: string;
+  driverName: string;
+  fuelCost: string;
+  fuelLiters: string;
+  maintenanceCost: string;
+  maintenanceType: 'SERVICE' | 'REPAIR' | 'INSURANCE';
+  odometerKm: string;
+  notes: string;
+}
 
 export const TransportManagerDashboard: React.FC = () => {
   const [data, setData] = useState<any>({
@@ -41,34 +57,41 @@ export const TransportManagerDashboard: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [tripSearch, setTripSearch] = useState('');
   const [tripStatusFilter, setTripStatusFilter] = useState<string>('ALL');
   const [fleetTab, setFleetTab] = useState<'BUSES' | 'ROUTES'>('BUSES');
 
-  // Modal toggles
+  // Modals
   const [showCostModal, setShowCostModal] = useState(false);
+  const [costModalMode, setCostModalMode] = useState<'SINGLE' | 'ALL_BUSES'>('SINGLE');
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showBusModal, setShowBusModal] = useState(false);
   const [showRouteModal, setShowRouteModal] = useState(false);
   const [editingTripId, setEditingTripId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Forms
+  // Single-bus cost form
   const [maintForm, setMaintForm] = useState({
     vehicleId: '',
-    logType: 'FUEL',
-    cost: '',
-    odometerKm: '',
+    location: '',
+    fuelCost: '',
     fuelLiters: '',
+    maintenanceCost: '',
+    maintenanceType: 'SERVICE' as 'SERVICE' | 'REPAIR' | 'INSURANCE',
+    odometerKm: '',
     serviceDate: new Date().toISOString().split('T')[0],
-    nextDueDate: '',
     notes: '',
   });
+  const [bulkDate, setBulkDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [bulkCostRows, setBulkCostRows] = useState<BulkCostRow[]>([]);
 
+  // Schedule trip form (supports number of buses & multi-bus selection)
   const [scheduleForm, setScheduleForm] = useState({
     location: '',
     routeId: '',
-    vehicleId: '',
+    busCount: 1,
+    vehicleIds: [] as string[],
     vehicleNo: '',
     driverName: '',
     driverPhone: '',
@@ -103,8 +126,30 @@ export const TransportManagerDashboard: React.FC = () => {
 
   const flash = (text: string, type: 'success' | 'error' = 'success') => {
     setMsg({ type, text });
-    setTimeout(() => setMsg(null), 4500);
+    setTimeout(() => setMsg(null), 5000);
   };
+
+  const resolveBusPlace = useCallback((vehicle: any, trips: any[], routes: any[]): string => {
+    if (!vehicle) return 'Campus Depot';
+    if (vehicle.scheduledLocation) return vehicle.scheduledLocation;
+    const regUpper = String(vehicle.registrationNo || '').toUpperCase();
+    const matchedTrip = (trips || []).find(
+      (t: any) =>
+        (t.vehicleId && String(t.vehicleId) === String(vehicle._id)) ||
+        (Array.isArray(t.assignedBuses) &&
+          t.assignedBuses.some(
+            (b: any) =>
+              (b.vehicleId && String(b.vehicleId) === String(vehicle._id)) ||
+              (b.vehicleNo && b.vehicleNo.toUpperCase() === regUpper)
+          )) ||
+        String(t.vehicleNo || '').toUpperCase().includes(regUpper)
+    );
+    if (matchedTrip?.location) return matchedTrip.location;
+    const matchedRoute = (routes || []).find((r: any) => String(r.vehicleNo || '').toUpperCase() === regUpper);
+    if (matchedRoute) return matchedRoute.stops || matchedRoute.routeName;
+    if (vehicle.routeName && vehicle.routeName !== 'Unassigned') return vehicle.routeName;
+    return vehicle.location || 'Campus Depot';
+  }, []);
 
   const fetchOverview = useCallback(async () => {
     try {
@@ -112,16 +157,6 @@ export const TransportManagerDashboard: React.FC = () => {
       if (res.data?.data) {
         const d = res.data.data;
         setData(d);
-        if (d.vehicles?.length > 0) {
-          setMaintForm((p) => ({ ...p, vehicleId: p.vehicleId || d.vehicles[0]._id }));
-          setScheduleForm((p) => ({
-            ...p,
-            vehicleId: p.vehicleId || d.vehicles[0]._id,
-            vehicleNo: p.vehicleNo || d.vehicles[0].registrationNo,
-            driverName: p.driverName || d.vehicles[0].driverName,
-            driverPhone: p.driverPhone || d.vehicles[0].driverPhone,
-          }));
-        }
       }
     } catch (err: any) {
       flash(err.response?.data?.message || 'Failed to load transport operations.', 'error');
@@ -138,13 +173,36 @@ export const TransportManagerDashboard: React.FC = () => {
     void fetchOverview();
   });
 
+  // Open modals cleanly
+  const openBusModal = () => {
+    setModalError(null);
+    setBusForm({
+      registrationNo: '',
+      model: 'School Bus (40 Seater)',
+      driverName: '',
+      driverPhone: '',
+      routeName: '',
+      location: 'Campus Depot',
+      fuelLevel: '100%',
+      status: 'IDLE_CAMPUS',
+    });
+    setShowBusModal(true);
+  };
+
+  const openRouteModal = () => {
+    setModalError(null);
+    setShowRouteModal(true);
+  };
+
   const openScheduleModalForCreate = () => {
-    const firstVehicle = data.vehicles?.[0];
+    setModalError(null);
     setEditingTripId(null);
+    const firstVehicle = data.vehicles?.[0];
     setScheduleForm({
       location: '',
       routeId: '',
-      vehicleId: firstVehicle?._id || '',
+      busCount: 1,
+      vehicleIds: firstVehicle ? [firstVehicle._id] : [],
       vehicleNo: firstVehicle?.registrationNo || '',
       driverName: firstVehicle?.driverName || '',
       driverPhone: firstVehicle?.driverPhone || '',
@@ -158,11 +216,18 @@ export const TransportManagerDashboard: React.FC = () => {
   };
 
   const openScheduleModalForEdit = (trip: any) => {
+    setModalError(null);
     setEditingTripId(trip._id);
+    const ids = Array.isArray(trip.assignedBuses) && trip.assignedBuses.length > 0
+      ? trip.assignedBuses.map((b: any) => b.vehicleId).filter(Boolean)
+      : trip.vehicleId
+      ? [trip.vehicleId]
+      : [];
     setScheduleForm({
       location: trip.location || trip.routeName || '',
       routeId: trip.routeId || '',
-      vehicleId: trip.vehicleId || '',
+      busCount: Number(trip.busCount) || Math.max(1, ids.length),
+      vehicleIds: ids,
       vehicleNo: trip.vehicleNo || '',
       driverName: trip.driverName || '',
       driverPhone: trip.driverPhone || '',
@@ -175,19 +240,118 @@ export const TransportManagerDashboard: React.FC = () => {
     setShowScheduleModal(true);
   };
 
+  const openCostModal = (preselectedVehicle?: any, initialMode: 'SINGLE' | 'ALL_BUSES' = 'SINGLE') => {
+    setModalError(null);
+    const vehicles = data.vehicles || [];
+    const target = preselectedVehicle || vehicles[0];
+    const autoPlace = target ? resolveBusPlace(target, data.scheduledTrips, data.routes) : '';
+    setMaintForm({
+      vehicleId: target?._id || '',
+      location: autoPlace,
+      fuelCost: '',
+      fuelLiters: '',
+      maintenanceCost: '',
+      maintenanceType: 'SERVICE',
+      odometerKm: '',
+      serviceDate: new Date().toISOString().split('T')[0],
+      notes: '',
+    });
+
+    setBulkDate(new Date().toISOString().split('T')[0]);
+    setBulkCostRows(
+      vehicles.map((v: any) => ({
+        vehicleId: v._id,
+        vehicleCode: v.vehicleCode || 'BUS',
+        registrationNo: v.registrationNo,
+        location: resolveBusPlace(v, data.scheduledTrips, data.routes),
+        driverName: v.driverName || '',
+        fuelCost: '',
+        fuelLiters: '',
+        maintenanceCost: '',
+        maintenanceType: 'SERVICE',
+        odometerKm: '',
+        notes: '',
+      }))
+    );
+
+    setCostModalMode(initialMode);
+    setShowCostModal(true);
+  };
+
+  const handleToggleBusInSchedule = (vehicle: any) => {
+    setScheduleForm((prev) => {
+      const exists = prev.vehicleIds.includes(vehicle._id);
+      const nextIds = exists
+        ? prev.vehicleIds.filter((id) => id !== vehicle._id)
+        : [...prev.vehicleIds, vehicle._id];
+      const selectedDocs = (data.vehicles || []).filter((v: any) => nextIds.includes(v._id));
+      return {
+        ...prev,
+        vehicleIds: nextIds,
+        busCount: Math.max(prev.busCount, nextIds.length || 1),
+        vehicleNo: selectedDocs.map((v: any) => v.registrationNo).join(', '),
+        driverName: selectedDocs.map((v: any) => v.driverName).filter(Boolean).join(', '),
+        driverPhone: selectedDocs[0]?.driverPhone || prev.driverPhone,
+      };
+    });
+  };
+
+  const handleBusCountChange = (val: string) => {
+    const num = Math.max(1, Number(val) || 1);
+    setScheduleForm((prev) => {
+      const allVehicles = data.vehicles || [];
+      let nextIds = [...prev.vehicleIds];
+      if (allVehicles.length > 0 && nextIds.length < num) {
+        for (const v of allVehicles) {
+          if (nextIds.length >= num) break;
+          if (!nextIds.includes(v._id)) nextIds.push(v._id);
+        }
+      } else if (nextIds.length > num) {
+        nextIds = nextIds.slice(0, num);
+      }
+      const selectedDocs = allVehicles.filter((v: any) => nextIds.includes(v._id));
+      return {
+        ...prev,
+        busCount: num,
+        vehicleIds: nextIds,
+        vehicleNo: selectedDocs.length > 0 ? selectedDocs.map((v: any) => v.registrationNo).join(', ') : prev.vehicleNo,
+        driverName: selectedDocs.length > 0 ? selectedDocs.map((v: any) => v.driverName).filter(Boolean).join(', ') : prev.driverName,
+        driverPhone: selectedDocs[0]?.driverPhone || prev.driverPhone,
+      };
+    });
+  };
+
+  // Submit handlers
   const handleSaveScheduledTrip = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
+
+    if (!scheduleForm.location.trim()) {
+      setModalError('Please enter the pickup/drop location or place name.');
+      return;
+    }
+    if (scheduleForm.vehicleIds.length === 0 && !scheduleForm.vehicleNo.trim()) {
+      setModalError('Please select at least one bus (or type bus registration number) for this location.');
+      return;
+    }
+
     setSubmitting(true);
     try {
+      const payload = {
+        ...scheduleForm,
+        busCount: Math.max(scheduleForm.busCount || 1, scheduleForm.vehicleIds.length || 1),
+      };
       const res = editingTripId
-        ? await API.put(`/transport/trips/${editingTripId}`, scheduleForm)
-        : await API.post('/transport/trips/schedule', scheduleForm);
+        ? await API.put(`/transport/trips/${editingTripId}`, payload)
+        : await API.post('/transport/trips/schedule', payload);
+
       flash(res.data?.message || (editingTripId ? 'Trip schedule updated.' : 'Bus trip scheduled!'));
       setShowScheduleModal(false);
       setEditingTripId(null);
       await fetchOverview();
     } catch (err: any) {
-      flash(err.response?.data?.message || 'Failed to schedule bus trip.', 'error');
+      const errMsg = err.response?.data?.message || err.message || 'Failed to schedule bus trip.';
+      setModalError(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -214,17 +378,75 @@ export const TransportManagerDashboard: React.FC = () => {
     }
   };
 
-  const handleLogMaintenance = async (e: React.FormEvent) => {
+  const handleSaveCostModal = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
+
+    if (costModalMode === 'ALL_BUSES') {
+      const entries = bulkCostRows
+        .filter((r) => (Number(r.fuelCost) || 0) > 0 || (Number(r.maintenanceCost) || 0) > 0)
+        .map((r) => ({
+          vehicleId: r.vehicleId,
+          registrationNo: r.registrationNo,
+          location: r.location,
+          fuelCost: Number(r.fuelCost) || 0,
+          fuelLiters: Number(r.fuelLiters) || 0,
+          maintenanceCost: Number(r.maintenanceCost) || 0,
+          maintenanceType: r.maintenanceType,
+          odometerKm: Number(r.odometerKm) || 0,
+          serviceDate: bulkDate,
+          notes: r.notes,
+        }));
+
+      if (entries.length === 0) {
+        setModalError('Enter a Fuel Cost or Maintenance Cost for at least one bus.');
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const res = await API.post('/transport/maintenance', { entries });
+        flash(res.data?.message || 'Fuel & maintenance costs recorded for fleet buses!');
+        setShowCostModal(false);
+        await fetchOverview();
+      } catch (err: any) {
+        setModalError(err.response?.data?.message || 'Failed to save fleet costs.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    // SINGLE BUS MODE
+    if (!maintForm.vehicleId) {
+      setModalError('Please select a bus.');
+      return;
+    }
+    const fCost = Number(maintForm.fuelCost) || 0;
+    const mCost = Number(maintForm.maintenanceCost) || 0;
+    if (fCost <= 0 && mCost <= 0) {
+      setModalError('Please enter Fuel Cost (₹) and/or Maintenance Cost (₹).');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const res = await API.post('/transport/maintenance', maintForm);
-      flash(res.data?.message || 'Fuel / maintenance cost saved.');
-      setMaintForm((p) => ({ ...p, cost: '', odometerKm: '', fuelLiters: '', nextDueDate: '', notes: '' }));
+      const res = await API.post('/transport/maintenance', {
+        vehicleId: maintForm.vehicleId,
+        location: maintForm.location,
+        fuelCost: fCost,
+        fuelLiters: Number(maintForm.fuelLiters) || 0,
+        maintenanceCost: mCost,
+        maintenanceType: maintForm.maintenanceType,
+        odometerKm: Number(maintForm.odometerKm) || 0,
+        serviceDate: maintForm.serviceDate,
+        notes: maintForm.notes,
+      });
+      flash(res.data?.message || 'Fuel / maintenance cost saved!');
       setShowCostModal(false);
       await fetchOverview();
     } catch (err: any) {
-      flash(err.response?.data?.message || 'Failed to save cost entry.', 'error');
+      setModalError(err.response?.data?.message || 'Failed to save cost entry.');
     } finally {
       setSubmitting(false);
     }
@@ -243,24 +465,26 @@ export const TransportManagerDashboard: React.FC = () => {
 
   const handleCreateBus = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
+
+    if (!busForm.registrationNo.trim() || !busForm.driverName.trim() || !busForm.driverPhone.trim()) {
+      setModalError('Registration number, driver name, and driver phone are required.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const res = await API.post('/transport/vehicles', busForm);
-      flash(res.data?.message || 'Bus added to fleet.');
-      setBusForm({
-        registrationNo: '',
-        model: 'School Bus (40 Seater)',
-        driverName: '',
-        driverPhone: '',
-        routeName: '',
-        location: 'Campus Depot',
-        fuelLevel: '100%',
-        status: 'IDLE_CAMPUS',
+      const res = await API.post('/transport/vehicles', {
+        ...busForm,
+        registrationNo: busForm.registrationNo.trim().toUpperCase(),
+        driverName: busForm.driverName.trim(),
+        driverPhone: busForm.driverPhone.trim(),
       });
+      flash(res.data?.message || 'Bus added to fleet!');
       setShowBusModal(false);
       await fetchOverview();
     } catch (err: any) {
-      flash(err.response?.data?.message || 'Failed to register bus.', 'error');
+      setModalError(err.response?.data?.message || err.message || 'Failed to register bus.');
     } finally {
       setSubmitting(false);
     }
@@ -289,6 +513,7 @@ export const TransportManagerDashboard: React.FC = () => {
 
   const handleCreateRoute = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
     setSubmitting(true);
     try {
       const res = await API.post('/transport/routes', routeForm);
@@ -306,7 +531,7 @@ export const TransportManagerDashboard: React.FC = () => {
       setShowRouteModal(false);
       await fetchOverview();
     } catch (err: any) {
-      flash(err.response?.data?.message || 'Failed to add route.', 'error');
+      setModalError(err.response?.data?.message || 'Failed to add route.');
     } finally {
       setSubmitting(false);
     }
@@ -338,6 +563,11 @@ export const TransportManagerDashboard: React.FC = () => {
     });
   }, [data.scheduledTrips, tripSearch, tripStatusFilter]);
 
+  const selectedSingleVehicle = useMemo(
+    () => (data.vehicles || []).find((v: any) => v._id === maintForm.vehicleId) || null,
+    [data.vehicles, maintForm.vehicleId]
+  );
+
   return (
     <div className="space-y-6 pb-8">
       {/* Header Bar & Quick Action Buttons */}
@@ -345,7 +575,7 @@ export const TransportManagerDashboard: React.FC = () => {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Transport &amp; Fleet Ops</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Schedule location-wise bus trips, assign buses, manage fleet routes &amp; track fuel and maintenance costs
+            Register fleet buses, schedule multi-bus trips to locations &amp; manage fuel and maintenance costs per bus
           </p>
         </div>
 
@@ -354,7 +584,7 @@ export const TransportManagerDashboard: React.FC = () => {
             variant="outline"
             size="sm"
             icon={<Route className="w-4 h-4" />}
-            onClick={() => setShowRouteModal(true)}
+            onClick={openRouteModal}
           >
             Add Route
           </PillButton>
@@ -362,7 +592,7 @@ export const TransportManagerDashboard: React.FC = () => {
             variant="outline"
             size="sm"
             icon={<Bus className="w-4 h-4" />}
-            onClick={() => setShowBusModal(true)}
+            onClick={openBusModal}
           >
             Add Bus
           </PillButton>
@@ -370,7 +600,7 @@ export const TransportManagerDashboard: React.FC = () => {
             variant="blue"
             size="sm"
             icon={<IndianRupee className="w-4 h-4" />}
-            onClick={() => setShowCostModal(true)}
+            onClick={() => openCostModal(undefined, data.vehicles?.length > 1 ? 'ALL_BUSES' : 'SINGLE')}
           >
             Fuel &amp; Maintenance Cost
           </PillButton>
@@ -387,13 +617,18 @@ export const TransportManagerDashboard: React.FC = () => {
 
       {msg && (
         <div
-          className={`px-4 py-3 rounded-2xl text-xs font-bold border ${
+          className={`px-4 py-3 rounded-2xl text-xs font-bold border flex items-center gap-2 ${
             msg.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
               : 'bg-rose-50 border-rose-200 text-rose-800'
           }`}
         >
-          {msg.text}
+          {msg.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          )}
+          <span>{msg.text}</span>
         </div>
       )}
 
@@ -430,11 +665,11 @@ export const TransportManagerDashboard: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left / Main: Scheduled Bus Trips (Location + Bus Provided) */}
+        {/* Left: Scheduled Bus Trips + Fuel & Maintenance Ledger */}
         <div className="lg:col-span-7 space-y-6">
           <ElevatedCard
             title="Scheduled Bus Trips by Location"
-            subtitle="Shows each pickup/drop location, assigned bus, timing, and driver contact"
+            subtitle="Displays location, number of buses used, assigned buses, timing, and driver contacts"
             action={
               <PillButton
                 variant="green"
@@ -480,100 +715,118 @@ export const TransportManagerDashboard: React.FC = () => {
                 <CalendarClock className="w-9 h-9 text-slate-300 mx-auto" />
                 <p className="font-bold text-slate-700">No bus trips scheduled yet.</p>
                 <p className="text-[11px] text-slate-400">
-                  Click &quot;Schedule Bus Trip&quot; to assign a bus and timing for any location.
+                  Click &quot;Schedule Bus Trip&quot; to assign buses and timings to a location.
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredTrips.map((trip: any) => (
-                  <div
-                    key={trip._id}
-                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white transition-all space-y-2.5 text-xs"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1 font-black text-slate-900 text-sm">
-                            <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
-                            {trip.location || trip.routeName}
-                          </span>
-                          <Badge
-                            variant={
-                              trip.status === 'COMPLETED'
-                                ? 'green'
-                                : trip.status === 'CANCELLED'
-                                ? 'red'
-                                : 'blue'
-                            }
-                            size="sm"
+                {filteredTrips.map((trip: any) => {
+                  const busesList =
+                    Array.isArray(trip.assignedBuses) && trip.assignedBuses.length > 0
+                      ? trip.assignedBuses
+                      : [{ vehicleCode: trip.vehicleCode, vehicleNo: trip.vehicleNo, driverName: trip.driverName, driverPhone: trip.driverPhone }];
+                  const countUsed = Number(trip.busCount) || busesList.length || 1;
+
+                  return (
+                    <div
+                      key={trip._id}
+                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white transition-all space-y-2.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-1.5 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="inline-flex items-center gap-1 font-black text-slate-900 text-sm">
+                              <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+                              {trip.location || trip.routeName}
+                            </span>
+                            <Badge variant="neutral" size="sm">
+                              {countUsed} Bus{countUsed > 1 ? 'es' : ''} Used
+                            </Badge>
+                            <Badge
+                              variant={
+                                trip.status === 'COMPLETED'
+                                  ? 'green'
+                                  : trip.status === 'CANCELLED'
+                                  ? 'red'
+                                  : 'blue'
+                              }
+                              size="sm"
+                            >
+                              {trip.status}
+                            </Badge>
+                          </div>
+
+                          {/* Assigned Buses Details */}
+                          <div className="flex flex-wrap gap-1.5">
+                            {busesList.map((b: any, i: number) => (
+                              <span
+                                key={i}
+                                className="inline-flex items-center gap-1.5 font-bold text-blue-800 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 text-[11px]"
+                              >
+                                <Bus className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {b.vehicleCode ? `${b.vehicleCode} · ` : ''}
+                                  {b.vehicleNo}
+                                  {b.driverName ? ` (${b.driverName})` : ''}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                            <span className="inline-flex items-center gap-1 font-semibold">
+                              <Clock className="w-3.5 h-3.5 text-slate-400" />
+                              {trip.date} · {trip.departureTime || '07:30 AM'}
+                              {trip.arrivalTime ? ` → ${trip.arrivalTime}` : ''}
+                            </span>
+                            <span className="font-semibold text-slate-500">
+                              {(trip.direction || 'MORNING_PICKUP').replace(/_/g, ' ')}
+                            </span>
+                            {trip.notes && <span className="text-slate-500">• {trip.notes}</span>}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openScheduleModalForEdit(trip)}
+                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 cursor-pointer"
+                            title="Edit Scheduled Trip"
                           >
-                            {trip.status}
-                          </Badge>
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTrip(trip._id)}
+                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            title="Delete Trip"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
-                          <span className="inline-flex items-center gap-1 font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-lg border border-blue-200">
-                            <Bus className="w-3.5 h-3.5" />
-                            Bus Provided: {trip.vehicleCode ? `${trip.vehicleCode} · ` : ''}
-                            {trip.vehicleNo}
-                          </span>
-                          <span className="inline-flex items-center gap-1 font-semibold">
-                            <Clock className="w-3.5 h-3.5 text-slate-400" />
-                            {trip.date} · {trip.departureTime || '07:30 AM'}
-                            {trip.arrivalTime ? ` → ${trip.arrivalTime}` : ''}
-                          </span>
-                          <span className="font-semibold text-slate-500">
-                            {(trip.direction || 'MORNING_PICKUP').replace(/_/g, ' ')}
-                          </span>
-                        </div>
-
-                        <p className="text-[11px] text-slate-500">
-                          Driver: <strong className="text-slate-700">{trip.driverName || 'Assigned'}</strong>
-                          {trip.driverPhone ? ` (${trip.driverPhone})` : ''}
-                          {trip.notes ? ` • ${trip.notes}` : ''}
-                        </p>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openScheduleModalForEdit(trip)}
-                          className="p-1.5 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 cursor-pointer"
-                          title="Edit Scheduled Trip"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTrip(trip._id)}
-                          className="p-1.5 rounded-lg bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
-                          title="Delete Trip"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      {trip.status === 'SCHEDULED' && (
+                        <div className="flex flex-wrap gap-2 pt-1.5 border-t border-slate-200/70">
+                          <button
+                            type="button"
+                            onClick={() => handleTripStatusUpdate(trip._id, 'COMPLETED')}
+                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3 h-3" /> Mark Completed
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleTripStatusUpdate(trip._id, 'CANCELLED')}
+                            className="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer"
+                          >
+                            Cancel Trip
+                          </button>
+                        </div>
+                      )}
                     </div>
-
-                    {trip.status === 'SCHEDULED' && (
-                      <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-200/70">
-                        <button
-                          type="button"
-                          onClick={() => handleTripStatusUpdate(trip._id, 'COMPLETED')}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-3 h-3" /> Mark Completed
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTripStatusUpdate(trip._id, 'CANCELLED')}
-                          className="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer"
-                        >
-                          Cancel Trip
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </ElevatedCard>
@@ -581,16 +834,25 @@ export const TransportManagerDashboard: React.FC = () => {
           {/* Fuel & Maintenance Cost Ledger */}
           <ElevatedCard
             title="Fuel & Maintenance Cost Ledger"
-            subtitle={`Fuel: ₹${Number(data.totalFuelCost || 0).toLocaleString('en-IN')} · Service & Repairs: ₹${Number(data.totalMaintenanceCost || 0).toLocaleString('en-IN')}`}
+            subtitle={`Fuel: ₹${Number(data.totalFuelCost || 0).toLocaleString('en-IN')} · Other Maintenance: ₹${Number(data.totalMaintenanceCost || 0).toLocaleString('en-IN')}`}
             action={
-              <PillButton
-                variant="blue"
-                size="sm"
-                icon={<Plus className="w-3.5 h-3.5" />}
-                onClick={() => setShowCostModal(true)}
-              >
-                Add Fuel / Maint. Cost
-              </PillButton>
+              <div className="flex items-center gap-2">
+                <PillButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openCostModal(undefined, 'ALL_BUSES')}
+                >
+                  All Buses Entry
+                </PillButton>
+                <PillButton
+                  variant="blue"
+                  size="sm"
+                  icon={<Plus className="w-3.5 h-3.5" />}
+                  onClick={() => openCostModal(undefined, 'SINGLE')}
+                >
+                  Add Cost
+                </PillButton>
+              </div>
             }
           >
             {data.maintenanceLogs.length === 0 ? (
@@ -598,7 +860,7 @@ export const TransportManagerDashboard: React.FC = () => {
                 <Fuel className="w-8 h-8 text-slate-300 mx-auto" />
                 <p>No fuel or maintenance costs recorded yet.</p>
                 <p className="text-[11px] text-slate-400">
-                  Click &quot;Fuel &amp; Maintenance Cost&quot; to log fuel fills, services, or repairs.
+                  Click &quot;Fuel &amp; Maintenance Cost&quot; or &quot;Log Cost&quot; on any bus to record expenses.
                 </p>
               </div>
             ) : (
@@ -606,11 +868,19 @@ export const TransportManagerDashboard: React.FC = () => {
                 {data.maintenanceLogs.map((log: any) => (
                   <div key={log._id} className="py-3 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-slate-900">{log.registrationNo}</span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-black text-slate-900">
+                          {log.vehicleCode ? `${log.vehicleCode} · ` : ''}
+                          {log.registrationNo}
+                        </span>
                         <Badge variant={log.logType === 'FUEL' ? 'blue' : 'amber'} size="sm">
                           {log.logType}
                         </Badge>
+                        {log.location && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                            <MapPin className="w-2.5 h-2.5" /> {log.location}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         {log.serviceDate}
@@ -643,7 +913,7 @@ export const TransportManagerDashboard: React.FC = () => {
         <div className="lg:col-span-5 space-y-6">
           <ElevatedCard
             title="Fleet Buses & Routes"
-            subtitle="Manage buses available for location assignment and active routes"
+            subtitle="Registered buses with auto-linked place & one-click fuel/maintenance logging"
             action={
               <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
                 <button
@@ -672,80 +942,93 @@ export const TransportManagerDashboard: React.FC = () => {
                 <div className="py-10 text-center space-y-2 text-xs text-slate-500">
                   <Bus className="w-8 h-8 text-slate-300 mx-auto" />
                   <p>No buses added yet.</p>
-                  <PillButton variant="outline" size="sm" onClick={() => setShowBusModal(true)}>
+                  <PillButton variant="outline" size="sm" onClick={openBusModal}>
                     Register First Bus
                   </PillButton>
                 </div>
               ) : (
                 <div className="space-y-3 mt-1">
-                  {data.vehicles.map((v: any) => (
-                    <div
-                      key={v._id}
-                      className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="font-black text-slate-900">
-                            {v.vehicleCode} · {v.registrationNo}
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            {v.model || 'Campus Bus'} · Base: {v.location || 'Campus Depot'}
-                          </p>
+                  {data.vehicles.map((v: any) => {
+                    const place = resolveBusPlace(v, data.scheduledTrips, data.routes);
+                    return (
+                      <div
+                        key={v._id}
+                        className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-black text-slate-900">
+                              {v.vehicleCode} · {v.registrationNo}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {v.model || 'Campus Bus'}
+                            </p>
+                            <p className="text-[11px] font-bold text-emerald-700 inline-flex items-center gap-1 mt-0.5">
+                              <MapPin className="w-3 h-3" /> Place: {place}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <Badge
+                              variant={
+                                v.status === 'MAINTENANCE'
+                                  ? 'amber'
+                                  : v.status === 'EN_ROUTE'
+                                  ? 'blue'
+                                  : 'green'
+                              }
+                              size="sm"
+                            >
+                              {v.status === 'IDLE_CAMPUS' ? 'READY' : v.status}
+                            </Badge>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBus(v._id)}
+                              className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              title="Delete Bus"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <Badge
-                            variant={
-                              v.status === 'MAINTENANCE'
-                                ? 'amber'
-                                : v.status === 'EN_ROUTE'
-                                ? 'blue'
-                                : 'green'
-                            }
-                            size="sm"
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-600">
+                          <span>
+                            Driver: <strong>{v.driverName}</strong>
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="w-3 h-3 text-slate-400" /> {v.driverPhone}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                          <select
+                            value={v.status}
+                            onChange={(e) => handleToggleBusStatus(v, e.target.value)}
+                            className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700"
                           >
-                            {v.status === 'IDLE_CAMPUS' ? 'READY' : v.status}
-                          </Badge>
+                            <option value="IDLE_CAMPUS">Ready at Campus</option>
+                            <option value="EN_ROUTE">Active / Assigned</option>
+                            <option value="MAINTENANCE">In Maintenance</option>
+                          </select>
+
                           <button
                             type="button"
-                            onClick={() => handleDeleteBus(v._id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                            title="Delete Bus"
+                            onClick={() => openCostModal(v, 'SINGLE')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Fuel className="w-3 h-3" /> Log Fuel / Maint.
                           </button>
                         </div>
                       </div>
-
-                      <div className="flex items-center justify-between text-[11px] text-slate-600">
-                        <span>
-                          Driver: <strong>{v.driverName}</strong>
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Phone className="w-3 h-3 text-slate-400" /> {v.driverPhone}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/70">
-                        <span className="text-[10px] font-bold text-slate-500">Set Status:</span>
-                        <select
-                          value={v.status}
-                          onChange={(e) => handleToggleBusStatus(v, e.target.value)}
-                          className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700"
-                        >
-                          <option value="IDLE_CAMPUS">Ready at Campus</option>
-                          <option value="EN_ROUTE">Active / Assigned</option>
-                          <option value="MAINTENANCE">In Maintenance</option>
-                        </select>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )
             ) : data.routes.length === 0 ? (
               <div className="py-10 text-center space-y-2 text-xs text-slate-500">
                 <MapPin className="w-8 h-8 text-slate-300 mx-auto" />
                 <p>No transport routes configured yet.</p>
-                <PillButton variant="outline" size="sm" onClick={() => setShowRouteModal(true)}>
+                <PillButton variant="outline" size="sm" onClick={openRouteModal}>
                   Add First Route
                 </PillButton>
               </div>
@@ -786,10 +1069,10 @@ export const TransportManagerDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal 1: Schedule Bus Trip (Location + Bus Provided) */}
+      {/* Modal 1: Schedule Bus Trip (Supports Number of Buses + Multi-Bus Selection for Location) */}
       {showScheduleModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-lg shadow-2xl border border-slate-200">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-xl shadow-2xl border border-slate-200 my-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-black text-slate-900">
                 {editingTripId ? 'Edit Scheduled Bus Trip' : 'Schedule Bus Trip'}
@@ -797,31 +1080,54 @@ export const TransportManagerDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowScheduleModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {modalError && (
+              <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
             <form onSubmit={handleSaveScheduledTrip} className="space-y-3.5 mt-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Pickup / Drop Location (Area &amp; Stops) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Madhapur → Hitech City → Campus"
-                  value={scheduleForm.location}
-                  onChange={(e) => setScheduleForm({ ...scheduleForm, location: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Place / Location (Pickup &amp; Drop Area) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Madhapur → Hitech City → Campus"
+                    value={scheduleForm.location}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, location: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    No. of Buses Used *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    required
+                    value={scheduleForm.busCount}
+                    onChange={(e) => handleBusCountChange(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-black text-slate-900 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
               </div>
 
               {data.routes.length > 0 && (
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Linked Route Preset (Optional)
+                    Route Preset (Optional)
                   </label>
                   <select
                     value={scheduleForm.routeId}
@@ -848,60 +1154,60 @@ export const TransportManagerDashboard: React.FC = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Bus Provided for Location *
+              {/* Multi-Bus Selection */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">
+                    Select Bus(es) Provided for This Location *
                   </label>
-                  {data.vehicles.length > 0 ? (
-                    <select
-                      value={scheduleForm.vehicleId}
-                      onChange={(e) => {
-                        const v = data.vehicles.find((vh: any) => vh._id === e.target.value);
-                        setScheduleForm((prev) => ({
-                          ...prev,
-                          vehicleId: e.target.value,
-                          vehicleNo: v ? v.registrationNo : prev.vehicleNo,
-                          driverName: v ? v.driverName : prev.driverName,
-                          driverPhone: v ? v.driverPhone : prev.driverPhone,
-                        }));
-                      }}
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
-                    >
-                      <option value="">Select Bus or Enter Reg No...</option>
-                      {data.vehicles.map((v: any) => (
-                        <option key={v._id} value={v._id}>
-                          {v.vehicleCode} · {v.registrationNo} ({v.driverName})
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. TS09UB1042"
-                      value={scheduleForm.vehicleNo}
-                      onChange={(e) =>
-                        setScheduleForm({ ...scheduleForm, vehicleNo: e.target.value.toUpperCase() })
-                      }
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 uppercase"
-                    />
-                  )}
+                  <span className="text-[10px] font-bold text-emerald-700">
+                    {scheduleForm.vehicleIds.length} selected
+                  </span>
                 </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Bus Number (Reg No) *</label>
+                {data.vehicles.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50/70">
+                    {data.vehicles.map((v: any) => {
+                      const checked = scheduleForm.vehicleIds.includes(v._id);
+                      return (
+                        <button
+                          key={v._id}
+                          type="button"
+                          onClick={() => handleToggleBusInSchedule(v)}
+                          className={`p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                            checked
+                              ? 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-2xs'
+                              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-black truncate">
+                              {v.vehicleCode} · {v.registrationNo}
+                            </p>
+                            <p className="text-[10px] text-slate-500 truncate">{v.driverName}</p>
+                          </div>
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                              checked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300'
+                            }`}
+                          >
+                            {checked && <CheckCircle2 className="w-3 h-3" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
                   <input
                     type="text"
                     required
-                    placeholder="e.g. TS09UB1042"
+                    placeholder="Enter bus numbers separated by comma (e.g. TS09UB1042, TS09UB1043)"
                     value={scheduleForm.vehicleNo}
                     onChange={(e) =>
                       setScheduleForm({ ...scheduleForm, vehicleNo: e.target.value.toUpperCase() })
                     }
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 uppercase"
                   />
-                </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -953,29 +1259,6 @@ export const TransportManagerDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Driver Name</label>
-                  <input
-                    type="text"
-                    placeholder="Driver full name"
-                    value={scheduleForm.driverName}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, driverName: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Driver Phone</label>
-                  <input
-                    type="text"
-                    placeholder="Contact phone"
-                    value={scheduleForm.driverPhone}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, driverPhone: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Notes</label>
                 <input
@@ -997,7 +1280,15 @@ export const TransportManagerDashboard: React.FC = () => {
                   Cancel
                 </PillButton>
                 <PillButton type="submit" variant="green" size="sm" disabled={submitting}>
-                  {submitting ? 'Saving...' : editingTripId ? 'Update Trip Schedule' : 'Schedule Bus Trip'}
+                  {submitting ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...
+                    </span>
+                  ) : editingTripId ? (
+                    'Update Trip Schedule'
+                  ) : (
+                    'Save Schedule Bus Trip'
+                  )}
                 </PillButton>
               </div>
             </form>
@@ -1005,103 +1296,265 @@ export const TransportManagerDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Modal 2: Enter Fuel & Maintenance Cost */}
+      {/* Modal 2: Fuel & Maintenance Cost Entry (Auto-loads Bus & Scheduled Place + All-Buses Mode) */}
       {showCostModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Enter Fuel &amp; Maintenance Cost</h3>
-              <button
-                type="button"
-                onClick={() => setShowCostModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-3xl shadow-2xl border border-slate-200 my-auto">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  Fuel &amp; Maintenance Cost Entry
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Automatically loads Bus details &amp; assigned Place/Location for every vehicle
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalError(null);
+                      setCostModalMode('SINGLE');
+                    }}
+                    className={`px-3 py-1 rounded-full cursor-pointer ${
+                      costModalMode === 'SINGLE' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Single Bus
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalError(null);
+                      setCostModalMode('ALL_BUSES');
+                    }}
+                    className={`px-3 py-1 rounded-full cursor-pointer ${
+                      costModalMode === 'ALL_BUSES' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    All Buses ({data.vehicles.length})
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCostModal(false)}
+                  className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
+            {modalError && (
+              <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
             {data.vehicles.length === 0 ? (
-              <div className="py-6 text-center space-y-3 text-xs text-slate-600">
+              <div className="py-8 text-center space-y-3 text-xs text-slate-600">
                 <p>No buses registered yet. Please add a bus first.</p>
                 <PillButton
                   variant="green"
                   size="sm"
                   onClick={() => {
                     setShowCostModal(false);
-                    setShowBusModal(true);
+                    openBusModal();
                   }}
                 >
                   Add Bus Now
                 </PillButton>
               </div>
-            ) : (
-              <form onSubmit={handleLogMaintenance} className="space-y-3.5 mt-4 text-xs">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Bus / Vehicle *</label>
-                    <select
-                      required
-                      value={maintForm.vehicleId}
-                      onChange={(e) => setMaintForm({ ...maintForm, vehicleId: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
-                    >
-                      {data.vehicles.map((v: any) => (
-                        <option key={v._id} value={v._id}>
-                          {v.vehicleCode} ({v.registrationNo})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Expense Type *</label>
-                    <select
-                      value={maintForm.logType}
-                      onChange={(e) => setMaintForm({ ...maintForm, logType: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
-                    >
-                      <option value="FUEL">Fuel Cost</option>
-                      <option value="SERVICE">Routine Service</option>
-                      <option value="REPAIR">Repair Cost</option>
-                      <option value="INSURANCE">Insurance / PUC</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Cost Amount (₹) *</label>
-                    <input
-                      type="number"
-                      min={0}
-                      required
-                      placeholder="e.g. 4500"
-                      value={maintForm.cost}
-                      onChange={(e) => setMaintForm({ ...maintForm, cost: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Date *</label>
+            ) : costModalMode === 'ALL_BUSES' ? (
+              <form onSubmit={handleSaveCostModal} className="space-y-4 mt-4 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-bold text-slate-600">
+                    Enter Fuel &amp; Other Maintenance costs for each bus below:
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <label className="font-bold text-slate-700">Entry Date:</label>
                     <input
                       type="date"
                       required
-                      value={maintForm.serviceDate}
-                      onChange={(e) => setMaintForm({ ...maintForm, serviceDate: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                      value={bulkDate}
+                      onChange={(e) => setBulkDate(e.target.value)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="overflow-x-auto max-h-80 border border-slate-200 rounded-2xl">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200 sticky top-0">
+                      <tr>
+                        <th className="py-2.5 px-3">Bus &amp; Place (Auto-Loaded)</th>
+                        <th className="py-2.5 px-2">Fuel Cost (₹)</th>
+                        <th className="py-2.5 px-2">Fuel (L)</th>
+                        <th className="py-2.5 px-2">Maint. Cost (₹)</th>
+                        <th className="py-2.5 px-2">Maint. Type</th>
+                        <th className="py-2.5 px-2">Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {bulkCostRows.map((row, idx) => (
+                        <tr key={row.vehicleId} className="hover:bg-slate-50/60">
+                          <td className="py-2.5 px-3 min-w-[180px]">
+                            <p className="font-black text-slate-900">
+                              {row.vehicleCode} · {row.registrationNo}
+                            </p>
+                            <p className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                              <MapPin className="w-2.5 h-2.5" /> {row.location}
+                            </p>
+                          </td>
+                          <td className="py-2 px-2">
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="0"
+                              value={row.fuelCost}
+                              onChange={(e) =>
+                                setBulkCostRows((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, fuelCost: e.target.value } : r))
+                                )
+                              }
+                              className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold"
+                            />
+                          </td>
+                          <td className="py-2 px-2">
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.1"
+                              placeholder="0"
+                              value={row.fuelLiters}
+                              onChange={(e) =>
+                                setBulkCostRows((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, fuelLiters: e.target.value } : r))
+                                )
+                              }
+                              className="w-16 px-2 py-1.5 rounded-lg border border-slate-200"
+                            />
+                          </td>
+                          <td className="py-2 px-2">
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="0"
+                              value={row.maintenanceCost}
+                              onChange={(e) =>
+                                setBulkCostRows((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx ? { ...r, maintenanceCost: e.target.value } : r
+                                  )
+                                )
+                              }
+                              className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold"
+                            />
+                          </td>
+                          <td className="py-2 px-2">
+                            <select
+                              value={row.maintenanceType}
+                              onChange={(e) =>
+                                setBulkCostRows((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? { ...r, maintenanceType: e.target.value as BulkCostRow['maintenanceType'] }
+                                      : r
+                                  )
+                                )
+                              }
+                              className="px-2 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold"
+                            >
+                              <option value="SERVICE">Service</option>
+                              <option value="REPAIR">Repair</option>
+                              <option value="INSURANCE">Insurance</option>
+                            </select>
+                          </td>
+                          <td className="py-2 px-2">
+                            <input
+                              type="text"
+                              placeholder="Notes"
+                              value={row.notes}
+                              onChange={(e) =>
+                                setBulkCostRows((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, notes: e.target.value } : r))
+                                )
+                              }
+                              className="w-32 px-2 py-1.5 rounded-lg border border-slate-200"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <PillButton type="button" variant="outline" size="sm" onClick={() => setShowCostModal(false)}>
+                    Cancel
+                  </PillButton>
+                  <PillButton type="submit" variant="blue" size="sm" disabled={submitting}>
+                    {submitting ? 'Saving...' : 'Save All Bus Costs'}
+                  </PillButton>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleSaveCostModal} className="space-y-3.5 mt-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Select Bus *</label>
+                  <select
+                    required
+                    value={maintForm.vehicleId}
+                    onChange={(e) => {
+                      const v = data.vehicles.find((vh: any) => vh._id === e.target.value);
+                      const place = v ? resolveBusPlace(v, data.scheduledTrips, data.routes) : '';
+                      setMaintForm({ ...maintForm, vehicleId: e.target.value, location: place });
+                    }}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
+                  >
+                    {data.vehicles.map((v: any) => (
+                      <option key={v._id} value={v._id}>
+                        {v.vehicleCode} · {v.registrationNo} ({v.driverName})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Auto-loaded Bus & Place Summary Banner */}
+                {selectedSingleVehicle && (
+                  <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                    <div>
+                      <span className="text-slate-500 block font-semibold">Bus &amp; Registration</span>
+                      <span className="font-black text-slate-900">
+                        {selectedSingleVehicle.vehicleCode} · {selectedSingleVehicle.registrationNo}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block font-semibold">Assigned Place / Location</span>
+                      <span className="font-black text-emerald-800">{maintForm.location || 'Campus Depot'}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block font-semibold">Driver Contact</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedSingleVehicle.driverName} ({selectedSingleVehicle.driverPhone})
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Odometer (km)</label>
+                    <label className="block font-bold text-slate-700 mb-1">Fuel Cost (₹)</label>
                     <input
                       type="number"
                       min={0}
-                      placeholder="e.g. 42150"
-                      value={maintForm.odometerKm}
-                      onChange={(e) => setMaintForm({ ...maintForm, odometerKm: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                      placeholder="e.g. 4500"
+                      value={maintForm.fuelCost}
+                      onChange={(e) => setMaintForm({ ...maintForm, fuelCost: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
                     />
                   </div>
                   <div>
@@ -1116,13 +1569,65 @@ export const TransportManagerDashboard: React.FC = () => {
                       className="w-full px-3 py-2 rounded-xl border border-slate-200"
                     />
                   </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Date *</label>
+                    <input
+                      type="date"
+                      required
+                      value={maintForm.serviceDate}
+                      onChange={(e) => setMaintForm({ ...maintForm, serviceDate: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Other Maint. Cost (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="e.g. 1800"
+                      value={maintForm.maintenanceCost}
+                      onChange={(e) => setMaintForm({ ...maintForm, maintenanceCost: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Maint. Category</label>
+                    <select
+                      value={maintForm.maintenanceType}
+                      onChange={(e) =>
+                        setMaintForm({
+                          ...maintForm,
+                          maintenanceType: e.target.value as 'SERVICE' | 'REPAIR' | 'INSURANCE',
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
+                    >
+                      <option value="SERVICE">Routine Service</option>
+                      <option value="REPAIR">Repair Cost</option>
+                      <option value="INSURANCE">Insurance / PUC</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Odometer (km)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="e.g. 42150"
+                      value={maintForm.odometerKm}
+                      onChange={(e) => setMaintForm({ ...maintForm, odometerKm: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                    />
+                  </div>
                 </div>
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Notes (Pump / Garage / Bill Ref)</label>
                   <input
                     type="text"
-                    placeholder="e.g. HP Fuel Station / Full tank diesel"
+                    placeholder="e.g. HP Fuel Station / Brake pad service"
                     value={maintForm.notes}
                     onChange={(e) => setMaintForm({ ...maintForm, notes: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200"
@@ -1130,16 +1635,11 @@ export const TransportManagerDashboard: React.FC = () => {
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                  <PillButton
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowCostModal(false)}
-                  >
+                  <PillButton type="button" variant="outline" size="sm" onClick={() => setShowCostModal(false)}>
                     Cancel
                   </PillButton>
                   <PillButton type="submit" variant="blue" size="sm" disabled={submitting}>
-                    {submitting ? 'Saving...' : 'Save Cost Entry'}
+                    {submitting ? 'Saving...' : 'Save Fuel & Maint. Cost'}
                   </PillButton>
                 </div>
               </form>
@@ -1148,20 +1648,28 @@ export const TransportManagerDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Modal 3: Add Bus / Vehicle */}
+      {/* Modal 3: Register Fleet Bus */}
       {showBusModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Add Fleet Bus</h3>
+              <h3 className="text-base font-black text-slate-900">Register Fleet Bus</h3>
               <button
                 type="button"
                 onClick={() => setShowBusModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
             <form onSubmit={handleCreateBus} className="space-y-3.5 mt-4 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Registration Number *</label>
@@ -1185,9 +1693,10 @@ export const TransportManagerDashboard: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Parking / Base Location</label>
+                  <label className="block font-bold text-slate-700 mb-1">Operating Place / Base</label>
                   <input
                     type="text"
+                    placeholder="e.g. Madhapur"
                     value={busForm.location}
                     onChange={(e) => setBusForm({ ...busForm, location: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200"
@@ -1221,7 +1730,13 @@ export const TransportManagerDashboard: React.FC = () => {
                   Cancel
                 </PillButton>
                 <PillButton type="submit" variant="green" size="sm" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Register Bus'}
+                  {submitting ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Registering...
+                    </span>
+                  ) : (
+                    'Register Bus'
+                  )}
                 </PillButton>
               </div>
             </form>
@@ -1238,11 +1753,19 @@ export const TransportManagerDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowRouteModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
             <form onSubmit={handleCreateRoute} className="space-y-3.5 mt-4 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Route Name *</label>

@@ -18,6 +18,22 @@ const transportTripSchema = new mongoose.Schema(
     routeId: { type: mongoose.Schema.Types.ObjectId, ref: 'TransportRoute', default: null },
     routeName: { type: String, default: '', trim: true },
     location: { type: String, default: '', trim: true },
+    busCount: { type: Number, default: 1, min: 1 },
+    assignedBuses: {
+      type: [
+        new mongoose.Schema(
+          {
+            vehicleId: { type: mongoose.Schema.Types.ObjectId, ref: 'TransportVehicle', default: null },
+            vehicleCode: { type: String, default: '', trim: true },
+            vehicleNo: { type: String, required: true, trim: true },
+            driverName: { type: String, default: '', trim: true },
+            driverPhone: { type: String, default: '', trim: true },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     vehicleId: { type: mongoose.Schema.Types.ObjectId, ref: 'TransportVehicle', default: null },
     vehicleCode: { type: String, default: '', trim: true },
     vehicleNo: { type: String, required: true, trim: true },
@@ -44,6 +60,12 @@ const transportTripSchema = new mongoose.Schema(
     startedAt: { type: Date, default: Date.now },
     completedAt: { type: Date, default: null },
     startedBy: { type: String, default: '', trim: true },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );

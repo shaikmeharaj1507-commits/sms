@@ -33,6 +33,33 @@ exports.getTransportDashboard = async (req, res, next) => {
       .filter((l) => l.logType !== 'FUEL')
       .reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
 
+    const enrichedVehicles = vehicles.map((v) => {
+      const obj = v.toObject ? v.toObject() : { ...v };
+      const matchingTrip = scheduledTrips.find(
+        (t) =>
+          (t.vehicleId && String(t.vehicleId) === String(v._id)) ||
+          (Array.isArray(t.assignedBuses) &&
+            t.assignedBuses.some(
+              (b) =>
+                (b.vehicleId && String(b.vehicleId) === String(v._id)) ||
+                (b.vehicleNo && b.vehicleNo.toUpperCase() === String(v.registrationNo || '').toUpperCase())
+            )) ||
+          String(t.vehicleNo || '').toUpperCase().includes(String(v.registrationNo || '').toUpperCase())
+      );
+      const matchingRoute = routes.find(
+        (r) => String(r.vehicleNo || '').toUpperCase() === String(v.registrationNo || '').toUpperCase()
+      );
+      return {
+        ...obj,
+        scheduledLocation:
+          matchingTrip?.location ||
+          matchingRoute?.stops ||
+          matchingRoute?.routeName ||
+          obj.location ||
+          'Campus Depot',
+      };
+    });
+
     res.status(200).json({
       success: true,
       data: {
@@ -48,7 +75,7 @@ exports.getTransportDashboard = async (req, res, next) => {
         totalMaintenanceCost,
         totalFleetExpense: totalFuelCost + totalMaintenanceCost,
         routes,
-        vehicles,
+        vehicles: enrichedVehicles,
         todayTrips,
         scheduledTrips,
         maintenanceLogs,
@@ -147,23 +174,65 @@ exports.getVehicles = async (req, res, next) => {
 
 exports.createVehicle = async (req, res, next) => {
   try {
-    const { registrationNo, model, driverName, driverPhone, routeName, fuelLevel, status, location, currentSpeed } = req.body;
-    if (!registrationNo || !driverName || !driverPhone) {
-      return res.status(400).json({ success: false, message: 'Registration number, driver name, and phone are required.' });
+    const {
+      vehicleCode: requestedCode,
+      registrationNo,
+      model,
+      driverName,
+      driverPhone,
+      routeName,
+      fuelLevel,
+      status,
+      location,
+      currentSpeed,
+    } = req.body;
+    const regUpper = String(registrationNo || '').trim().toUpperCase();
+    if (!regUpper || !driverName || !driverPhone) {
+      return res.status(400).json({
+        success: false,
+        message: 'Registration number, driver name, and phone are required.',
+      });
     }
-    const count = await TransportVehicle.countDocuments();
-    const vehicleCode = `BUS-${String(count + 1).padStart(2, '0')}`;
+
+    const existingReg = await TransportVehicle.findOne({ registrationNo: regUpper });
+    if (existingReg) {
+      return res.status(400).json({
+        success: false,
+        message: `Bus with registration ${regUpper} (${existingReg.vehicleCode}) is already registered.`,
+      });
+    }
+
+    let vehicleCode = String(requestedCode || '').trim().toUpperCase();
+    if (!vehicleCode) {
+      const existingVehicles = await TransportVehicle.find().select('vehicleCode').lean();
+      let maxNum = 0;
+      for (const ev of existingVehicles) {
+        const m = String(ev.vehicleCode || '').match(/(\d+)$/);
+        if (m) maxNum = Math.max(maxNum, Number(m[1]));
+      }
+      let nextNum = maxNum + 1;
+      vehicleCode = `BUS-${String(nextNum).padStart(2, '0')}`;
+      while (await TransportVehicle.exists({ vehicleCode })) {
+        nextNum += 1;
+        vehicleCode = `BUS-${String(nextNum).padStart(2, '0')}`;
+      }
+    } else if (await TransportVehicle.exists({ vehicleCode })) {
+      return res.status(400).json({
+        success: false,
+        message: `Bus code ${vehicleCode} already exists. Leave blank for auto-numbering or use another code.`,
+      });
+    }
 
     const vehicle = await TransportVehicle.create({
       vehicleCode,
-      registrationNo: registrationNo.trim().toUpperCase(),
-      model: model || 'Campus Bus',
-      driverName: driverName.trim(),
-      driverPhone: driverPhone.trim(),
-      routeName: routeName || 'Unassigned',
+      registrationNo: regUpper,
+      model: String(model || 'Campus Bus').trim(),
+      driverName: String(driverName).trim(),
+      driverPhone: String(driverPhone).trim(),
+      routeName: String(routeName || location || 'Unassigned').trim(),
       fuelLevel: fuelLevel || '100%',
-      status: status || 'IDLE_CAMPUS',
-      location: location || 'Campus Depot',
+      status: ['EN_ROUTE', 'IDLE_CAMPUS', 'MAINTENANCE'].includes(status) ? status : 'IDLE_CAMPUS',
+      location: String(location || 'Campus Depot').trim(),
       currentSpeed: currentSpeed || '0 km/h',
     });
 
@@ -181,8 +250,18 @@ exports.createVehicle = async (req, res, next) => {
       data: { action: 'VEHICLE_CREATED', vehicleId: vehicle._id },
     });
 
-    res.status(201).json({ success: true, message: `Vehicle ${vehicleCode} registered successfully!`, data: vehicle });
+    res.status(201).json({
+      success: true,
+      message: `Vehicle ${vehicleCode} (${regUpper}) registered successfully!`,
+      data: vehicle,
+    });
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'A bus with that vehicle code or registration already exists.',
+      });
+    }
     next(err);
   }
 };
@@ -264,6 +343,8 @@ exports.scheduleTrip = async (req, res, next) => {
       routeId,
       routeName,
       vehicleId,
+      vehicleIds,
+      busCount,
       vehicleNo,
       driverName,
       driverPhone,
@@ -281,6 +362,7 @@ exports.scheduleTrip = async (req, res, next) => {
     let resolvedDriver = String(driverName || '').trim();
     let resolvedPhone = String(driverPhone || '').trim();
     let resolvedCapacity = 40;
+    const assignedBuses = [];
 
     if (routeId) {
       const routeDoc = await TransportRoute.findById(routeId);
@@ -293,34 +375,71 @@ exports.scheduleTrip = async (req, res, next) => {
       resolvedCapacity = Number(routeDoc.capacity) || 40;
     }
 
-    if (vehicleId) {
-      const vehicleDoc = await TransportVehicle.findById(vehicleId);
-      if (!vehicleDoc) return res.status(404).json({ success: false, message: 'Selected bus vehicle not found.' });
-      resolvedVehicleNo = vehicleDoc.registrationNo;
-      resolvedVehicleCode = vehicleDoc.vehicleCode || '';
-      resolvedDriver = resolvedDriver || vehicleDoc.driverName || '';
-      resolvedPhone = resolvedPhone || vehicleDoc.driverPhone || '';
-      resolvedRouteName = resolvedRouteName || (vehicleDoc.routeName !== 'Unassigned' ? vehicleDoc.routeName : '');
+    const idList = Array.isArray(vehicleIds)
+      ? vehicleIds.filter(Boolean)
+      : vehicleId
+      ? [vehicleId]
+      : [];
+
+    if (idList.length > 0) {
+      const vehicleDocs = await TransportVehicle.find({ _id: { $in: idList } });
+      for (const vDoc of vehicleDocs) {
+        assignedBuses.push({
+          vehicleId: vDoc._id,
+          vehicleCode: vDoc.vehicleCode || '',
+          vehicleNo: vDoc.registrationNo,
+          driverName: vDoc.driverName || resolvedDriver || 'Assigned Driver',
+          driverPhone: vDoc.driverPhone || resolvedPhone || '',
+        });
+      }
+      if (assignedBuses.length > 0) {
+        resolvedVehicleNo = assignedBuses.map((b) => b.vehicleNo).join(', ');
+        resolvedVehicleCode = assignedBuses.map((b) => b.vehicleCode).filter(Boolean).join(', ');
+        resolvedDriver = resolvedDriver || assignedBuses.map((b) => b.driverName).filter(Boolean).join(', ');
+        resolvedPhone = resolvedPhone || assignedBuses[0].driverPhone || '';
+      }
+    }
+
+    // Fallback when user entered bus registration number(s) manually
+    if (assignedBuses.length === 0 && resolvedVehicleNo) {
+      const manualRegs = resolvedVehicleNo
+        .split(',')
+        .map((r) => r.trim().toUpperCase())
+        .filter(Boolean);
+      for (const reg of manualRegs) {
+        assignedBuses.push({
+          vehicleId: null,
+          vehicleCode: '',
+          vehicleNo: reg,
+          driverName: resolvedDriver || 'Assigned Driver',
+          driverPhone: resolvedPhone || '',
+        });
+      }
     }
 
     if (!resolvedLocation && !resolvedRouteName) {
-      return res.status(400).json({ success: false, message: 'Trip location or route is required.' });
+      return res.status(400).json({ success: false, message: 'Trip location or place name is required.' });
     }
-    if (!resolvedVehicleNo) {
-      return res.status(400).json({ success: false, message: 'Please provide or select a bus for this location.' });
+    if (assignedBuses.length === 0 && !resolvedVehicleNo) {
+      return res.status(400).json({ success: false, message: 'Please select or enter at least one bus for this location.' });
     }
 
+    const finalLocation = resolvedLocation || resolvedRouteName;
+    const effectiveBusCount = Math.max(assignedBuses.length || 1, Number(busCount) || 1);
     const tripDate = String(date || new Date().toISOString().split('T')[0]).trim();
+
     const trip = await TransportTrip.create({
       routeId: routeId || null,
-      routeName: resolvedRouteName || resolvedLocation,
-      location: resolvedLocation || resolvedRouteName,
-      vehicleId: vehicleId || null,
+      routeName: resolvedRouteName || finalLocation,
+      location: finalLocation,
+      busCount: effectiveBusCount,
+      assignedBuses,
+      vehicleId: assignedBuses[0]?.vehicleId || null,
       vehicleCode: resolvedVehicleCode,
       vehicleNo: resolvedVehicleNo,
       driverName: resolvedDriver || 'Assigned Driver',
       driverPhone: resolvedPhone,
-      capacity: resolvedCapacity,
+      capacity: resolvedCapacity * effectiveBusCount,
       direction: ['MORNING_PICKUP', 'EVENING_DROP', 'SPECIAL_TRIP'].includes(direction)
         ? direction
         : 'MORNING_PICKUP',
@@ -328,17 +447,26 @@ exports.scheduleTrip = async (req, res, next) => {
       departureTime: String(departureTime || '07:30 AM').trim(),
       arrivalTime: String(arrivalTime || '').trim(),
       status: 'SCHEDULED',
-      currentStop: resolvedLocation || resolvedRouteName,
+      currentStop: finalLocation,
       notes: String(notes || '').trim(),
       startedBy: req.user?.name || 'Transport Manager',
     });
+
+    // Update each assigned vehicle's route/location in the background so Fuel/Maintenance auto-fills the place
+    const assignedVehicleObjectIds = assignedBuses.map((b) => b.vehicleId).filter(Boolean);
+    if (assignedVehicleObjectIds.length > 0) {
+      await TransportVehicle.updateMany(
+        { _id: { $in: assignedVehicleObjectIds } },
+        { $set: { location: finalLocation, routeName: resolvedRouteName || finalLocation } }
+      ).catch(() => {});
+    }
 
     await logAudit({
       actor: req.user?.name || 'Transport Manager',
       actorEmail: req.user?.email,
       actorRole: req.user?.role,
       action: 'SCHEDULE_BUS_TRIP',
-      resource: `${trip.location} -> ${trip.vehicleNo} (${trip.date} ${trip.departureTime})`,
+      resource: `${trip.location} -> ${effectiveBusCount} bus(es): ${trip.vehicleNo} (${trip.date} ${trip.departureTime})`,
       req,
     });
 
@@ -350,7 +478,7 @@ exports.scheduleTrip = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: `Scheduled bus ${trip.vehicleNo} for ${trip.location} on ${trip.date} (${trip.departureTime}).`,
+      message: `Scheduled ${effectiveBusCount} bus(es) (${trip.vehicleNo}) for ${trip.location} on ${trip.date}!`,
       data: trip,
       trip,
     });
@@ -364,19 +492,46 @@ exports.updateScheduledTrip = async (req, res, next) => {
     const trip = await TransportTrip.findById(req.params.id);
     if (!trip) return res.status(404).json({ success: false, message: 'Scheduled trip not found.' });
 
-    const { location, routeName, vehicleId, vehicleNo, driverName, driverPhone, direction, date, departureTime, arrivalTime, status, notes } = req.body;
+    const {
+      location,
+      routeName,
+      vehicleId,
+      vehicleIds,
+      busCount,
+      vehicleNo,
+      driverName,
+      driverPhone,
+      direction,
+      date,
+      departureTime,
+      arrivalTime,
+      status,
+      notes,
+    } = req.body;
 
-    if (vehicleId) {
-      const v = await TransportVehicle.findById(vehicleId);
-      if (v) {
-        trip.vehicleId = v._id;
-        trip.vehicleCode = v.vehicleCode || '';
-        trip.vehicleNo = v.registrationNo;
-        trip.driverName = driverName || v.driverName || trip.driverName;
-        trip.driverPhone = driverPhone || v.driverPhone || trip.driverPhone;
+    const idList = Array.isArray(vehicleIds) ? vehicleIds.filter(Boolean) : vehicleId ? [vehicleId] : [];
+    if (idList.length > 0) {
+      const vDocs = await TransportVehicle.find({ _id: { $in: idList } });
+      if (vDocs.length > 0) {
+        trip.assignedBuses = vDocs.map((v) => ({
+          vehicleId: v._id,
+          vehicleCode: v.vehicleCode || '',
+          vehicleNo: v.registrationNo,
+          driverName: v.driverName || '',
+          driverPhone: v.driverPhone || '',
+        }));
+        trip.vehicleId = vDocs[0]._id;
+        trip.vehicleCode = vDocs.map((v) => v.vehicleCode).filter(Boolean).join(', ');
+        trip.vehicleNo = vDocs.map((v) => v.registrationNo).join(', ');
+        trip.driverName = driverName || vDocs.map((v) => v.driverName).filter(Boolean).join(', ') || trip.driverName;
+        trip.driverPhone = driverPhone || vDocs[0].driverPhone || trip.driverPhone;
+        trip.busCount = Math.max(vDocs.length, Number(busCount) || 1);
       }
     } else if (vehicleNo) {
       trip.vehicleNo = String(vehicleNo).trim().toUpperCase();
+      if (busCount !== undefined) trip.busCount = Math.max(1, Number(busCount) || 1);
+    } else if (busCount !== undefined) {
+      trip.busCount = Math.max(1, Number(busCount) || 1);
     }
 
     if (location !== undefined) {
@@ -384,8 +539,8 @@ exports.updateScheduledTrip = async (req, res, next) => {
       trip.currentStop = String(location).trim() || trip.currentStop;
     }
     if (routeName !== undefined) trip.routeName = String(routeName).trim();
-    if (driverName !== undefined) trip.driverName = String(driverName).trim();
-    if (driverPhone !== undefined) trip.driverPhone = String(driverPhone).trim();
+    if (driverName !== undefined && idList.length === 0) trip.driverName = String(driverName).trim();
+    if (driverPhone !== undefined && idList.length === 0) trip.driverPhone = String(driverPhone).trim();
     if (direction && ['MORNING_PICKUP', 'EVENING_DROP', 'SPECIAL_TRIP'].includes(direction)) trip.direction = direction;
     if (date !== undefined) trip.date = String(date).trim();
     if (departureTime !== undefined) trip.departureTime = String(departureTime).trim();
@@ -601,47 +756,137 @@ exports.getMaintenanceLogs = async (req, res, next) => {
 
 exports.createMaintenanceLog = async (req, res, next) => {
   try {
-    const { vehicleId, registrationNo, logType, cost, odometerKm, fuelLiters, serviceDate, nextDueDate, notes } = req.body;
-    let reg = String(registrationNo || '').trim().toUpperCase();
-    let vCode = '';
+    const rawEntries = Array.isArray(req.body.entries) && req.body.entries.length > 0
+      ? req.body.entries
+      : [req.body];
 
-    if (vehicleId) {
-      const v = await TransportVehicle.findById(vehicleId);
-      if (v) {
-        reg = reg || v.registrationNo;
-        vCode = v.vehicleCode || '';
-        if (logType === 'REPAIR' || logType === 'SERVICE') {
-          v.status = 'MAINTENANCE';
-          await v.save();
+    const createdLogs = [];
+    for (const item of rawEntries) {
+      const {
+        vehicleId,
+        registrationNo,
+        location: reqLocation,
+        logType,
+        cost,
+        fuelCost,
+        maintenanceCost,
+        maintenanceType,
+        odometerKm,
+        fuelLiters,
+        serviceDate,
+        nextDueDate,
+        notes,
+      } = item || {};
+
+      let reg = String(registrationNo || '').trim().toUpperCase();
+      let vCode = '';
+      let resolvedLocation = String(reqLocation || '').trim();
+
+      if (vehicleId) {
+        const v = await TransportVehicle.findById(vehicleId);
+        if (v) {
+          reg = reg || v.registrationNo;
+          vCode = v.vehicleCode || '';
+          if (!resolvedLocation) {
+            const matchedTrip = await TransportTrip.findOne({
+              $or: [
+                { vehicleId: v._id },
+                { 'assignedBuses.vehicleId': v._id },
+                { vehicleNo: { $regex: new RegExp(v.registrationNo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') } },
+              ],
+            }).sort({ date: -1, createdAt: -1 });
+            resolvedLocation = matchedTrip?.location || (v.routeName !== 'Unassigned' ? v.routeName : '') || v.location || 'Campus Depot';
+          }
+          if (logType === 'REPAIR' || (Number(maintenanceCost) > 0 && maintenanceType === 'REPAIR')) {
+            v.status = 'MAINTENANCE';
+            await v.save();
+          }
         }
+      }
+
+      if (!reg) continue;
+      const dateStr = serviceDate || new Date().toISOString().split('T')[0];
+
+      // Support saving BOTH Fuel Cost and Other Maintenance Cost for a bus in one submission
+      if (fuelCost !== undefined || maintenanceCost !== undefined) {
+        const fCost = Number(fuelCost) || 0;
+        const mCost = Number(maintenanceCost) || 0;
+        if (fCost > 0) {
+          createdLogs.push(
+            await VehicleMaintenanceLog.create({
+              vehicleId: vehicleId || null,
+              vehicleCode: vCode,
+              registrationNo: reg,
+              location: resolvedLocation || 'Campus Depot',
+              logType: 'FUEL',
+              cost: fCost,
+              odometerKm: Number(odometerKm) || 0,
+              fuelLiters: Number(fuelLiters) || 0,
+              serviceDate: dateStr,
+              nextDueDate: nextDueDate || '',
+              notes: String(notes || '').trim(),
+              loggedBy: req.user?.name || 'Transport Manager',
+            })
+          );
+        }
+        if (mCost > 0) {
+          createdLogs.push(
+            await VehicleMaintenanceLog.create({
+              vehicleId: vehicleId || null,
+              vehicleCode: vCode,
+              registrationNo: reg,
+              location: resolvedLocation || 'Campus Depot',
+              logType: ['SERVICE', 'REPAIR', 'INSURANCE'].includes(maintenanceType) ? maintenanceType : 'SERVICE',
+              cost: mCost,
+              odometerKm: Number(odometerKm) || 0,
+              fuelLiters: 0,
+              serviceDate: dateStr,
+              nextDueDate: nextDueDate || '',
+              notes: String(notes || '').trim(),
+              loggedBy: req.user?.name || 'Transport Manager',
+            })
+          );
+        }
+      } else if (logType && cost !== undefined && Number(cost) >= 0) {
+        createdLogs.push(
+          await VehicleMaintenanceLog.create({
+            vehicleId: vehicleId || null,
+            vehicleCode: vCode,
+            registrationNo: reg,
+            location: resolvedLocation || 'Campus Depot',
+            logType,
+            cost: Number(cost) || 0,
+            odometerKm: Number(odometerKm) || 0,
+            fuelLiters: Number(fuelLiters) || 0,
+            serviceDate: dateStr,
+            nextDueDate: nextDueDate || '',
+            notes: String(notes || '').trim(),
+            loggedBy: req.user?.name || 'Transport Manager',
+          })
+        );
       }
     }
 
-    if (!reg || !logType || cost === undefined) {
-      return res.status(400).json({ success: false, message: 'Vehicle registration, log type, and cost are required.' });
+    if (createdLogs.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select a bus and enter at least one Fuel or Maintenance cost amount.',
+      });
     }
-
-    const log = await VehicleMaintenanceLog.create({
-      vehicleId: vehicleId || null,
-      vehicleCode: vCode,
-      registrationNo: reg,
-      logType,
-      cost: Number(cost) || 0,
-      odometerKm: Number(odometerKm) || 0,
-      fuelLiters: Number(fuelLiters) || 0,
-      serviceDate: serviceDate || new Date().toISOString().split('T')[0],
-      nextDueDate: nextDueDate || '',
-      notes: String(notes || '').trim(),
-      loggedBy: req.user?.name || 'Transport Manager',
-    });
 
     emitRealtimeEvent({
       event: 'transport_updated',
       roles: ['TRANSPORT_MANAGER', 'INSTITUTION_ADMIN', 'ACCOUNTANT'],
-      data: { action: 'MAINTENANCE_LOGGED', logId: log._id },
+      data: { action: 'MAINTENANCE_LOGGED', count: createdLogs.length },
     });
 
-    res.status(201).json({ success: true, message: `${logType} entry recorded.`, data: log, log });
+    res.status(201).json({
+      success: true,
+      message: `${createdLogs.length} fuel / maintenance cost entry(s) saved!`,
+      data: createdLogs[0],
+      log: createdLogs[0],
+      logs: createdLogs,
+    });
   } catch (err) {
     next(err);
   }
