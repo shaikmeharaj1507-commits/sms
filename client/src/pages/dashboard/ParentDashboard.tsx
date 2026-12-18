@@ -54,6 +54,7 @@ export const ParentDashboard: React.FC = () => {
   });
   const [liveTrips, setLiveTrips] = useState<any[]>([]);
   const [clinicVisits, setClinicVisits] = useState<any[]>([]);
+  const [acknowledgingVisitId, setAcknowledgingVisitId] = useState<string | null>(null);
   const [selectedTeacherEmail, setSelectedTeacherEmail] = useState('');
   const [selectedTeacherName, setSelectedTeacherName] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('General Academics');
@@ -540,18 +541,66 @@ export const ParentDashboard: React.FC = () => {
           )}
           {clinicVisits.length > 0 && (
             <ElevatedCard title="Campus Infirmary Alerts" subtitle="Privacy-scoped clinic logs for your child">
-              <div className="space-y-2 text-xs mt-1">
-                {clinicVisits.slice(0, 2).map((v: any) => (
-                  <div key={v._id} className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-slate-900">{v.symptoms}</p>
-                      <p className="text-[11px] text-slate-600">
-                        {v.temperature ? `${v.temperature} • ` : ''}{new Date(v.checkInAt).toLocaleString('en-IN')}
-                      </p>
+              <div className="space-y-2.5 text-xs mt-1">
+                {clinicVisits.slice(0, 3).map((v: any) => (
+                  <div key={v._id} className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-900">
+                          {v.specificCondition || v.symptoms}
+                          {v.incidentCategory ? ` • ${v.incidentCategory}` : ''}
+                        </p>
+                        <p className="text-[11px] text-slate-600">
+                          {v.locationOnCampus ? `${v.locationOnCampus} • ` : ''}
+                          {v.severityLevel ? `${v.severityLevel} • ` : ''}
+                          {new Date(v.incidentDateTime || v.checkInAt).toLocaleString('en-IN')}
+                        </p>
+                      </div>
+                      <Badge variant={(v.currentStatus === 'Returned to Class' || v.disposition === 'RETURNED_TO_CLASS') ? 'green' : 'amber'}>
+                        {v.currentStatus || String(v.disposition || '').replace(/_/g, ' ')}
+                      </Badge>
                     </div>
-                    <Badge variant={v.disposition === 'RETURNED_TO_CLASS' ? 'green' : 'amber'}>
-                      {String(v.disposition || '').replace(/_/g, ' ')}
-                    </Badge>
+                    {(v.firstAidProvided?.length > 0 || v.medicationGiven) && (
+                      <p className="text-[11px] text-slate-700">
+                        {v.firstAidProvided?.length > 0 ? `First Aid: ${v.firstAidProvided.join(', ')}` : ''}
+                        {v.firstAidProvided?.length > 0 && v.medicationGiven ? ' • ' : ''}
+                        {v.medicationGiven ? `Medication: ${v.medicationGiven}` : ''}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={v.parentAcknowledgment === 'Verified' ? 'green' : 'amber'}>
+                          Parent Ack: {v.parentAcknowledgment || 'Pending'}
+                        </Badge>
+                        {v.medicalDocument?.dataUrl && (
+                          <a
+                            href={v.medicalDocument.dataUrl}
+                            download={v.medicalDocument.fileName || 'medical-note'}
+                            className="text-[11px] font-bold text-indigo-700 underline"
+                          >
+                            Download {v.medicalDocument.fileName}
+                          </a>
+                        )}
+                      </div>
+                      {v.parentAcknowledgment !== 'Verified' && (
+                        <button
+                          type="button"
+                          disabled={acknowledgingVisitId === v._id}
+                          onClick={async () => {
+                            setAcknowledgingVisitId(v._id);
+                            try {
+                              await API.patch(`/health/visits/${v._id}/acknowledge`);
+                              await fetchChildPortalData(true);
+                            } finally {
+                              setAcknowledgingVisitId(null);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                        >
+                          {acknowledgingVisitId === v._id ? 'Verifying...' : 'Verify Acknowledgment'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

@@ -4,18 +4,46 @@ const ExamScheduleSlot = require('../models/ExamScheduleSlot');
 const ResultPublicationBatch = require('../models/ResultPublicationBatch');
 const TeacherAllocation = require('../models/TeacherAllocation');
 const Student = require('../models/Student');
-const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
+const { resolveStudentForUser, escapeRegex } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER'];
-const teacherHasClass = async (req, gradeClass) => {
+
+const normalizeClassToken = (val = '') =>
+  String(val || '')
+    .toLowerCase()
+    .replace(/\b(grade|class|std|standard)\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+
+const buildClassCandidates = (gradeClass = '', section = '') => {
+  const g = String(gradeClass || '').trim();
+  const s = String(section || '').trim();
+  const candidates = new Set();
+  if (g) {
+    candidates.add(g.toLowerCase());
+    candidates.add(normalizeClassToken(g));
+    if (s) {
+      candidates.add(`${g}-${s}`.toLowerCase());
+      candidates.add(`${g} ${s}`.toLowerCase());
+      candidates.add(`${g} / ${s}`.toLowerCase());
+      candidates.add(normalizeClassToken(`${g}${s}`));
+    }
+  }
+  return Array.from(candidates).filter(Boolean);
+};
+
+const teacherHasClass = async (req, gradeClass, section = '') => {
   if (req.user?.role !== 'TEACHER') return true;
-  return Boolean(await TeacherAllocation.exists({
+  const allocations = await TeacherAllocation.find({
     teacherEmail: String(req.user.email || '').toLowerCase().trim(),
-    className: String(gradeClass || '').trim(),
     status: 'Active',
-  }));
+  }).select('className section');
+  const candidates = new Set(buildClassCandidates(gradeClass, section));
+  return allocations.some((alloc) => {
+    const allocCandidates = buildClassCandidates(alloc.className, alloc.section);
+    return allocCandidates.some((c) => candidates.has(c));
+  });
 };
 
 exports.getExams = async (req, res, next) => {
@@ -189,52 +217,83 @@ exports.getExamResults = async (req, res, next) => {
   }
 };
 
+const computeMarksheetSummary = (marksInput = {}) => {
+  const math = Number(marksInput?.math ?? 0);
+  const science = Number(marksInput?.science ?? 0);
+  const english = Number(marksInput?.english ?? 0);
+  const social = Number(marksInput?.social ?? 0);
+  const cs = Number(marksInput?.cs ?? 0);
+  if ([math, science, english, social, cs].some((value) => !Number.isFinite(value) || value < 0 || value > 100)) {
+    return { error: 'Each subject mark must be between 0 and 100.' };
+  }
+  const total = math + science + english + social + cs;
+  const max = 500;
+  const percentage = Number(((total / max) * 100).toFixed(1));
+  const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B' : percentage >= 60 ? 'C' : percentage >= 40 ? 'D' : 'F';
+  const status = percentage >= 75 ? 'Passed with Distinction' : percentage >= 40 ? 'Passed' : 'Needs Improvement';
+  return { marks: { math, science, english, social, cs }, total, max, percentage, grade, status };
+};
+
 exports.createExamResult = async (req, res, next) => {
   try {
     const { examTerm, rollNo, studentName, studentEmail, gradeClass, marks } = req.body;
-    if (!rollNo || !studentName) {
+    const rawRoll = String(rollNo || '').trim();
+    if (!rawRoll || !String(studentName || '').trim()) {
       return res.status(400).json({ success: false, message: 'Roll number and student name are required.' });
     }
 
-    const student = await Student.findOne({ rollNo: String(rollNo).trim() });
-    if (!student) return res.status(404).json({ success: false, message: 'Student roll number is not enrolled in this institution.' });
-    if (gradeClass && String(gradeClass).trim() !== String(student.gradeClass || '').trim()) {
-      return res.status(400).json({ success: false, message: 'The selected class does not match the enrolled student.' });
+    const rollRegex = new RegExp(`^${escapeRegex(rawRoll)}$`, 'i');
+    const student = await Student.findOne({ $or: [{ rollNo: rollRegex }, { studentId: rollRegex }] });
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student roll number is not enrolled in this institution.' });
     }
-    if (!await teacherHasClass(req, student.gradeClass)) return res.status(403).json({ success: false, message: 'You may only record results for your assigned classes.' });
+
+    if (gradeClass && String(gradeClass).trim()) {
+      const providedCandidates = new Set(buildClassCandidates(gradeClass));
+      const studentCandidates = buildClassCandidates(student.gradeClass, student.section);
+      const classMatches = studentCandidates.some((c) => providedCandidates.has(c));
+      if (!classMatches) {
+        return res.status(400).json({
+          success: false,
+          message: `The selected class does not match the enrolled student (${student.gradeClass}${student.section ? `-${student.section}` : ''}).`,
+        });
+      }
+    }
+
+    if (!(await teacherHasClass(req, student.gradeClass, student.section))) {
+      return res.status(403).json({ success: false, message: 'You may only record results for your assigned classes.' });
+    }
+
     const normalizedTerm = String(examTerm || '').trim();
-    if (!normalizedTerm) return res.status(400).json({ success: false, message: 'Examination term is required.' });
-    const existingResult = await ExamResult.findOne({ examTerm: normalizedTerm, rollNo: String(rollNo).trim() }).select('_id');
-    if (existingResult) return res.status(409).json({ success: false, message: 'A result for this student and examination already exists in this institution.' });
-
-    const math = Number(marks?.math ?? 0);
-    const science = Number(marks?.science ?? 0);
-    const english = Number(marks?.english ?? 0);
-    const social = Number(marks?.social ?? 0);
-    const cs = Number(marks?.cs ?? 0);
-    if ([math, science, english, social, cs].some((value) => !Number.isFinite(value) || value < 0 || value > 100)) {
-      return res.status(400).json({ success: false, message: 'Each subject mark must be between 0 and 100.' });
+    if (!normalizedTerm) {
+      return res.status(400).json({ success: false, message: 'Examination term is required.' });
     }
 
-    const total = math + science + english + social + cs;
-    const max = 500;
-    const percentage = Number(((total / max) * 100).toFixed(1));
-    const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B' : percentage >= 60 ? 'C' : percentage >= 40 ? 'D' : 'F';
-    const status = percentage >= 75 ? 'Passed with Distinction' : percentage >= 40 ? 'Passed' : 'Needs Improvement';
+    const canonicalRoll = String(student.rollNo || student.studentId || rawRoll).trim();
+    const existingResult = await ExamResult.findOne({
+      examTerm: new RegExp(`^${escapeRegex(normalizedTerm)}$`, 'i'),
+      rollNo: new RegExp(`^${escapeRegex(canonicalRoll)}$`, 'i'),
+    }).select('_id');
+    if (existingResult) {
+      return res.status(409).json({
+        success: false,
+        message: 'A result for this student and examination already exists in this institution.',
+      });
+    }
+
+    const summary = computeMarksheetSummary(marks);
+    if (summary.error) {
+      return res.status(400).json({ success: false, message: summary.error });
+    }
 
     const result = await ExamResult.create({
       examTerm: normalizedTerm,
-      rollNo: rollNo.trim(),
+      rollNo: canonicalRoll,
       studentName: student.name,
       studentEmail: student.email || String(studentEmail || '').toLowerCase(),
       gradeClass: student.gradeClass || '',
       section: student.section || '',
-      marks: { math, science, english, social, cs },
-      total,
-      max,
-      percentage,
-      grade,
-      status,
+      ...summary,
     });
 
     await logAudit({
@@ -250,6 +309,7 @@ exports.createExamResult = async (req, res, next) => {
       event: 'exam_updated',
       roles: ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL'],
       emails: [student.email, student.parentEmail].filter(Boolean),
+      institutionId: result.institutionId || req.tenantId || req.user?.institutionId,
       data: { action: 'RESULT_SAVED', resultId: result._id },
     });
 
@@ -259,11 +319,49 @@ exports.createExamResult = async (req, res, next) => {
   }
 };
 
+exports.updateExamResult = async (req, res, next) => {
+  try {
+    const result = await ExamResult.findById(req.params.id);
+    if (!result) return res.status(404).json({ success: false, message: 'Marksheet record not found.' });
+    if (!(await teacherHasClass(req, result.gradeClass, result.section))) {
+      return res.status(403).json({ success: false, message: 'You may only update results for your assigned classes.' });
+    }
+
+    const summary = computeMarksheetSummary(req.body?.marks || result.marks);
+    if (summary.error) {
+      return res.status(400).json({ success: false, message: summary.error });
+    }
+
+    if (req.body?.examTerm && String(req.body.examTerm).trim()) {
+      result.examTerm = String(req.body.examTerm).trim();
+    }
+    result.marks = summary.marks;
+    result.total = summary.total;
+    result.max = summary.max;
+    result.percentage = summary.percentage;
+    result.grade = summary.grade;
+    result.status = summary.status;
+    await result.save();
+
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL'],
+      emails: [result.studentEmail].filter(Boolean),
+      institutionId: result.institutionId || req.tenantId || req.user?.institutionId,
+      data: { action: 'RESULT_UPDATED', resultId: result._id },
+    });
+
+    res.status(200).json({ success: true, message: 'Student marksheet updated successfully!', data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
 exports.deleteExamResult = async (req, res, next) => {
   try {
     const result = await ExamResult.findById(req.params.id);
     if (!result) return res.status(404).json({ success: false, message: 'Marksheet record not found.' });
-    if (!await teacherHasClass(req, result.gradeClass)) return res.status(403).json({ success: false, message: 'You may only delete results for your assigned classes.' });
+    if (!await teacherHasClass(req, result.gradeClass, result.section)) return res.status(403).json({ success: false, message: 'You may only delete results for your assigned classes.' });
     await ExamResult.deleteOne({ _id: result._id });
     res.status(200).json({ success: true, message: 'Marksheet record deleted.' });
   } catch (err) {

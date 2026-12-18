@@ -14,6 +14,12 @@ const studentHealthProfileSchema = new mongoose.Schema(
     emergencyContactPhone: { type: String, default: '', trim: true },
     vaccinationNotes: { type: String, default: '', trim: true },
     updatedBy: { type: String, default: '', trim: true },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      index: true,
+      default: null,
+    },
   },
   { timestamps: true }
 );

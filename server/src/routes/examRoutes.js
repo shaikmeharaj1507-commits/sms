@@ -16,6 +16,7 @@ router.delete('/:id', authorize(...EXAM_MANAGE_ROLES), examController.deleteExam
 
 router.get('/results', examController.getExamResults);
 router.post('/results', authorize(...EXAM_MANAGE_ROLES), examController.createExamResult);
+router.put('/results/:id', authorize(...EXAM_MANAGE_ROLES), examController.updateExamResult);
 router.delete('/results/:id', authorize(...EXAM_MANAGE_ROLES), examController.deleteExamResult);
 
 // Exam Controller Suite (Feature-gated)

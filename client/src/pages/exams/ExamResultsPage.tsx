@@ -13,15 +13,19 @@ import {
   Loader2,
   Trash2,
   Share2,
+  AlertCircle,
+  CheckCircle2,
+  Edit3,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 import { getAllowedGradesForRange } from '../../utils/gradeConfig';
 
 export const ExamResultsPage: React.FC = () => {
   const { user, institution } = useAuth();
-  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'].includes(user?.role || '');
+  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER', 'TEACHER'].includes(user?.role || '');
   const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
   const defaultGradeClass = `${allowedGrades[0] || 'Grade 1'}-A`;
 
@@ -29,18 +33,22 @@ export const ExamResultsPage: React.FC = () => {
   const [selectedClass, setSelectedClass] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingResultId, setEditingResultId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [marksheetData, setMarksheetData] = useState<any[]>([]);
   const [examTerms, setExamTerms] = useState<string[]>([]);
   const [classOptions, setClassOptions] = useState<string[]>([]);
+  const [students, setStudents] = useState<any[]>([]);
 
   const [newResult, setNewResult] = useState({
     rollNo: '',
     studentName: '',
-    examTerm: '',
-    gradeClass: '',
+    examTerm: 'Mid-Term Examinations 2026',
+    gradeClass: defaultGradeClass,
     math: 0,
     science: 0,
     english: 0,
@@ -48,20 +56,37 @@ export const ExamResultsPage: React.FC = () => {
     cs: 0,
   });
 
+  const flash = (text: string, type: 'success' | 'error' = 'success') => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 5000);
+  };
+
   useEffect(() => {
-    Promise.allSettled([API.get('/exams'), API.get('/academics/classes')]).then(([exRes, clsRes]) => {
+    const calls: Promise<any>[] = [API.get('/exams'), API.get('/academics/classes')];
+    if (canManage) calls.push(API.get('/students'));
+    Promise.allSettled(calls).then(([exRes, clsRes, stuRes]) => {
       if (exRes.status === 'fulfilled') {
         const list = exRes.value.data?.exams || exRes.value.data?.data || [];
         const terms = Array.from(new Set(list.map((e: any) => e.term).filter(Boolean))) as string[];
         setExamTerms(terms);
+        if (terms.length > 0) {
+          setNewResult((p) => ({ ...p, examTerm: p.examTerm || terms[0] }));
+        }
       }
-      if (clsRes.status === 'fulfilled') {
+      if (clsRes?.status === 'fulfilled') {
         const list = clsRes.value.data?.classes || clsRes.value.data?.data || [];
         const cls = Array.from(new Set(list.map((c: any) => `${c.grade}-${c.section}`))) as string[];
         setClassOptions(cls);
+        if (cls.length > 0) {
+          setNewResult((p) => ({ ...p, gradeClass: p.gradeClass || cls[0] }));
+        }
+      }
+      if (stuRes?.status === 'fulfilled') {
+        const list = stuRes.value.data?.students || stuRes.value.data?.data || [];
+        setStudents(Array.isArray(list) ? list : []);
       }
     });
-  }, []);
+  }, [canManage]);
 
   const fetchResults = async () => {
     setLoading(true);
@@ -81,16 +106,100 @@ export const ExamResultsPage: React.FC = () => {
     fetchResults();
   }, [selectedExam, selectedClass]);
 
+  useRealtimeSync(['exam_updated', 'student_updated'], () => {
+    void fetchResults();
+  });
+
+  const openCreateModal = () => {
+    setEditingResultId(null);
+    setSaveError(null);
+    setNewResult({
+      rollNo: '',
+      studentName: '',
+      examTerm: examTerms[0] || 'Mid-Term Examinations 2026',
+      gradeClass: classOptions[0] || defaultGradeClass,
+      math: 0,
+      science: 0,
+      english: 0,
+      social: 0,
+      cs: 0,
+    });
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (row: any) => {
+    setEditingResultId(row._id);
+    setSaveError(null);
+    setNewResult({
+      rollNo: row.rollNo || '',
+      studentName: row.studentName || '',
+      examTerm: row.examTerm || examTerms[0] || 'Mid-Term Examinations 2026',
+      gradeClass: row.section && row.gradeClass && !String(row.gradeClass).includes(row.section)
+        ? `${row.gradeClass}-${row.section}`
+        : (row.gradeClass || defaultGradeClass),
+      math: Number(row.marks?.math ?? 0),
+      science: Number(row.marks?.science ?? 0),
+      english: Number(row.marks?.english ?? 0),
+      social: Number(row.marks?.social ?? 0),
+      cs: Number(row.marks?.cs ?? 0),
+    });
+    setShowAddModal(true);
+  };
+
+  const handleSelectStudentRecord = (stuId: string) => {
+    const stu = students.find((s) => String(s._id) === stuId);
+    if (!stu) return;
+    const formattedClass = stu.section && stu.gradeClass && !String(stu.gradeClass).includes(stu.section)
+      ? `${stu.gradeClass}-${stu.section}`
+      : (stu.gradeClass || defaultGradeClass);
+    setNewResult((p) => ({
+      ...p,
+      rollNo: stu.rollNo || stu.studentId || p.rollNo,
+      studentName: stu.name || p.studentName,
+      gradeClass: formattedClass,
+    }));
+  };
+
+  const handleRollNoChange = (val: string) => {
+    const normalized = val.trim().toLowerCase();
+    const matched = students.find(
+      (s) =>
+        String(s.rollNo || '').trim().toLowerCase() === normalized ||
+        String(s.studentId || '').trim().toLowerCase() === normalized
+    );
+    if (matched) {
+      const formattedClass = matched.section && matched.gradeClass && !String(matched.gradeClass).includes(matched.section)
+        ? `${matched.gradeClass}-${matched.section}`
+        : (matched.gradeClass || newResult.gradeClass);
+      setNewResult((p) => ({
+        ...p,
+        rollNo: val,
+        studentName: matched.name || p.studentName,
+        gradeClass: formattedClass,
+      }));
+    } else {
+      setNewResult((p) => ({ ...p, rollNo: val }));
+    }
+  };
+
   const handleAddResult = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newResult.studentName.trim() || !newResult.rollNo.trim()) return;
+    setSaveError(null);
+    if (!newResult.studentName.trim() || !newResult.rollNo.trim()) {
+      setSaveError('Student name and roll number are required.');
+      return;
+    }
+    if (!newResult.examTerm.trim()) {
+      setSaveError('Examination term is required.');
+      return;
+    }
     setSubmitting(true);
     try {
-      await API.post('/exams/results', {
-        examTerm: newResult.examTerm,
-        rollNo: newResult.rollNo,
-        studentName: newResult.studentName,
-        gradeClass: newResult.gradeClass,
+      const payload = {
+        examTerm: newResult.examTerm.trim(),
+        rollNo: newResult.rollNo.trim(),
+        studentName: newResult.studentName.trim(),
+        gradeClass: newResult.gradeClass.trim(),
         marks: {
           math: Number(newResult.math),
           science: Number(newResult.science),
@@ -98,22 +207,29 @@ export const ExamResultsPage: React.FC = () => {
           social: Number(newResult.social),
           cs: Number(newResult.cs),
         },
-      });
+      };
+      const res = editingResultId
+        ? await API.put(`/exams/results/${editingResultId}`, payload)
+        : await API.post('/exams/results', payload);
       setShowAddModal(false);
+      setEditingResultId(null);
+      flash(res.data?.message || 'Student marksheet saved to database!');
       setNewResult({
         rollNo: '',
         studentName: '',
-        examTerm: 'Mid-Term Examinations 2026',
-        gradeClass: defaultGradeClass,
-        math: 90,
-        science: 85,
-        english: 88,
-        social: 82,
-        cs: 92,
+        examTerm: examTerms[0] || 'Mid-Term Examinations 2026',
+        gradeClass: classOptions[0] || defaultGradeClass,
+        math: 0,
+        science: 0,
+        english: 0,
+        social: 0,
+        cs: 0,
       });
-      fetchResults();
-    } catch (err) {
-      console.error('Failed to save marksheet:', err);
+      await fetchResults();
+    } catch (err: any) {
+      const msg = err.response?.data?.message || err.message || 'Failed to save marksheet.';
+      setSaveError(msg);
+      flash(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -254,13 +370,26 @@ export const ExamResultsPage: React.FC = () => {
               variant="green"
               size="sm"
               icon={<Plus className="w-4 h-4" />}
-              onClick={() => setShowAddModal(true)}
+              onClick={openCreateModal}
             >
               Enter Exam Marks
             </PillButton>
           )}
         </div>
       </div>
+
+      {toast && (
+        <div
+          className={`px-4 py-3 rounded-2xl text-xs font-bold border flex items-center gap-2 ${
+            toast.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          {toast.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+          <span>{toast.text}</span>
+        </div>
+      )}
 
       <div className="marksheet-print-area" aria-hidden="true">
         {filtered.map((row) => (
@@ -449,13 +578,24 @@ export const ExamResultsPage: React.FC = () => {
                           onClick={() => handleShareReportCard(row)}
                         >Share PDF</PillButton>
                         {canManage && (
-                          <button
-                            onClick={() => handleDeleteResult(row._id)}
-                            className="p-1.5 text-slate-300 hover:text-rose-600 transition-colors"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(row)}
+                              className="p-1.5 text-slate-400 hover:text-emerald-600 transition-colors cursor-pointer"
+                              title="Edit Marks"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteResult(row._id)}
+                              className="p-1.5 text-slate-300 hover:text-rose-600 transition-colors cursor-pointer"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -477,63 +617,111 @@ export const ExamResultsPage: React.FC = () => {
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900">Enter Student Exam Marks</h3>
+                  <h3 className="text-base font-black text-slate-900">
+                    {editingResultId ? 'Edit Student Exam Marks' : 'Enter Student Exam Marks'}
+                  </h3>
                   <p className="text-xs text-slate-500">Record scorecard directly into database</p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowAddModal(false)}
+                onClick={() => {
+                  setShowAddModal(false);
+                  setEditingResultId(null);
+                  setSaveError(null);
+                }}
                 className="p-1 rounded-full text-slate-400 hover:text-slate-700"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {saveError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{saveError}</span>
+              </div>
+            )}
+
             <form onSubmit={handleAddResult} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              {!editingResultId && students.length > 0 && (
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Student Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Enter student name"
-                    value={newResult.studentName}
-                    onChange={(e) => setNewResult({ ...newResult, studentName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
+                  <label className="block font-bold text-slate-700 mb-1">Quick Select Enrolled Student (Auto-fills Details)</label>
+                  <select
+                    defaultValue=""
+                    onChange={(e) => handleSelectStudentRecord(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value="">-- Pick student by Roll No / Name --</option>
+                    {students.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.rollNo || s.studentId} — {s.name} ({s.gradeClass}{s.section ? `-${s.section}` : ''})
+                      </option>
+                    ))}
+                  </select>
                 </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Roll Number *</label>
                   <input
                     type="text"
                     required
+                    disabled={Boolean(editingResultId)}
                     placeholder="e.g. 1041"
                     value={newResult.rollNo}
-                    onChange={(e) => setNewResult({ ...newResult, rollNo: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                    onChange={(e) => handleRollNoChange(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white disabled:bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Student Name *</label>
+                  <input
+                    type="text"
+                    required
+                    disabled={Boolean(editingResultId)}
+                    placeholder="Enter student name"
+                    value={newResult.studentName}
+                    onChange={(e) => setNewResult({ ...newResult, studentName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white disabled:bg-slate-50"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Exam Term</label>
+                  <label className="block font-bold text-slate-700 mb-1">Exam Term *</label>
                   <input
                     type="text"
+                    required
+                    list="exam-term-options"
+                    placeholder="e.g. Mid-Term Examinations 2026"
                     value={newResult.examTerm}
                     onChange={(e) => setNewResult({ ...newResult, examTerm: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
+                  <datalist id="exam-term-options">
+                    {examTerms.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Class</label>
                   <input
                     type="text"
+                    list="exam-class-options"
+                    placeholder={defaultGradeClass}
                     value={newResult.gradeClass}
                     onChange={(e) => setNewResult({ ...newResult, gradeClass: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
+                  <datalist id="exam-class-options">
+                    {classOptions.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
 
