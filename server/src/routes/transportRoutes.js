@@ -20,11 +20,15 @@ router.delete('/vehicles/:id', authorize(...TRANSPORT_STAFF), transportControlle
 
 router.get('/trips', transportController.getTrips);
 router.get('/my-trip', transportController.getMyTrip);
+router.post('/trips/schedule', authorize(...TRANSPORT_STAFF), transportController.scheduleTrip);
+router.put('/trips/:id', authorize(...TRANSPORT_STAFF), transportController.updateScheduledTrip);
+router.delete('/trips/:id', authorize(...TRANSPORT_STAFF), transportController.deleteTrip);
 router.post('/trips/start', authorize(...TRANSPORT_STAFF), transportController.startTrip);
 router.patch('/trips/:id/checkpoint', authorize(...TRANSPORT_STAFF), transportController.updateTripCheckpoint);
 router.post('/trips/:id/boarding', authorize(...TRANSPORT_STAFF), transportController.recordStudentBoarding);
 
 router.get('/maintenance', authorize(...TRANSPORT_STAFF, 'ACCOUNTANT'), transportController.getMaintenanceLogs);
 router.post('/maintenance', authorize(...TRANSPORT_STAFF), transportController.createMaintenanceLog);
+router.delete('/maintenance/:id', authorize(...TRANSPORT_STAFF), transportController.deleteMaintenanceLog);
 
 module.exports = router;

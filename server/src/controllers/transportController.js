@@ -10,19 +10,28 @@ const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 exports.getTransportDashboard = async (req, res, next) => {
   try {
     const todayStr = new Date().toISOString().split('T')[0];
-    const [routes, vehicles, dayScholars, todayTrips, maintenanceLogs] = await Promise.all([
-      TransportRoute.find(),
-      TransportVehicle.find(),
+    const [routes, vehicles, dayScholars, scheduledTrips, maintenanceLogs] = await Promise.all([
+      TransportRoute.find().sort({ routeName: 1 }),
+      TransportVehicle.find().sort({ vehicleCode: 1 }),
       Student.find({ studentType: 'Day Scholar' }),
-      TransportTrip.find({ date: todayStr }).sort({ createdAt: -1 }),
-      VehicleMaintenanceLog.find().sort({ serviceDate: -1, createdAt: -1 }).limit(10),
+      TransportTrip.find().sort({ date: -1, createdAt: -1 }).limit(40),
+      VehicleMaintenanceLog.find().sort({ serviceDate: -1, createdAt: -1 }).limit(50),
     ]);
 
+    const todayTrips = scheduledTrips.filter((t) => t.date === todayStr);
     const inTransit = vehicles.filter((v) => v.status === 'EN_ROUTE').length;
     const maintenance = vehicles.filter((v) => v.status === 'MAINTENANCE').length;
     const activeTripsCount = todayTrips.filter((t) =>
       ['BOARDING', 'IN_TRANSIT', 'DELAYED'].includes(t.status)
     ).length;
+    const scheduledTripsCount = scheduledTrips.filter((t) => t.status === 'SCHEDULED').length;
+
+    const totalFuelCost = maintenanceLogs
+      .filter((l) => l.logType === 'FUEL')
+      .reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+    const totalMaintenanceCost = maintenanceLogs
+      .filter((l) => l.logType !== 'FUEL')
+      .reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
 
     res.status(200).json({
       success: true,
@@ -33,10 +42,15 @@ exports.getTransportDashboard = async (req, res, next) => {
         maintenanceCount: maintenance,
         allocatedStudentsCount: dayScholars.length,
         activeTripsCount,
+        scheduledTripsCount,
         todayTripsCount: todayTrips.length,
+        totalFuelCost,
+        totalMaintenanceCost,
+        totalFleetExpense: totalFuelCost + totalMaintenanceCost,
         routes,
         vehicles,
         todayTrips,
+        scheduledTrips,
         maintenanceLogs,
       },
     });
@@ -238,6 +252,173 @@ exports.getMyTrip = async (req, res, next) => {
     }).sort({ createdAt: -1 });
 
     res.status(200).json({ success: true, awaitingApproval: false, trips, student });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.scheduleTrip = async (req, res, next) => {
+  try {
+    const {
+      location,
+      routeId,
+      routeName,
+      vehicleId,
+      vehicleNo,
+      driverName,
+      driverPhone,
+      direction = 'MORNING_PICKUP',
+      date,
+      departureTime = '07:30 AM',
+      arrivalTime = '',
+      notes = '',
+    } = req.body;
+
+    let resolvedLocation = String(location || '').trim();
+    let resolvedRouteName = String(routeName || '').trim();
+    let resolvedVehicleNo = String(vehicleNo || '').trim().toUpperCase();
+    let resolvedVehicleCode = '';
+    let resolvedDriver = String(driverName || '').trim();
+    let resolvedPhone = String(driverPhone || '').trim();
+    let resolvedCapacity = 40;
+
+    if (routeId) {
+      const routeDoc = await TransportRoute.findById(routeId);
+      if (!routeDoc) return res.status(404).json({ success: false, message: 'Selected route not found.' });
+      resolvedRouteName = resolvedRouteName || routeDoc.routeName;
+      resolvedLocation = resolvedLocation || routeDoc.stops || routeDoc.routeName;
+      resolvedVehicleNo = resolvedVehicleNo || routeDoc.vehicleNo;
+      resolvedDriver = resolvedDriver || routeDoc.driver;
+      resolvedPhone = resolvedPhone || routeDoc.phone || '';
+      resolvedCapacity = Number(routeDoc.capacity) || 40;
+    }
+
+    if (vehicleId) {
+      const vehicleDoc = await TransportVehicle.findById(vehicleId);
+      if (!vehicleDoc) return res.status(404).json({ success: false, message: 'Selected bus vehicle not found.' });
+      resolvedVehicleNo = vehicleDoc.registrationNo;
+      resolvedVehicleCode = vehicleDoc.vehicleCode || '';
+      resolvedDriver = resolvedDriver || vehicleDoc.driverName || '';
+      resolvedPhone = resolvedPhone || vehicleDoc.driverPhone || '';
+      resolvedRouteName = resolvedRouteName || (vehicleDoc.routeName !== 'Unassigned' ? vehicleDoc.routeName : '');
+    }
+
+    if (!resolvedLocation && !resolvedRouteName) {
+      return res.status(400).json({ success: false, message: 'Trip location or route is required.' });
+    }
+    if (!resolvedVehicleNo) {
+      return res.status(400).json({ success: false, message: 'Please provide or select a bus for this location.' });
+    }
+
+    const tripDate = String(date || new Date().toISOString().split('T')[0]).trim();
+    const trip = await TransportTrip.create({
+      routeId: routeId || null,
+      routeName: resolvedRouteName || resolvedLocation,
+      location: resolvedLocation || resolvedRouteName,
+      vehicleId: vehicleId || null,
+      vehicleCode: resolvedVehicleCode,
+      vehicleNo: resolvedVehicleNo,
+      driverName: resolvedDriver || 'Assigned Driver',
+      driverPhone: resolvedPhone,
+      capacity: resolvedCapacity,
+      direction: ['MORNING_PICKUP', 'EVENING_DROP', 'SPECIAL_TRIP'].includes(direction)
+        ? direction
+        : 'MORNING_PICKUP',
+      date: tripDate,
+      departureTime: String(departureTime || '07:30 AM').trim(),
+      arrivalTime: String(arrivalTime || '').trim(),
+      status: 'SCHEDULED',
+      currentStop: resolvedLocation || resolvedRouteName,
+      notes: String(notes || '').trim(),
+      startedBy: req.user?.name || 'Transport Manager',
+    });
+
+    await logAudit({
+      actor: req.user?.name || 'Transport Manager',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role,
+      action: 'SCHEDULE_BUS_TRIP',
+      resource: `${trip.location} -> ${trip.vehicleNo} (${trip.date} ${trip.departureTime})`,
+      req,
+    });
+
+    emitRealtimeEvent({
+      event: 'transport_updated',
+      roles: ['TRANSPORT_MANAGER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT', 'PARENT'],
+      data: { action: 'TRIP_SCHEDULED', tripId: trip._id, location: trip.location, vehicleNo: trip.vehicleNo },
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `Scheduled bus ${trip.vehicleNo} for ${trip.location} on ${trip.date} (${trip.departureTime}).`,
+      data: trip,
+      trip,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateScheduledTrip = async (req, res, next) => {
+  try {
+    const trip = await TransportTrip.findById(req.params.id);
+    if (!trip) return res.status(404).json({ success: false, message: 'Scheduled trip not found.' });
+
+    const { location, routeName, vehicleId, vehicleNo, driverName, driverPhone, direction, date, departureTime, arrivalTime, status, notes } = req.body;
+
+    if (vehicleId) {
+      const v = await TransportVehicle.findById(vehicleId);
+      if (v) {
+        trip.vehicleId = v._id;
+        trip.vehicleCode = v.vehicleCode || '';
+        trip.vehicleNo = v.registrationNo;
+        trip.driverName = driverName || v.driverName || trip.driverName;
+        trip.driverPhone = driverPhone || v.driverPhone || trip.driverPhone;
+      }
+    } else if (vehicleNo) {
+      trip.vehicleNo = String(vehicleNo).trim().toUpperCase();
+    }
+
+    if (location !== undefined) {
+      trip.location = String(location).trim();
+      trip.currentStop = String(location).trim() || trip.currentStop;
+    }
+    if (routeName !== undefined) trip.routeName = String(routeName).trim();
+    if (driverName !== undefined) trip.driverName = String(driverName).trim();
+    if (driverPhone !== undefined) trip.driverPhone = String(driverPhone).trim();
+    if (direction && ['MORNING_PICKUP', 'EVENING_DROP', 'SPECIAL_TRIP'].includes(direction)) trip.direction = direction;
+    if (date !== undefined) trip.date = String(date).trim();
+    if (departureTime !== undefined) trip.departureTime = String(departureTime).trim();
+    if (arrivalTime !== undefined) trip.arrivalTime = String(arrivalTime).trim();
+    if (status && ['SCHEDULED', 'NOT_STARTED', 'BOARDING', 'IN_TRANSIT', 'DELAYED', 'COMPLETED', 'CANCELLED'].includes(status)) {
+      trip.status = status;
+      if (status === 'COMPLETED') trip.completedAt = new Date();
+    }
+    if (notes !== undefined) trip.notes = String(notes).trim();
+
+    await trip.save();
+    emitRealtimeEvent({
+      event: 'transport_updated',
+      roles: ['TRANSPORT_MANAGER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT', 'PARENT'],
+      data: { action: 'TRIP_UPDATED', tripId: trip._id },
+    });
+
+    res.status(200).json({ success: true, message: 'Scheduled trip updated.', data: trip, trip });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.deleteTrip = async (req, res, next) => {
+  try {
+    const trip = await TransportTrip.findByIdAndDelete(req.params.id);
+    if (!trip) return res.status(404).json({ success: false, message: 'Trip not found.' });
+    emitRealtimeEvent({
+      event: 'transport_updated',
+      roles: ['TRANSPORT_MANAGER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT', 'PARENT'],
+      data: { action: 'TRIP_DELETED', tripId: trip._id },
+    });
+    res.status(200).json({ success: true, message: 'Scheduled trip removed.' });
   } catch (err) {
     next(err);
   }
@@ -461,6 +642,21 @@ exports.createMaintenanceLog = async (req, res, next) => {
     });
 
     res.status(201).json({ success: true, message: `${logType} entry recorded.`, data: log, log });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.deleteMaintenanceLog = async (req, res, next) => {
+  try {
+    const log = await VehicleMaintenanceLog.findByIdAndDelete(req.params.id);
+    if (!log) return res.status(404).json({ success: false, message: 'Maintenance log not found.' });
+    emitRealtimeEvent({
+      event: 'transport_updated',
+      roles: ['TRANSPORT_MANAGER', 'INSTITUTION_ADMIN', 'ACCOUNTANT'],
+      data: { action: 'MAINTENANCE_DELETED', logId: log._id },
+    });
+    res.status(200).json({ success: true, message: 'Fleet cost entry removed.' });
   } catch (err) {
     next(err);
   }
