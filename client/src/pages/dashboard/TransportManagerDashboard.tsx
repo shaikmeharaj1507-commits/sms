@@ -166,19 +166,31 @@ export const TransportManagerDashboard: React.FC = () => {
     }
   }, []);
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawSection = searchParams.get('section');
+  const activeSection: 'overview' | 'trips' | 'fleet' | 'fuel' =
+    rawSection && ['trips', 'fleet', 'fuel'].includes(rawSection)
+      ? (rawSection as 'trips' | 'fleet' | 'fuel')
+      : 'overview';
+
+  const goToSection = useCallback(
+    (sec: 'overview' | 'trips' | 'fleet' | 'fuel') => {
+      if (sec === 'overview') {
+        setSearchParams({});
+      } else {
+        setSearchParams({ section: sec });
+      }
+    },
+    [setSearchParams]
+  );
 
   useEffect(() => {
     void fetchOverview();
   }, [fetchOverview]);
 
   useEffect(() => {
-    const section = searchParams.get('section');
-    if (section) {
-      const el = document.getElementById(`section-${section}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [searchParams]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeSection]);
 
   useRealtimeSync(['transport_updated', 'student_updated'], () => {
     void fetchOverview();
@@ -645,41 +657,123 @@ export const TransportManagerDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard
-          title="Scheduled Bus Trips"
-          value={loading ? '...' : String(data.scheduledTripsCount ?? (data.scheduledTrips || []).length)}
-          icon={<CalendarClock className="w-5 h-5" />}
-          badgeText="Location Synced"
-          colorScheme="indigo"
-        />
-        <StatCard
-          title="Fleet Buses"
-          value={loading ? '...' : String(data.totalVehiclesCount)}
-          icon={<Bus className="w-5 h-5" />}
-          badgeText={`${data.maintenanceCount || 0} In Service`}
-          colorScheme="blue"
-        />
-        <StatCard
-          title="Active Routes"
-          value={loading ? '...' : String(data.activeRoutesCount)}
-          icon={<MapPin className="w-5 h-5" />}
-          badgeText={`${data.allocatedStudentsCount || 0} Riders`}
-          colorScheme="green"
-        />
-        <StatCard
-          title="Fuel & Maint. Cost"
-          value={loading ? '...' : `₹${Number(data.totalFleetExpense || 0).toLocaleString('en-IN')}`}
-          icon={<Wrench className="w-5 h-5" />}
-          badgeText={`Fuel ₹${Number(data.totalFuelCost || 0).toLocaleString('en-IN')}`}
-          colorScheme="amber"
-        />
+      {/* Individual Page Navigation Bar (syncs with sidebar ?section=...) */}
+      <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl p-2 text-xs">
+        {[
+          { key: 'overview' as const, label: 'Transport & Fleet Ops' },
+          { key: 'trips' as const, label: 'Schedule Bus Trips' },
+          { key: 'fleet' as const, label: 'Fleet Buses & Routes' },
+          { key: 'fuel' as const, label: 'Fuel & Maintenance Cost' },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => goToSection(tab.key)}
+            className={`px-3.5 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+              activeSection === tab.key
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Scheduled Bus Trips + Fuel & Maintenance Ledger */}
-        <div className="lg:col-span-7 space-y-6">
+      {activeSection === 'overview' && (
+        <div className="space-y-6">
+          {/* KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div onClick={() => goToSection('trips')} className="cursor-pointer">
+              <StatCard
+                title="Scheduled Bus Trips"
+                value={loading ? '...' : String(data.scheduledTripsCount ?? (data.scheduledTrips || []).length)}
+                icon={<CalendarClock className="w-5 h-5" />}
+                badgeText="Location Synced"
+                colorScheme="indigo"
+              />
+            </div>
+            <div onClick={() => { setFleetTab('BUSES'); goToSection('fleet'); }} className="cursor-pointer">
+              <StatCard
+                title="Fleet Buses"
+                value={loading ? '...' : String(data.totalVehiclesCount)}
+                icon={<Bus className="w-5 h-5" />}
+                badgeText={`${data.maintenanceCount || 0} In Service`}
+                colorScheme="blue"
+              />
+            </div>
+            <div onClick={() => { setFleetTab('ROUTES'); goToSection('fleet'); }} className="cursor-pointer">
+              <StatCard
+                title="Active Routes"
+                value={loading ? '...' : String(data.activeRoutesCount)}
+                icon={<MapPin className="w-5 h-5" />}
+                badgeText={`${data.allocatedStudentsCount || 0} Riders`}
+                colorScheme="green"
+              />
+            </div>
+            <div onClick={() => goToSection('fuel')} className="cursor-pointer">
+              <StatCard
+                title="Fuel & Maint. Cost"
+                value={loading ? '...' : `₹${Number(data.totalFleetExpense || 0).toLocaleString('en-IN')}`}
+                icon={<Wrench className="w-5 h-5" />}
+                badgeText={`Fuel ₹${Number(data.totalFuelCost || 0).toLocaleString('en-IN')}`}
+                colorScheme="amber"
+              />
+            </div>
+          </div>
+
+          <ElevatedCard
+            title="Transport Modules"
+            subtitle="Open each transport section individually from here or via the sidebar"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2 text-xs">
+              <button
+                type="button"
+                onClick={() => goToSection('trips')}
+                className="text-left p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-300 transition-colors cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-slate-900">Schedule Bus Trips</span>
+                  <CalendarClock className="w-4 h-4 text-emerald-600" />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Manage pickup/drop locations, multi-bus allocations, timings &amp; driver details ({(data.scheduledTrips || []).length} trips).
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => goToSection('fleet')}
+                className="text-left p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-300 transition-colors cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-slate-900">Fleet Buses &amp; Routes</span>
+                  <Bus className="w-4 h-4 text-blue-600" />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Register buses, track bus availability &amp; manage routes ({data.vehicles.length} buses · {data.routes.length} routes).
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => goToSection('fuel')}
+                className="text-left p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-300 transition-colors cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-slate-900">Fuel &amp; Maintenance Cost</span>
+                  <IndianRupee className="w-4 h-4 text-amber-600" />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Record fuel &amp; repair bills per bus and audit total fleet expenses ({data.maintenanceLogs.length} entries).
+                </p>
+              </button>
+            </div>
+          </ElevatedCard>
+        </div>
+      )}
+
+      {activeSection === 'trips' && (
           <div id="section-trips">
           <ElevatedCard
             title="Scheduled Bus Trips by Location"
@@ -858,9 +952,33 @@ export const TransportManagerDashboard: React.FC = () => {
             )}
           </ElevatedCard>
           </div>
+      )}
 
-          {/* Fuel & Maintenance Cost Ledger */}
-          <div id="section-fuel">
+      {activeSection === 'fuel' && (
+          <div id="section-fuel" className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <StatCard
+              title="Total Fuel Spend"
+              value={loading ? '...' : `₹${Number(data.totalFuelCost || 0).toLocaleString('en-IN')}`}
+              icon={<Fuel className="w-5 h-5" />}
+              badgeText="Fuel Ledger"
+              colorScheme="blue"
+            />
+            <StatCard
+              title="Maintenance & Repairs"
+              value={loading ? '...' : `₹${Number(data.totalMaintenanceCost || 0).toLocaleString('en-IN')}`}
+              icon={<Wrench className="w-5 h-5" />}
+              badgeText="Service / Repair"
+              colorScheme="amber"
+            />
+            <StatCard
+              title="Combined Fleet Cost"
+              value={loading ? '...' : `₹${Number(data.totalFleetExpense || 0).toLocaleString('en-IN')}`}
+              icon={<IndianRupee className="w-5 h-5" />}
+              badgeText={`${data.maintenanceLogs.length} Logs`}
+              colorScheme="indigo"
+            />
+          </div>
           <ElevatedCard
             title="Fuel & Maintenance Cost Ledger"
             subtitle={`Fuel: ₹${Number(data.totalFuelCost || 0).toLocaleString('en-IN')} · Other Maintenance: ₹${Number(data.totalMaintenanceCost || 0).toLocaleString('en-IN')}`}
@@ -937,10 +1055,10 @@ export const TransportManagerDashboard: React.FC = () => {
             )}
           </ElevatedCard>
           </div>
-        </div>
+      )}
 
-        {/* Right: Bus Fleet & Routes Management */}
-        <div id="section-fleet" className="lg:col-span-5 space-y-6">
+      {activeSection === 'fleet' && (
+        <div id="section-fleet" className="space-y-6">
           <ElevatedCard
             title="Fleet Buses & Routes"
             subtitle="Registered buses with auto-linked place & one-click fuel/maintenance logging"
@@ -1097,7 +1215,7 @@ export const TransportManagerDashboard: React.FC = () => {
             )}
           </ElevatedCard>
         </div>
-      </div>
+      )}
 
       {/* Modal 1: Schedule Bus Trip (Supports Number of Buses + Multi-Bus Selection for Location) */}
       {showScheduleModal && (

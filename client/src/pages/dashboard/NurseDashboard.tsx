@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
@@ -123,12 +123,7 @@ export const NurseDashboard: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [autoAdvanceEnabled, setAutoAdvanceEnabled] = useState(true);
-  const [autoAdvancingNotice, setAutoAdvancingNotice] = useState<string | null>(null);
-  const [isTextFieldFocused, setIsTextFieldFocused] = useState(false);
   const [rollMatchStatus, setRollMatchStatus] = useState<string | null>(null);
-
-  const autoAdvancedStepsRef = useRef<Set<string>>(new Set());
 
   const buildInitialForm = useCallback(
     () => ({
@@ -262,10 +257,7 @@ export const NurseDashboard: React.FC = () => {
   const handleReset = useCallback(() => {
     setEditingId(null);
     setFormError(null);
-    setIsTextFieldFocused(false);
     setRollMatchStatus(null);
-    setAutoAdvancingNotice(null);
-    autoAdvancedStepsRef.current.clear();
     setForm(buildInitialForm());
   }, [buildInitialForm]);
 
@@ -370,92 +362,9 @@ export const NurseDashboard: React.FC = () => {
   const isMedicalActionComplete = getMissingFieldsForStep('medical-action').length === 0;
   const isParentCommComplete = getMissingFieldsForStep('parent-comm').length === 0;
 
-  // Automatic step-by-step progression strictly for the NURSE role once ALL fields in the step are completed
-  useEffect(() => {
-    if (!isNurseRole || !autoAdvanceEnabled || saving || editingId) {
-      setAutoAdvancingNotice(null);
-      return;
-    }
-
-    let nextStep: NurseSection | null = null;
-    let noticeText: string | null = null;
-
-    if (
-      activeSection === 'student-incident' &&
-      isStudentIncidentComplete &&
-      !autoAdvancedStepsRef.current.has('student-incident')
-    ) {
-      nextStep = 'classification';
-      noticeText = 'All Student & Incident Details filled — moving to Issue Classification...';
-    } else if (
-      activeSection === 'classification' &&
-      isClassificationComplete &&
-      !autoAdvancedStepsRef.current.has('classification')
-    ) {
-      nextStep = 'medical-action';
-      noticeText = 'All Issue Classification details filled — moving to Medical Action & Status...';
-    } else if (
-      activeSection === 'medical-action' &&
-      isMedicalActionComplete &&
-      !autoAdvancedStepsRef.current.has('medical-action')
-    ) {
-      nextStep = 'parent-comm';
-      noticeText = 'All Medical Action & Status details filled — moving to Parent Communication...';
-    } else if (
-      activeSection === 'parent-comm' &&
-      isParentCommComplete &&
-      !autoAdvancedStepsRef.current.has('parent-comm')
-    ) {
-      nextStep = 'clinic-log';
-      noticeText = 'All Parent Communication details filled — saving record & opening Live Clinic Incident Log...';
-    }
-
-    if (!nextStep) {
-      setAutoAdvancingNotice(null);
-      return;
-    }
-
-    // Do not rush/hijack cursor while user is still actively typing in a text field or textarea
-    if (isTextFieldFocused) {
-      setAutoAdvancingNotice(null);
-    } else {
-      setAutoAdvancingNotice(noticeText);
-    }
-
-    const delayMs = isTextFieldFocused ? 2500 : 850;
-    const timer = setTimeout(() => {
-      autoAdvancedStepsRef.current.add(activeSection);
-      setIsTextFieldFocused(false);
-      setAutoAdvancingNotice(null);
-      if (activeSection === 'parent-comm' && nextStep === 'clinic-log') {
-        void submitClinicRecord();
-      } else {
-        goToNurseSection(nextStep!);
-      }
-    }, delayMs);
-
-    return () => clearTimeout(timer);
-  }, [
-    activeSection,
-    autoAdvanceEnabled,
-    editingId,
-    form,
-    goToNurseSection,
-    isClassificationComplete,
-    isMedicalActionComplete,
-    isNurseRole,
-    isParentCommComplete,
-    isStudentIncidentComplete,
-    isTextFieldFocused,
-    saving,
-    submitClinicRecord,
-  ]);
-
   const handleEditRecord = (v: any) => {
     setEditingId(v._id);
     setFormError(null);
-    setIsTextFieldFocused(false);
-    autoAdvancedStepsRef.current.clear();
     setForm({
       studentId: v.studentId || '',
       studentName: v.studentName || '',
@@ -569,8 +478,6 @@ export const NurseDashboard: React.FC = () => {
               type="text"
               placeholder="Enter roll no (auto-fills)"
               value={form.rollNumber}
-              onFocus={() => setIsTextFieldFocused(true)}
-              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => void handleRollInputChange(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
             />
@@ -582,8 +489,6 @@ export const NurseDashboard: React.FC = () => {
               required
               placeholder="Full Name"
               value={form.studentName}
-              onFocus={() => setIsTextFieldFocused(true)}
-              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => setForm({ ...form, studentName: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
             />
@@ -594,8 +499,6 @@ export const NurseDashboard: React.FC = () => {
               type="text"
               placeholder="e.g. Grade 8 - A"
               value={form.classSection}
-              onFocus={() => setIsTextFieldFocused(true)}
-              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => setForm({ ...form, classSection: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
             />
@@ -642,8 +545,6 @@ export const NurseDashboard: React.FC = () => {
             required
             placeholder="Staff Name & Role"
             value={form.reportedBy}
-            onFocus={() => setIsTextFieldFocused(true)}
-            onBlur={() => setIsTextFieldFocused(false)}
             onChange={(e) => setForm({ ...form, reportedBy: e.target.value })}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
           />
@@ -665,7 +566,6 @@ export const NurseDashboard: React.FC = () => {
                   return;
                 }
                 setFormError(null);
-                autoAdvancedStepsRef.current.add('student-incident');
                 goToNurseSection('classification');
               }}
               icon={<ArrowRight className="w-4 h-4" />}
@@ -752,8 +652,6 @@ export const NurseDashboard: React.FC = () => {
             rows={3}
             placeholder="Describe what occurred, observed vitals, or immediate symptoms..."
             value={form.incidentDescription}
-            onFocus={() => setIsTextFieldFocused(true)}
-            onBlur={() => setIsTextFieldFocused(false)}
             onChange={(e) => setForm({ ...form, incidentDescription: e.target.value })}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white resize-none"
           />
@@ -781,7 +679,6 @@ export const NurseDashboard: React.FC = () => {
                   return;
                 }
                 setFormError(null);
-                autoAdvancedStepsRef.current.add('classification');
                 goToNurseSection('medical-action');
               }}
               icon={<ArrowRight className="w-4 h-4" />}
@@ -831,8 +728,6 @@ export const NurseDashboard: React.FC = () => {
               type="text"
               placeholder="e.g. Paracetamol 250mg (or None)"
               value={form.medicationGiven}
-              onFocus={() => setIsTextFieldFocused(true)}
-              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => setForm({ ...form, medicationGiven: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
             />
@@ -875,7 +770,6 @@ export const NurseDashboard: React.FC = () => {
                   return;
                 }
                 setFormError(null);
-                autoAdvancedStepsRef.current.add('medical-action');
                 goToNurseSection('parent-comm');
               }}
               icon={<ArrowRight className="w-4 h-4" />}
@@ -923,8 +817,6 @@ export const NurseDashboard: React.FC = () => {
               type="time"
               disabled={form.parentContacted !== 'Yes'}
               value={form.timeOfCall}
-              onFocus={() => setIsTextFieldFocused(true)}
-              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => {
                 setForm({ ...form, timeOfCall: e.target.value });
               }}
@@ -1191,7 +1083,7 @@ export const NurseDashboard: React.FC = () => {
 
       <ElevatedCard
         title="Clinic Incident Workflow (Step-by-Step)"
-        subtitle="Select any page in the sidebar or start a guided incident entry below — completing one page moves automatically to the next"
+        subtitle="Select any page in the sidebar or start a guided incident entry below — complete all details on each page and click Next to proceed"
         action={
           <PillButton
             type="button"
@@ -1244,19 +1136,6 @@ export const NurseDashboard: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start">
-          {isNurseRole && (
-            <button
-              type="button"
-              onClick={() => setAutoAdvanceEnabled((prev) => !prev)}
-              className={`px-3 py-1.5 rounded-full border text-[11px] font-bold cursor-pointer ${
-                autoAdvanceEnabled
-                  ? 'bg-blue-50 border-blue-200 text-blue-800'
-                  : 'bg-slate-100 border-slate-200 text-slate-600'
-              }`}
-            >
-              Auto-Next Step: {autoAdvanceEnabled ? 'ON' : 'OFF'}
-            </button>
-          )}
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             Real-Time Sync Active
@@ -1274,15 +1153,6 @@ export const NurseDashboard: React.FC = () => {
         >
           {toast.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
           <span>{toast.text}</span>
-        </div>
-      )}
-
-      {autoAdvancingNotice && (
-        <div className="px-4 py-3 rounded-2xl text-xs font-bold border bg-blue-50 border-blue-200 text-blue-800 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-            {autoAdvancingNotice}
-          </span>
         </div>
       )}
 
