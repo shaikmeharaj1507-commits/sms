@@ -105,7 +105,7 @@ exports.getHealthOverview = async (req, res, next) => {
 
     const [visits, students, todayVisitsCount] = await Promise.all([
       InfirmaryVisit.find().sort({ incidentDateTime: -1, checkInAt: -1 }).limit(60),
-      Student.find({ status: 'Active' })
+      Student.find({ status: { $ne: 'Inactive' } })
         .select('_id studentId name email parentName parentEmail gradeClass section rollNo phone studentType')
         .sort({ name: 1 }),
       InfirmaryVisit.countDocuments({ incidentDateTime: { $gte: startOfToday } }),
@@ -256,6 +256,8 @@ exports.createInfirmaryVisit = async (req, res, next) => {
       studentId,
       studentName,
       classSection,
+      gradeClass,
+      section,
       rollNumber,
       incidentDateTime,
       locationOnCampus,
@@ -283,11 +285,11 @@ exports.createInfirmaryVisit = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Student name is required.' });
     }
 
+    const resolvedGradeClass = student?.gradeClass || String(gradeClass || '').trim();
+    const resolvedSection = student?.section || String(section || '').trim();
     const derivedClassSection =
       String(classSection || '').trim() ||
-      (student
-        ? [student.gradeClass, student.section].filter(Boolean).join(' - ')
-        : '');
+      [resolvedGradeClass, resolvedSection].filter(Boolean).join(' - ');
     const derivedRoll = String(rollNumber || student?.rollNo || student?.studentId || '').trim();
 
     const safeLocation = LOCATIONS.includes(locationOnCampus) ? locationOnCampus : 'Classroom';
@@ -347,8 +349,8 @@ exports.createInfirmaryVisit = async (req, res, next) => {
       parentAcknowledgedBy: safeAck === 'Verified' ? safeSpokenTo || staffDisplay : '',
       studentEmail: student?.email || '',
       parentEmail: student?.parentEmail || '',
-      gradeClass: student?.gradeClass || derivedClassSection,
-      section: student?.section || '',
+      gradeClass: resolvedGradeClass || derivedClassSection,
+      section: resolvedSection,
       symptoms: descText ? `${safeCondition} — ${descText}` : safeCondition,
       treatmentGiven: [...safeFirstAid, medicationGiven ? `Med: ${medicationGiven}` : ''].filter(Boolean).join(', '),
       disposition: mappedDisposition,
@@ -410,6 +412,8 @@ exports.updateInfirmaryVisit = async (req, res, next) => {
       studentId,
       studentName,
       classSection,
+      gradeClass,
+      section,
       rollNumber,
       incidentDateTime,
       locationOnCampus,
