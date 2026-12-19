@@ -483,6 +483,30 @@ exports.createExamSlot = async (req, res, next) => {
   }
 };
 
+exports.updateExamSlotStatus = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    if (!['DRAFT', 'PUBLISHED', 'COMPLETED'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid exam slot status.' });
+    }
+    const slot = await ExamScheduleSlot.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    );
+    if (!slot) return res.status(404).json({ success: false, message: 'Exam slot not found.' });
+    emitRealtimeEvent({
+      event: 'exam_updated',
+      roles: ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      institutionId: req.tenantId || req.user?.institutionId,
+      data: { action: 'SLOT_STATUS_UPDATED', slotId: slot._id, status: slot.status },
+    });
+    res.status(200).json({ success: true, message: `Exam marked as ${slot.status}.`, slot, data: slot });
+  } catch (err) {
+    next(err);
+  }
+};
+
 exports.deleteExamSlot = async (req, res, next) => {
   try {
     const slot = await ExamScheduleSlot.findByIdAndDelete(req.params.id);

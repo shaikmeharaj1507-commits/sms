@@ -81,6 +81,16 @@ export const ExamControllerDashboard: React.FC = () => {
     }
   };
 
+  const handleMarkSlotCompleted = async (id: string) => {
+    try {
+      const res = await API.patch(`/exams/slots/${id}`, { status: 'COMPLETED' });
+      flash(res.data?.message || 'Scheduled exam marked as Completed.');
+      await fetchDashboard();
+    } catch (err: any) {
+      flash(err.response?.data?.message || 'Failed to update exam status.', 'error');
+    }
+  };
+
   const handleDeleteSlot = async (id: string) => {
     try {
       await API.delete(`/exams/slots/${id}`);
@@ -224,7 +234,19 @@ export const ExamControllerDashboard: React.FC = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <Badge variant={slot.status === 'PUBLISHED' ? 'green' : 'amber'}>{slot.status}</Badge>
+                      <Badge variant={slot.status === 'COMPLETED' ? 'blue' : slot.status === 'PUBLISHED' ? 'green' : 'amber'}>
+                        {slot.status}
+                      </Badge>
+                      {slot.status !== 'COMPLETED' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleMarkSlotCompleted(slot._id)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                          title="Mark scheduled exam as completed"
+                        >
+                          Completed
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => void handleDeleteSlot(slot._id)}

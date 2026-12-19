@@ -5,7 +5,10 @@ import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
 import {
+  ArrowLeft,
+  ArrowRight,
   Download,
+  GraduationCap,
   Search,
   Printer,
   Plus,
@@ -17,6 +20,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Edit3,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
@@ -24,17 +28,39 @@ import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 import { getAllowedGradesForRange } from '../../utils/gradeConfig';
 import { lookupStudentByRoll } from '../../utils/studentLookup';
+import { ClassMarksheetGrid } from '../../components/exams/ClassMarksheetGrid';
+
+const normalizeClassKey = (grade = '', section = '') => {
+  const g = String(grade || '').trim();
+  const s = String(section || '').trim();
+  if (!g) return '';
+  if (s && !g.toLowerCase().endsWith(`-${s.toLowerCase()}`)) {
+    return `${g}-${s}`;
+  }
+  return g;
+};
+
+const matchesSelectedClassKey = (itemGrade = '', itemSection = '', targetKey = '') => {
+  const t = targetKey.trim().toLowerCase();
+  if (!t || t === 'all') return true;
+  const combined = normalizeClassKey(itemGrade, itemSection).toLowerCase();
+  const base = String(itemGrade || '').trim().toLowerCase();
+  return combined === t || base === t || t.startsWith(`${base}-`);
+};
 
 export const ExamResultsPage: React.FC = () => {
   const { user, institution } = useAuth();
-  const [searchParams] = useSearchParams();
-  const prefilledClass = searchParams.get('class') || 'ALL';
+  const [searchParams, setSearchParams] = useSearchParams();
+  const prefilledClass = searchParams.get('class') || '';
   const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER', 'TEACHER'].includes(user?.role || '');
   const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
   const defaultGradeClass = `${allowedGrades[0] || 'Grade 1'}-A`;
 
   const [selectedExam, setSelectedExam] = useState('ALL');
-  const [selectedClass, setSelectedClass] = useState(prefilledClass);
+  const [selectedClass, setSelectedClass] = useState(canManage ? prefilledClass : 'ALL');
+  const [viewMode, setViewMode] = useState<'CLASSES' | 'ALL_ROSTER'>(canManage ? 'CLASSES' : 'ALL_ROSTER');
+  const [sheetExamTerm, setSheetExamTerm] = useState('Mid-Term Examinations 2026');
+  const [classSearch, setClassSearch] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingResultId, setEditingResultId] = useState<string | null>(null);
@@ -44,6 +70,7 @@ export const ExamResultsPage: React.FC = () => {
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [marksheetData, setMarksheetData] = useState<any[]>([]);
+  const [allResultsData, setAllResultsData] = useState<any[]>([]);
   const [examTerms, setExamTerms] = useState<string[]>([]);
   const [classOptions, setClassOptions] = useState<string[]>([]);
   const [students, setStudents] = useState<any[]>([]);
@@ -75,11 +102,19 @@ export const ExamResultsPage: React.FC = () => {
         setExamTerms(terms);
         if (terms.length > 0) {
           setNewResult((p) => ({ ...p, examTerm: p.examTerm || terms[0] }));
+          setSheetExamTerm((prev) => prev || terms[0]);
         }
       }
       if (clsRes?.status === 'fulfilled') {
         const list = clsRes.value.data?.classes || clsRes.value.data?.data || [];
-        const cls = Array.from(new Set(list.map((c: any) => `${c.grade}-${c.section}`))) as string[];
+        const cls = Array.from(
+          new Set(
+            list
+              .filter((c: any) => !/\b11\b/.test(String(c.grade || c.name || '')))
+              .map((c: any) => normalizeClassKey(c.grade || c.name, c.section || 'A'))
+              .filter(Boolean)
+          )
+        ) as string[];
         setClassOptions(cls);
         if (cls.length > 0) {
           setNewResult((p) => ({ ...p, gradeClass: p.gradeClass || cls[0] }));
@@ -95,10 +130,21 @@ export const ExamResultsPage: React.FC = () => {
   const fetchResults = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/exams/results', {
-        params: { examTerm: selectedExam, gradeClass: selectedClass },
-      });
-      setMarksheetData(res.data?.data || res.data?.results || []);
+      const [scopedRes, fullRes] = await Promise.allSettled([
+        API.get('/exams/results', {
+          params: {
+            examTerm: viewMode === 'CLASSES' && selectedClass ? 'ALL' : selectedExam,
+            gradeClass: selectedClass || 'ALL',
+          },
+        }),
+        canManage ? API.get('/exams/results') : Promise.resolve(null),
+      ]);
+      if (scopedRes.status === 'fulfilled' && scopedRes.value) {
+        setMarksheetData(scopedRes.value.data?.data || scopedRes.value.data?.results || []);
+      }
+      if (fullRes.status === 'fulfilled' && fullRes.value) {
+        setAllResultsData(fullRes.value.data?.data || fullRes.value.data?.results || []);
+      }
     } catch (err) {
       console.error('Error fetching exam results:', err);
     } finally {
@@ -108,11 +154,69 @@ export const ExamResultsPage: React.FC = () => {
 
   useEffect(() => {
     fetchResults();
-  }, [selectedExam, selectedClass]);
+  }, [selectedExam, selectedClass, viewMode]);
 
   useRealtimeSync(['exam_updated', 'student_updated'], () => {
     void fetchResults();
   });
+
+  useEffect(() => {
+    const paramCls = searchParams.get('class') || '';
+    if (canManage) {
+      setSelectedClass(paramCls);
+      if (paramCls) setViewMode('CLASSES');
+    }
+  }, [canManage, searchParams]);
+
+  const handleChooseClass = (clsKey: string) => {
+    setSelectedClass(clsKey);
+    setViewMode('CLASSES');
+    if (clsKey) {
+      setSearchParams({ class: clsKey });
+    } else {
+      setSearchParams({});
+    }
+  };
+
+  const enrolledClassCards = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of classOptions) {
+      if (c && !/\b11\b/.test(c)) map.set(c.toLowerCase(), c);
+    }
+    for (const stu of students) {
+      const g = String(stu.gradeClass || '').trim();
+      if (!g || /\b11\b/.test(g)) continue;
+      const key = normalizeClassKey(g, stu.section || 'A');
+      if (key && !map.has(key.toLowerCase())) map.set(key.toLowerCase(), key);
+    }
+    for (const r of allResultsData) {
+      const g = String(r.gradeClass || '').trim();
+      if (!g || /\b11\b/.test(g)) continue;
+      const key = normalizeClassKey(g, r.section || '');
+      if (key && !map.has(key.toLowerCase())) map.set(key.toLowerCase(), key);
+    }
+    if (map.size === 0) {
+      for (const g of allowedGrades) {
+        const key = `${g}-A`;
+        map.set(key.toLowerCase(), key);
+      }
+    }
+    return Array.from(map.values())
+      .map((key) => ({
+        key,
+        studentCount: students.filter((s) => matchesSelectedClassKey(s.gradeClass, s.section, key)).length,
+        resultCount: allResultsData.filter((r) => matchesSelectedClassKey(r.gradeClass, r.section, key)).length,
+      }))
+      .sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  }, [allResultsData, allowedGrades, classOptions, students]);
+
+  const classFilteredStudents = React.useMemo(
+    () =>
+      selectedClass
+        ? students.filter((s) => matchesSelectedClassKey(s.gradeClass, s.section, selectedClass))
+        : [],
+    [selectedClass, students]
+  );
 
   const openCreateModal = () => {
     setEditingResultId(null);
@@ -348,18 +452,52 @@ export const ExamResultsPage: React.FC = () => {
     : null;
   const distinctionCount = marksheetData.filter((r) => (r.percentage || 0) >= 75).length;
 
+  const showClassPicker = canManage && viewMode === 'CLASSES' && !selectedClass;
+  const showClassSheet = canManage && viewMode === 'CLASSES' && Boolean(selectedClass);
+
   return (
     <div className="space-y-6">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Examinations Marksheets & Gradebook</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Examinations Marksheets &amp; Gradebook</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">
-            Tabulated student scorecards, subject breakdowns, and institutional grade ranks
+            {showClassPicker
+              ? 'Select a class first to open its 50-student roll lookup & result entry sheet'
+              : showClassSheet
+                ? `Class ${selectedClass} — 50-Student Exam Result Entry & Edit Table`
+                : 'Tabulated student scorecards, subject breakdowns, and institutional grade ranks'}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {canManage && showClassSheet && (
+            <PillButton
+              variant="outline"
+              size="sm"
+              icon={<ArrowLeft className="w-4 h-4" />}
+              onClick={() => handleChooseClass('')}
+            >
+              Back to Classes
+            </PillButton>
+          )}
+          {canManage && (
+            <PillButton
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (viewMode === 'ALL_ROSTER') {
+                  setViewMode('CLASSES');
+                  handleChooseClass('');
+                } else {
+                  setViewMode('ALL_ROSTER');
+                  setSelectedClass('ALL');
+                }
+              }}
+            >
+              {viewMode === 'ALL_ROSTER' ? 'Select by Class (50-Row Sheet)' : 'View All Marksheets'}
+            </PillButton>
+          )}
           <PillButton variant="outline" size="sm" icon={<Printer className="w-4 h-4" />} disabled={filtered.length === 0} onClick={() => window.print()}>
             Print {filtered.length === 1 ? 'Marksheet' : 'Marksheets'}
           </PillButton>
@@ -427,6 +565,103 @@ export const ExamResultsPage: React.FC = () => {
         ))}
       </div>
 
+      {showClassPicker ? (
+        <ElevatedCard
+          title="Classes — Select a Class for Exam Results"
+          subtitle="Click any class to open its 50-student result sheet with roll number lookup and per-row Edit"
+          action={
+            <div className="relative w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search class..."
+                value={classSearch}
+                onChange={(e) => setClassSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-full border border-slate-200 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          }
+        >
+          {loading ? (
+            <div className="py-12 text-center text-xs font-bold text-slate-500 flex items-center justify-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-600" /> Loading classes...
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-2">
+              {enrolledClassCards
+                .filter((c) => !classSearch.trim() || c.key.toLowerCase().includes(classSearch.trim().toLowerCase()))
+                .map((cls) => (
+                  <button
+                    key={cls.key}
+                    type="button"
+                    onClick={() => handleChooseClass(cls.key)}
+                    className="text-left p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition-all cursor-pointer group space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
+                          <GraduationCap className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-base font-black text-slate-900 group-hover:text-emerald-800">{cls.key}</h3>
+                          <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                            <Users className="w-3 h-3" /> {cls.studentCount} Enrolled Students
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all" />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] pt-2 border-t border-slate-200/70">
+                      <span className="font-bold text-slate-600">Recorded Results: {cls.resultCount}</span>
+                      <span className="font-bold text-emerald-700">Open 50-Student Sheet →</span>
+                    </div>
+                  </button>
+                ))}
+            </div>
+          )}
+        </ElevatedCard>
+      ) : showClassSheet ? (
+        <div className="space-y-5">
+          <ElevatedCard hoverable={false} className="p-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <Badge variant="green">{selectedClass}</Badge>
+                <div className="flex items-center gap-2">
+                  <label className="font-bold text-slate-700">Active Exam:</label>
+                  <input
+                    type="text"
+                    list="exam-term-options"
+                    value={sheetExamTerm}
+                    onChange={(e) => setSheetExamTerm(e.target.value)}
+                    placeholder="e.g. Mid-Term Examinations 2026"
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold w-64 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+              <div className="text-[11px] font-semibold text-slate-500">
+                Enrolled in {selectedClass}: <strong>{classFilteredStudents.length}</strong> • Saved Marksheets: <strong>{marksheetData.length}</strong>
+              </div>
+            </div>
+          </ElevatedCard>
+
+          <ClassMarksheetGrid
+            selectedClassKey={selectedClass}
+            defaultExamTerm={sheetExamTerm}
+            examTerms={Array.from(new Set([...examTerms, ...allResultsData.map((r) => r.examTerm).filter(Boolean), 'Mid-Term Examinations 2026', 'Half Yearly Examinations 2026', 'Annual Examinations 2026']))}
+            classStudents={classFilteredStudents}
+            allStudents={students}
+            existingResults={marksheetData}
+            onSaved={(msgText) => {
+              flash(msgText);
+              void fetchResults();
+            }}
+            onError={(errText) => flash(errText, 'error')}
+            onDownloadPdf={(row) => handleDownloadReportCard(row)}
+            onDeleteResult={(id) => void handleDeleteResult(id)}
+          />
+        </div>
+      ) : (
+      <>
       {/* Live KPI Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <ElevatedCard hoverable={false} className="p-5">
@@ -604,6 +839,8 @@ export const ExamResultsPage: React.FC = () => {
           </div>
         )}
       </ElevatedCard>
+      </>
+      )}
 
       {/* Add Marks Modal */}
       {showAddModal && canManage && (

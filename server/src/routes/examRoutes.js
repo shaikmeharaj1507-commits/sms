@@ -23,6 +23,7 @@ router.delete('/results/:id', authorize(...EXAM_MANAGE_ROLES), examController.de
 router.get('/controller/dashboard', requireFeature('EXAM_SUITE'), authorize(...CONTROLLER_ROLES), examController.getControllerDashboard);
 router.get('/slots', requireFeature('EXAM_SUITE'), examController.getExamSlots);
 router.post('/slots', requireFeature('EXAM_SUITE'), authorize(...CONTROLLER_ROLES), examController.createExamSlot);
+router.patch('/slots/:id', requireFeature('EXAM_SUITE'), authorize(...CONTROLLER_ROLES), examController.updateExamSlotStatus);
 router.delete('/slots/:id', requireFeature('EXAM_SUITE'), authorize(...CONTROLLER_ROLES), examController.deleteExamSlot);
 router.patch('/batches/publish', requireFeature('EXAM_SUITE'), authorize(...CONTROLLER_ROLES), examController.publishResultBatch);
 

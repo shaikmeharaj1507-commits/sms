@@ -308,6 +308,17 @@ export const ExamListPage: React.FC = () => {
     }
   };
 
+  const handleMarkCompleted = async (id: string) => {
+    try {
+      const res = await API.put(`/exams/${id}`, { status: 'Completed' });
+      setFeedback({ type: 'success', message: res.data?.message || 'Examination marked as Completed!' });
+      await fetchExams();
+      setTimeout(() => setFeedback(null), 3500);
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to mark exam completed.' });
+    }
+  };
+
   const handleDeleteExam = async (id: string) => {
     if (!window.confirm('Delete this scheduled examination?')) return;
     try {
@@ -776,6 +787,16 @@ export const ExamListPage: React.FC = () => {
                       <Badge variant={ex.status === 'Completed' ? 'green' : ex.status === 'In-Progress' ? 'amber' : 'blue'}>
                         {ex.status}
                       </Badge>
+                      {canManage && ex.status !== 'Completed' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleMarkCompleted(ex._id)}
+                          className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer transition-colors"
+                          title="Mark exam as Completed"
+                        >
+                          Completed
+                        </button>
+                      )}
                       {canManage && (
                         <>
                           <button

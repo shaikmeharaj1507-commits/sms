@@ -547,6 +547,23 @@ export const ExamControllerClassesPage: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge variant={ex.status === 'Completed' ? 'green' : 'blue'}>{ex.status || 'Scheduled'}</Badge>
+                        {ex.status !== 'Completed' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await API.put(`/exams/${ex._id}`, { status: 'Completed' });
+                                flash(`${ex.subject} marked Completed.`);
+                                await fetchAll();
+                              } catch (err: any) {
+                                flash(err.response?.data?.message || 'Failed to update status.', 'error');
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                          >
+                            Completed
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => void handleDeleteExam(ex._id)}
