@@ -125,7 +125,7 @@ export const NurseDashboard: React.FC = () => {
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [autoAdvanceEnabled, setAutoAdvanceEnabled] = useState(true);
   const [autoAdvancingNotice, setAutoAdvancingNotice] = useState<string | null>(null);
-  const [parentCommTouched, setParentCommTouched] = useState(false);
+  const [isTextFieldFocused, setIsTextFieldFocused] = useState(false);
   const [rollMatchStatus, setRollMatchStatus] = useState<string | null>(null);
 
   const autoAdvancedStepsRef = useRef<Set<string>>(new Set());
@@ -137,19 +137,19 @@ export const NurseDashboard: React.FC = () => {
       classSection: '',
       rollNumber: '',
       incidentDateTime: toLocalDatetimeInput(),
-      locationOnCampus: 'Classroom' as string,
+      locationOnCampus: '',
       reportedBy: defaultReporter,
-      incidentCategory: 'Sudden Illness' as string,
-      specificCondition: 'Fever' as string,
-      severityLevel: 'Minor' as string,
+      incidentCategory: '',
+      specificCondition: '',
+      severityLevel: '',
       incidentDescription: '',
       firstAidProvided: [] as string[],
       medicationGiven: '',
-      currentStatus: 'Resting in Infirmary' as string,
-      parentContacted: 'No' as 'Yes' | 'No',
+      currentStatus: '',
+      parentContacted: '' as '' | 'Yes' | 'No',
       timeOfCall: '',
       spokenTo: '' as '' | 'Mother' | 'Father' | 'Guardian',
-      parentAcknowledgment: 'Pending' as 'Pending' | 'Verified',
+      parentAcknowledgment: '' as '' | 'Pending' | 'Verified',
     }),
     [defaultReporter]
   );
@@ -251,28 +251,76 @@ export const NurseDashboard: React.FC = () => {
   };
 
   const handleParentContactToggle = (value: 'Yes' | 'No') => {
-    setParentCommTouched(true);
     setForm((p) => ({
       ...p,
       parentContacted: value,
       timeOfCall: value === 'Yes' ? p.timeOfCall || getCurrentTimeHHMM() : '',
-      spokenTo: value === 'Yes' ? p.spokenTo || 'Mother' : '',
+      spokenTo: value === 'Yes' ? p.spokenTo : '',
     }));
   };
 
   const handleReset = useCallback(() => {
     setEditingId(null);
     setFormError(null);
-    setParentCommTouched(false);
+    setIsTextFieldFocused(false);
     setRollMatchStatus(null);
     setAutoAdvancingNotice(null);
     autoAdvancedStepsRef.current.clear();
     setForm(buildInitialForm());
   }, [buildInitialForm]);
 
+  const getMissingFieldsForStep = useCallback(
+    (step: 'student-incident' | 'classification' | 'medical-action' | 'parent-comm'): string[] => {
+      const missing: string[] = [];
+      if (step === 'student-incident') {
+        if (!form.rollNumber.trim()) missing.push('Roll Number');
+        if (!form.studentName.trim()) missing.push('Student Name');
+        if (!form.classSection.trim()) missing.push('Class / Section');
+        if (!form.incidentDateTime) missing.push('Date & Time of Incident');
+        if (!form.locationOnCampus) missing.push('Location on Campus');
+        if (!form.reportedBy.trim()) missing.push('Reported By');
+      } else if (step === 'classification') {
+        if (!form.incidentCategory) missing.push('Incident Category');
+        if (!form.specificCondition) missing.push('Specific Condition');
+        if (!form.severityLevel) missing.push('Severity Level');
+        if (form.incidentDescription.trim().length < 3) missing.push('Incident Description');
+      } else if (step === 'medical-action') {
+        if (form.firstAidProvided.length === 0) missing.push('First Aid Provided');
+        if (!form.medicationGiven.trim()) missing.push('Medication Given');
+        if (!form.currentStatus) missing.push('Current Status');
+      } else if (step === 'parent-comm') {
+        if (!form.parentContacted) missing.push('Parent Contacted (Yes / No)');
+        if (form.parentContacted === 'Yes') {
+          if (!form.timeOfCall.trim()) missing.push('Time of Call');
+          if (!form.spokenTo) missing.push('Spoken To');
+        }
+        if (!form.parentAcknowledgment) missing.push('Parent Acknowledgment');
+      }
+      return missing;
+    },
+    [form]
+  );
+
   const submitClinicRecord = useCallback(async () => {
     setFormError(null);
-    if (!form.studentName.trim()) {
+    if (isNurseRole) {
+      const orderedSteps: Array<{ key: 'student-incident' | 'classification' | 'medical-action' | 'parent-comm'; label: string }> = [
+        { key: 'student-incident', label: '1. Student & Incident Details' },
+        { key: 'classification', label: '2. Issue Classification' },
+        { key: 'medical-action', label: '3. Medical Action & Status' },
+        { key: 'parent-comm', label: '4. Parent Communication' },
+      ];
+      for (const s of orderedSteps) {
+        const missing = getMissingFieldsForStep(s.key);
+        if (missing.length > 0) {
+          setFormError(`Please complete ${s.label}: missing ${missing.join(', ')}.`);
+          if (activeSection !== s.key) {
+            goToNurseSection(s.key);
+          }
+          return false;
+        }
+      }
+    } else if (!form.studentName.trim()) {
       setFormError('Student Name is required before saving.');
       return false;
     }
@@ -283,6 +331,13 @@ export const NurseDashboard: React.FC = () => {
         studentName: form.studentName.trim(),
         classSection: form.classSection.trim(),
         rollNumber: form.rollNumber.trim(),
+        locationOnCampus: form.locationOnCampus || 'Classroom',
+        incidentCategory: form.incidentCategory || 'Sudden Illness',
+        specificCondition: form.specificCondition || 'Fever',
+        severityLevel: form.severityLevel || 'Minor',
+        currentStatus: form.currentStatus || 'Resting in Infirmary',
+        parentContacted: form.parentContacted || 'No',
+        parentAcknowledgment: form.parentAcknowledgment || 'Pending',
         reportedBy: form.reportedBy.trim() || defaultReporter,
       };
       const res = editingId
@@ -303,39 +358,19 @@ export const NurseDashboard: React.FC = () => {
     } finally {
       setSaving(false);
     }
-  }, [defaultReporter, editingId, fetchHealth, flash, form, goToNurseSection, handleReset, isNurseRole]);
+  }, [activeSection, defaultReporter, editingId, fetchHealth, flash, form, getMissingFieldsForStep, goToNurseSection, handleReset, isNurseRole]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     await submitClinicRecord();
   };
 
-  const isStudentIncidentComplete = Boolean(
-    form.studentName.trim() &&
-      form.classSection.trim() &&
-      form.rollNumber.trim() &&
-      form.incidentDateTime &&
-      form.locationOnCampus &&
-      form.reportedBy.trim()
-  );
-  const isClassificationComplete = Boolean(
-    form.incidentCategory &&
-      form.specificCondition &&
-      form.severityLevel &&
-      form.incidentDescription.trim().length >= 3
-  );
-  const isMedicalActionComplete = Boolean(
-    form.firstAidProvided.length > 0 &&
-      form.medicationGiven.trim() &&
-      form.currentStatus
-  );
-  const isParentCommComplete = Boolean(
-    form.studentName.trim() &&
-      parentCommTouched &&
-      (form.parentContacted === 'No' || (form.timeOfCall.trim() && form.spokenTo))
-  );
+  const isStudentIncidentComplete = getMissingFieldsForStep('student-incident').length === 0;
+  const isClassificationComplete = getMissingFieldsForStep('classification').length === 0;
+  const isMedicalActionComplete = getMissingFieldsForStep('medical-action').length === 0;
+  const isParentCommComplete = getMissingFieldsForStep('parent-comm').length === 0;
 
-  // Automatic step-by-step progression strictly for the NURSE role
+  // Automatic step-by-step progression strictly for the NURSE role once ALL fields in the step are completed
   useEffect(() => {
     if (!isNurseRole || !autoAdvanceEnabled || saving || editingId) {
       setAutoAdvancingNotice(null);
@@ -351,28 +386,28 @@ export const NurseDashboard: React.FC = () => {
       !autoAdvancedStepsRef.current.has('student-incident')
     ) {
       nextStep = 'classification';
-      noticeText = 'Student & Incident Details complete — moving to Issue Classification...';
+      noticeText = 'All Student & Incident Details filled — moving to Issue Classification...';
     } else if (
       activeSection === 'classification' &&
       isClassificationComplete &&
       !autoAdvancedStepsRef.current.has('classification')
     ) {
       nextStep = 'medical-action';
-      noticeText = 'Issue Classification complete — moving to Medical Action & Status...';
+      noticeText = 'All Issue Classification details filled — moving to Medical Action & Status...';
     } else if (
       activeSection === 'medical-action' &&
       isMedicalActionComplete &&
       !autoAdvancedStepsRef.current.has('medical-action')
     ) {
       nextStep = 'parent-comm';
-      noticeText = 'Medical Action & Status complete — moving to Parent Communication...';
+      noticeText = 'All Medical Action & Status details filled — moving to Parent Communication...';
     } else if (
       activeSection === 'parent-comm' &&
       isParentCommComplete &&
       !autoAdvancedStepsRef.current.has('parent-comm')
     ) {
       nextStep = 'clinic-log';
-      noticeText = 'Parent Communication complete — saving record & opening Live Clinic Incident Log...';
+      noticeText = 'All Parent Communication details filled — saving record & opening Live Clinic Incident Log...';
     }
 
     if (!nextStep) {
@@ -380,16 +415,24 @@ export const NurseDashboard: React.FC = () => {
       return;
     }
 
-    setAutoAdvancingNotice(noticeText);
+    // Do not rush/hijack cursor while user is still actively typing in a text field or textarea
+    if (isTextFieldFocused) {
+      setAutoAdvancingNotice(null);
+    } else {
+      setAutoAdvancingNotice(noticeText);
+    }
+
+    const delayMs = isTextFieldFocused ? 2500 : 850;
     const timer = setTimeout(() => {
       autoAdvancedStepsRef.current.add(activeSection);
+      setIsTextFieldFocused(false);
       setAutoAdvancingNotice(null);
       if (activeSection === 'parent-comm' && nextStep === 'clinic-log') {
         void submitClinicRecord();
       } else {
         goToNurseSection(nextStep!);
       }
-    }, 1300);
+    }, delayMs);
 
     return () => clearTimeout(timer);
   }, [
@@ -403,7 +446,7 @@ export const NurseDashboard: React.FC = () => {
     isNurseRole,
     isParentCommComplete,
     isStudentIncidentComplete,
-    parentCommTouched,
+    isTextFieldFocused,
     saving,
     submitClinicRecord,
   ]);
@@ -411,7 +454,7 @@ export const NurseDashboard: React.FC = () => {
   const handleEditRecord = (v: any) => {
     setEditingId(v._id);
     setFormError(null);
-    setParentCommTouched(false);
+    setIsTextFieldFocused(false);
     autoAdvancedStepsRef.current.clear();
     setForm({
       studentId: v.studentId || '',
@@ -526,6 +569,8 @@ export const NurseDashboard: React.FC = () => {
               type="text"
               placeholder="Enter roll no (auto-fills)"
               value={form.rollNumber}
+              onFocus={() => setIsTextFieldFocused(true)}
+              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => void handleRollInputChange(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
             />
@@ -537,6 +582,8 @@ export const NurseDashboard: React.FC = () => {
               required
               placeholder="Full Name"
               value={form.studentName}
+              onFocus={() => setIsTextFieldFocused(true)}
+              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => setForm({ ...form, studentName: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
             />
@@ -547,6 +594,8 @@ export const NurseDashboard: React.FC = () => {
               type="text"
               placeholder="e.g. Grade 8 - A"
               value={form.classSection}
+              onFocus={() => setIsTextFieldFocused(true)}
+              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => setForm({ ...form, classSection: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
             />
@@ -571,12 +620,14 @@ export const NurseDashboard: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Location on Campus</label>
+            <label className="block font-bold text-slate-700 mb-1">Location on Campus *</label>
             <select
+              required
               value={form.locationOnCampus}
               onChange={(e) => setForm({ ...form, locationOnCampus: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
             >
+              <option value="">-- Select Campus Location --</option>
               {LOCATIONS.map((loc) => (
                 <option key={loc} value={loc}>{loc}</option>
               ))}
@@ -591,6 +642,8 @@ export const NurseDashboard: React.FC = () => {
             required
             placeholder="Staff Name & Role"
             value={form.reportedBy}
+            onFocus={() => setIsTextFieldFocused(true)}
+            onBlur={() => setIsTextFieldFocused(false)}
             onChange={(e) => setForm({ ...form, reportedBy: e.target.value })}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
           />
@@ -606,8 +659,9 @@ export const NurseDashboard: React.FC = () => {
               variant="green"
               size="md"
               onClick={() => {
-                if (!form.studentName.trim()) {
-                  setFormError('Student Name is required before continuing.');
+                const missing = getMissingFieldsForStep('student-incident');
+                if (missing.length > 0) {
+                  setFormError(`Please complete all Student & Incident Details first: ${missing.join(', ')}.`);
                   return;
                 }
                 setFormError(null);
@@ -632,24 +686,28 @@ export const NurseDashboard: React.FC = () => {
       <div className="space-y-3 text-xs mt-2">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Incident Category</label>
+            <label className="block font-bold text-slate-700 mb-1">Incident Category *</label>
             <select
+              required
               value={form.incidentCategory}
               onChange={(e) => setForm({ ...form, incidentCategory: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
             >
+              <option value="">-- Select Incident Category --</option>
               {INCIDENT_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Specific Condition</label>
+            <label className="block font-bold text-slate-700 mb-1">Specific Condition *</label>
             <select
+              required
               value={form.specificCondition}
               onChange={(e) => setForm({ ...form, specificCondition: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
             >
+              <option value="">-- Select Specific Condition --</option>
               {SPECIFIC_CONDITIONS.map((cond) => (
                 <option key={cond} value={cond}>{cond}</option>
               ))}
@@ -658,7 +716,7 @@ export const NurseDashboard: React.FC = () => {
         </div>
 
         <div>
-          <label className="block font-bold text-slate-700 mb-1.5">Severity Level</label>
+          <label className="block font-bold text-slate-700 mb-1.5">Severity Level *</label>
           <div className="grid grid-cols-3 gap-2">
             {SEVERITY_LEVELS.map((lvl) => {
               const active = form.severityLevel === lvl;
@@ -689,11 +747,13 @@ export const NurseDashboard: React.FC = () => {
         </div>
 
         <div>
-          <label className="block font-bold text-slate-700 mb-1">Incident Description</label>
+          <label className="block font-bold text-slate-700 mb-1">Incident Description *</label>
           <textarea
             rows={3}
             placeholder="Describe what occurred, observed vitals, or immediate symptoms..."
             value={form.incidentDescription}
+            onFocus={() => setIsTextFieldFocused(true)}
+            onBlur={() => setIsTextFieldFocused(false)}
             onChange={(e) => setForm({ ...form, incidentDescription: e.target.value })}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white resize-none"
           />
@@ -715,6 +775,12 @@ export const NurseDashboard: React.FC = () => {
               variant="green"
               size="md"
               onClick={() => {
+                const missing = getMissingFieldsForStep('classification');
+                if (missing.length > 0) {
+                  setFormError(`Please complete all Issue Classification fields first: ${missing.join(', ')}.`);
+                  return;
+                }
+                setFormError(null);
                 autoAdvancedStepsRef.current.add('classification');
                 goToNurseSection('medical-action');
               }}
@@ -760,22 +826,26 @@ export const NurseDashboard: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Medication Given (Name &amp; Dosage)</label>
+            <label className="block font-bold text-slate-700 mb-1">Medication Given (Name &amp; Dosage) *</label>
             <input
               type="text"
               placeholder="e.g. Paracetamol 250mg (or None)"
               value={form.medicationGiven}
+              onFocus={() => setIsTextFieldFocused(true)}
+              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => setForm({ ...form, medicationGiven: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
             />
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Current Status</label>
+            <label className="block font-bold text-slate-700 mb-1">Current Status *</label>
             <select
+              required
               value={form.currentStatus}
               onChange={(e) => setForm({ ...form, currentStatus: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
             >
+              <option value="">-- Select Current Status --</option>
               {STATUS_OPTIONS.map((st) => (
                 <option key={st} value={st}>{st}</option>
               ))}
@@ -799,6 +869,12 @@ export const NurseDashboard: React.FC = () => {
               variant="green"
               size="md"
               onClick={() => {
+                const missing = getMissingFieldsForStep('medical-action');
+                if (missing.length > 0) {
+                  setFormError(`Please complete all Medical Action & Status fields first: ${missing.join(', ')}.`);
+                  return;
+                }
+                setFormError(null);
                 autoAdvancedStepsRef.current.add('medical-action');
                 goToNurseSection('parent-comm');
               }}
@@ -845,10 +921,11 @@ export const NurseDashboard: React.FC = () => {
             <label className="block font-bold text-slate-700 mb-1">Time of Call</label>
             <input
               type="time"
-              disabled={form.parentContacted === 'No'}
+              disabled={form.parentContacted !== 'Yes'}
               value={form.timeOfCall}
+              onFocus={() => setIsTextFieldFocused(true)}
+              onBlur={() => setIsTextFieldFocused(false)}
               onChange={(e) => {
-                setParentCommTouched(true);
                 setForm({ ...form, timeOfCall: e.target.value });
               }}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white disabled:bg-slate-100 disabled:text-slate-400"
@@ -857,10 +934,9 @@ export const NurseDashboard: React.FC = () => {
           <div>
             <label className="block font-bold text-slate-700 mb-1">Spoken To</label>
             <select
-              disabled={form.parentContacted === 'No'}
+              disabled={form.parentContacted !== 'Yes'}
               value={form.spokenTo}
               onChange={(e) => {
-                setParentCommTouched(true);
                 setForm({ ...form, spokenTo: e.target.value as any });
               }}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold disabled:bg-slate-100 disabled:text-slate-400"
@@ -874,14 +950,13 @@ export const NurseDashboard: React.FC = () => {
         </div>
 
         <div>
-          <label className="block font-bold text-slate-700 mb-1.5">Parent Acknowledgment</label>
+          <label className="block font-bold text-slate-700 mb-1.5">Parent Acknowledgment *</label>
           <div className="grid grid-cols-2 gap-2">
             {(['Pending', 'Verified'] as const).map((ack) => (
               <button
                 key={ack}
                 type="button"
                 onClick={() => {
-                  setParentCommTouched(true);
                   setForm({ ...form, parentAcknowledgment: ack });
                 }}
                 className={`px-3 py-2 rounded-xl border font-bold text-xs transition-colors cursor-pointer ${
@@ -1213,13 +1288,35 @@ export const NurseDashboard: React.FC = () => {
 
       {isNurseRole && activeSection !== 'overview' && (
         <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl p-2.5 text-[11px]">
-          {NURSE_STEPS.map((step) => {
+          {NURSE_STEPS.map((step, stepIdx) => {
             const isCurrent = activeSection === step.key;
+            const currentIdx = NURSE_STEPS.findIndex((s) => s.key === activeSection);
             return (
               <button
                 key={step.key}
                 type="button"
-                onClick={() => goToNurseSection(step.key)}
+                onClick={() => {
+                  if (step.key !== 'clinic-log' && currentIdx >= 0 && stepIdx > currentIdx) {
+                    const formStepKeys: Array<'student-incident' | 'classification' | 'medical-action' | 'parent-comm'> = [
+                      'student-incident',
+                      'classification',
+                      'medical-action',
+                      'parent-comm',
+                    ];
+                    for (let i = 0; i < stepIdx; i++) {
+                      const prevKey = formStepKeys[i];
+                      if (!prevKey) continue;
+                      const missing = getMissingFieldsForStep(prevKey);
+                      if (missing.length > 0) {
+                        setFormError(`Please fill all fields in ${NURSE_STEPS[i].title} first: ${missing.join(', ')}.`);
+                        if (activeSection !== prevKey) goToNurseSection(prevKey);
+                        return;
+                      }
+                    }
+                  }
+                  setFormError(null);
+                  goToNurseSection(step.key);
+                }}
                 className={`px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
                   isCurrent
                     ? 'bg-emerald-600 text-white shadow-xs'
