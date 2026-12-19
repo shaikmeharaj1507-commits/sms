@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
-import { buildTransportOptions, type TransportOption } from '../../utils/transportOptions';
+import { fetchAvailableTransportOptions, type TransportOption } from '../../utils/transportOptions';
 
 export const StudentRegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -31,6 +31,7 @@ export const StudentRegisterPage: React.FC = () => {
   const [hostelBlock, setHostelBlock] = useState('');
   const [hostelRoom, setHostelRoom] = useState('');
   const [transportOptions, setTransportOptions] = useState<TransportOption[]>([]);
+  const [transportBusCount, setTransportBusCount] = useState<number>(0);
   const [hostelBlocks, setHostelBlocks] = useState<string[]>([]);
   const [classGrades, setClassGrades] = useState<string[]>(allowedGrades);
   const [quotaReached, setQuotaReached] = useState(false);
@@ -47,13 +48,14 @@ export const StudentRegisterPage: React.FC = () => {
 
   useEffect(() => {
     Promise.allSettled([
-      API.get('/transport/dashboard').catch(() => API.get('/transport/routes')),
+      fetchAvailableTransportOptions(),
       API.get('/hostel/rooms'),
       API.get('/academics/classes'),
       API.get('/students'),
-    ]).then(([rRes, hRes, cRes, sRes]) => {
-      if (rRes.status === 'fulfilled') {
-        setTransportOptions(buildTransportOptions(rRes.value.data));
+    ]).then(([tRes, hRes, cRes, sRes]) => {
+      if (tRes.status === 'fulfilled') {
+        setTransportOptions(tRes.value.options);
+        setTransportBusCount(tRes.value.busCount);
       }
       if (hRes.status === 'fulfilled') {
         const rooms = hRes.value.data?.rooms || [];
@@ -389,7 +391,12 @@ export const StudentRegisterPage: React.FC = () => {
 
             {studentType === 'Day Scholar' ? (
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Allocated Bus / Route</label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-600">Allocated Bus Route</label>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {transportBusCount} {transportBusCount === 1 ? 'Bus' : 'Buses'} Added in Transport
+                  </span>
+                </div>
                 <select
                   value={busRoute}
                   onChange={(e) => {
@@ -400,7 +407,11 @@ export const StudentRegisterPage: React.FC = () => {
                   }}
                   className="w-full px-3.5 py-2.5 text-xs font-medium rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
                 >
-                  <option value="">-- Select Bus / Route (Optional) --</option>
+                  <option value="">
+                    {transportOptions.length > 0
+                      ? `-- Select Bus (${transportBusCount} ${transportBusCount === 1 ? 'Bus' : 'Buses'} Available) --`
+                      : '-- No Buses Added in Transportation Yet --'}
+                  </option>
                   {transportOptions.map((opt) => (
                     <option key={opt.key} value={opt.value}>
                       {opt.label}

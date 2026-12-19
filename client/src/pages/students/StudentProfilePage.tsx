@@ -23,7 +23,7 @@ import {
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import API from '../../services/api';
 import { downloadReceiptPdf } from '../../utils/receiptPdf';
-import { buildTransportOptions, type TransportOption } from '../../utils/transportOptions';
+import { fetchAvailableTransportOptions, type TransportOption } from '../../utils/transportOptions';
 
 export const StudentProfilePage: React.FC = () => {
   const { id } = useParams();
@@ -38,6 +38,7 @@ export const StudentProfilePage: React.FC = () => {
   const [studentFees, setStudentFees] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [transportOptions, setTransportOptions] = useState<TransportOption[]>([]);
+  const [transportBusCount, setTransportBusCount] = useState<number>(0);
   const [hostelBlocks, setHostelBlocks] = useState<string[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -104,7 +105,7 @@ export const StudentProfilePage: React.FC = () => {
         API.get('/exams/results'),
         API.get('/finance/student-fees'),
         API.get('/finance/receipts'),
-        API.get('/transport/dashboard').catch(() => API.get('/transport/routes')),
+        fetchAvailableTransportOptions(),
         API.get('/hostel/rooms'),
       ]);
 
@@ -162,7 +163,8 @@ export const StudentProfilePage: React.FC = () => {
         );
       }
       if (rRes.status === 'fulfilled') {
-        setTransportOptions(buildTransportOptions(rRes.value.data));
+        setTransportOptions(rRes.value.options);
+        setTransportBusCount(rRes.value.busCount);
       }
       if (hRes.status === 'fulfilled') {
         const rooms = hRes.value.data?.rooms || [];
@@ -537,7 +539,12 @@ export const StudentProfilePage: React.FC = () => {
 
               {editForm.studentType === 'Day Scholar' ? (
                 <div className="sm:col-span-2 md:col-span-3">
-                  <label className="block font-bold text-slate-700 mb-1">Allocated Bus / Route</label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block font-bold text-slate-700">Allocated Bus Route</label>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      {transportBusCount} {transportBusCount === 1 ? 'Bus' : 'Buses'} Added in Transport
+                    </span>
+                  </div>
                   <select
                     value={editForm.busRoute}
                     onChange={(e) => {
@@ -551,7 +558,11 @@ export const StudentProfilePage: React.FC = () => {
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   >
-                    <option value="">-- Select Bus / Route (Optional) --</option>
+                    <option value="">
+                      {transportOptions.length > 0
+                        ? `-- Select Bus (${transportBusCount} ${transportBusCount === 1 ? 'Bus' : 'Buses'} Available) --`
+                        : '-- No Buses Added in Transportation Yet --'}
+                    </option>
                     {editForm.busRoute && !transportOptions.some((opt) => opt.value === editForm.busRoute) && (
                       <option value={editForm.busRoute}>{editForm.busRoute}</option>
                     )}
