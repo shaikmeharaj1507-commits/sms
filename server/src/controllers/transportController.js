@@ -782,6 +782,7 @@ exports.createMaintenanceLog = async (req, res, next) => {
         notes,
       } = item || {};
 
+      const targetInstId = req.tenantId || req.user?.institutionId || undefined;
       let reg = String(registrationNo || '').trim().toUpperCase();
       let vCode = '';
       let resolvedLocation = String(reqLocation || '').trim();
@@ -789,21 +790,22 @@ exports.createMaintenanceLog = async (req, res, next) => {
       if (vehicleId) {
         const v = await TransportVehicle.findById(vehicleId);
         if (v) {
-          reg = reg || v.registrationNo;
+          reg = reg || v.registrationNo || v.vehicleCode;
           vCode = v.vehicleCode || '';
           if (!resolvedLocation) {
             const matchedTrip = await TransportTrip.findOne({
               $or: [
                 { vehicleId: v._id },
                 { 'assignedBuses.vehicleId': v._id },
-                { vehicleNo: { $regex: new RegExp(v.registrationNo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') } },
+                ...(v.registrationNo
+                  ? [{ vehicleNo: { $regex: new RegExp(v.registrationNo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') } }]
+                  : []),
               ],
             }).sort({ date: -1, createdAt: -1 });
             resolvedLocation = matchedTrip?.location || (v.routeName !== 'Unassigned' ? v.routeName : '') || v.location || 'Campus Depot';
           }
-          if (logType === 'REPAIR' || (Number(maintenanceCost) > 0 && maintenanceType === 'REPAIR')) {
-            v.status = 'MAINTENANCE';
-            await v.save();
+          if (logType === 'REPAIR' || (parseFloat(String(maintenanceCost ?? '0').replace(/,/g, '')) > 0 && maintenanceType === 'REPAIR')) {
+            await TransportVehicle.findByIdAndUpdate(v._id, { status: 'MAINTENANCE' }).catch(() => {});
           }
         }
       }
@@ -813,19 +815,20 @@ exports.createMaintenanceLog = async (req, res, next) => {
 
       // Support saving BOTH Fuel Cost and Other Maintenance Cost for a bus in one submission
       if (fuelCost !== undefined || maintenanceCost !== undefined) {
-        const fCost = Number(fuelCost) || 0;
-        const mCost = Number(maintenanceCost) || 0;
+        const fCost = parseFloat(String(fuelCost ?? '').replace(/,/g, '')) || 0;
+        const mCost = parseFloat(String(maintenanceCost ?? '').replace(/,/g, '')) || 0;
         if (fCost > 0) {
           createdLogs.push(
             await VehicleMaintenanceLog.create({
+              institutionId: targetInstId,
               vehicleId: vehicleId || null,
               vehicleCode: vCode,
               registrationNo: reg,
               location: resolvedLocation || 'Campus Depot',
               logType: 'FUEL',
               cost: fCost,
-              odometerKm: Number(odometerKm) || 0,
-              fuelLiters: Number(fuelLiters) || 0,
+              odometerKm: parseFloat(String(odometerKm ?? '').replace(/,/g, '')) || 0,
+              fuelLiters: parseFloat(String(fuelLiters ?? '').replace(/,/g, '')) || 0,
               serviceDate: dateStr,
               nextDueDate: nextDueDate || '',
               notes: String(notes || '').trim(),
@@ -836,13 +839,14 @@ exports.createMaintenanceLog = async (req, res, next) => {
         if (mCost > 0) {
           createdLogs.push(
             await VehicleMaintenanceLog.create({
+              institutionId: targetInstId,
               vehicleId: vehicleId || null,
               vehicleCode: vCode,
               registrationNo: reg,
               location: resolvedLocation || 'Campus Depot',
               logType: ['SERVICE', 'REPAIR', 'INSURANCE'].includes(maintenanceType) ? maintenanceType : 'SERVICE',
               cost: mCost,
-              odometerKm: Number(odometerKm) || 0,
+              odometerKm: parseFloat(String(odometerKm ?? '').replace(/,/g, '')) || 0,
               fuelLiters: 0,
               serviceDate: dateStr,
               nextDueDate: nextDueDate || '',
@@ -854,14 +858,15 @@ exports.createMaintenanceLog = async (req, res, next) => {
       } else if (logType && cost !== undefined && Number(cost) >= 0) {
         createdLogs.push(
           await VehicleMaintenanceLog.create({
+            institutionId: targetInstId,
             vehicleId: vehicleId || null,
             vehicleCode: vCode,
             registrationNo: reg,
             location: resolvedLocation || 'Campus Depot',
             logType,
-            cost: Number(cost) || 0,
-            odometerKm: Number(odometerKm) || 0,
-            fuelLiters: Number(fuelLiters) || 0,
+            cost: parseFloat(String(cost ?? '').replace(/,/g, '')) || 0,
+            odometerKm: parseFloat(String(odometerKm ?? '').replace(/,/g, '')) || 0,
+            fuelLiters: parseFloat(String(fuelLiters ?? '').replace(/,/g, '')) || 0,
             serviceDate: dateStr,
             nextDueDate: nextDueDate || '',
             notes: String(notes || '').trim(),
@@ -880,6 +885,7 @@ exports.createMaintenanceLog = async (req, res, next) => {
 
     emitRealtimeEvent({
       event: 'transport_updated',
+      institutionId: req.tenantId || req.user?.institutionId,
       roles: ['TRANSPORT_MANAGER', 'INSTITUTION_ADMIN', 'ACCOUNTANT'],
       data: { action: 'MAINTENANCE_LOGGED', count: createdLogs.length },
     });

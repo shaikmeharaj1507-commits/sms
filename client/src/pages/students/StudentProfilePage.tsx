@@ -23,6 +23,7 @@ import {
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import API from '../../services/api';
 import { downloadReceiptPdf } from '../../utils/receiptPdf';
+import { buildTransportOptions, type TransportOption } from '../../utils/transportOptions';
 
 export const StudentProfilePage: React.FC = () => {
   const { id } = useParams();
@@ -36,7 +37,7 @@ export const StudentProfilePage: React.FC = () => {
   const [examResults, setExamResults] = useState<any[]>([]);
   const [studentFees, setStudentFees] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
-  const [transportRoutes, setTransportRoutes] = useState<any[]>([]);
+  const [transportOptions, setTransportOptions] = useState<TransportOption[]>([]);
   const [hostelBlocks, setHostelBlocks] = useState<string[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -103,7 +104,7 @@ export const StudentProfilePage: React.FC = () => {
         API.get('/exams/results'),
         API.get('/finance/student-fees'),
         API.get('/finance/receipts'),
-        API.get('/transport/routes'),
+        API.get('/transport/dashboard').catch(() => API.get('/transport/routes')),
         API.get('/hostel/rooms'),
       ]);
 
@@ -161,7 +162,7 @@ export const StudentProfilePage: React.FC = () => {
         );
       }
       if (rRes.status === 'fulfilled') {
-        setTransportRoutes(rRes.value.data?.routes || []);
+        setTransportOptions(buildTransportOptions(rRes.value.data));
       }
       if (hRes.status === 'fulfilled') {
         const rooms = hRes.value.data?.rooms || [];
@@ -536,28 +537,30 @@ export const StudentProfilePage: React.FC = () => {
 
               {editForm.studentType === 'Day Scholar' ? (
                 <div className="sm:col-span-2 md:col-span-3">
-                  <label className="block font-bold text-slate-700 mb-1">Allocated Bus Route</label>
-                  <input
-                    type="text"
-                    list="edit-bus-routes"
-                    placeholder="Select or enter bus route"
+                  <label className="block font-bold text-slate-700 mb-1">Allocated Bus / Route</label>
+                  <select
                     value={editForm.busRoute}
                     onChange={(e) => {
                       const val = e.target.value;
-                      const matched = transportRoutes.find((r: any) => r.routeName === val);
+                      const matched = transportOptions.find((opt) => opt.value === val);
                       setEditForm({
                         ...editForm,
                         busRoute: val,
-                        busNumber: matched?.busNumber || editForm.busNumber,
+                        busNumber: matched ? matched.busNumber : val ? editForm.busNumber : '',
                       });
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
-                  <datalist id="edit-bus-routes">
-                    {transportRoutes.map((r: any) => (
-                      <option key={r._id} value={r.routeName} />
+                  >
+                    <option value="">-- Select Bus / Route (Optional) --</option>
+                    {editForm.busRoute && !transportOptions.some((opt) => opt.value === editForm.busRoute) && (
+                      <option value={editForm.busRoute}>{editForm.busRoute}</option>
+                    )}
+                    {transportOptions.map((opt) => (
+                      <option key={opt.key} value={opt.value}>
+                        {opt.label}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </div>
               ) : (
                 <>

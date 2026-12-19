@@ -659,11 +659,18 @@ exports.createStudent = async (req, res, next) => {
       hostelRoom,
     } = req.body;
 
+    const normalizedStudentName = String(name || '').trim();
     const normalizedStudentEmail = String(email || '').toLowerCase().trim();
     const normalizedParentEmail = String(parentEmail || '').toLowerCase().trim();
     const stuPass = String(studentPassword || password || '').trim();
     const parPass = String(parentPassword || '').trim();
 
+    if (!normalizedStudentName) {
+      return res.status(400).json({ success: false, message: 'Student full name is required.' });
+    }
+    if (!normalizedStudentEmail) {
+      return res.status(400).json({ success: false, message: 'Student login email is required.' });
+    }
     if (stuPass && stuPass.length < 6) {
       return res.status(400).json({ success: false, message: 'Student portal password must be at least 6 characters.' });
     }
@@ -671,13 +678,25 @@ exports.createStudent = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Parent portal password must be at least 6 characters.' });
     }
 
-    // Validate email uniqueness against non-matching roles before creating student
+    const targetInstId = getTenantId(req) || req.user?.institutionId;
+
+    // Validate email uniqueness against existing students and non-matching roles before creating student
     if (normalizedStudentEmail) {
+      const existingStudentInTenant = await Student.findOne({
+        email: normalizedStudentEmail,
+        ...(targetInstId ? { institutionId: targetInstId } : {}),
+      });
+      if (existingStudentInTenant) {
+        return res.status(400).json({
+          success: false,
+          message: `A student with email ${normalizedStudentEmail} already exists (${existingStudentInTenant.studentId}).`,
+        });
+      }
       const clashStu = await User.findOne({ email: normalizedStudentEmail }).setOptions({ bypassTenantFilter: true });
       if (clashStu && clashStu.role !== 'STUDENT') {
         return res.status(400).json({ success: false, message: `Email ${normalizedStudentEmail} is already used by a ${clashStu.role} account.` });
       }
-      if (clashStu && clashStu.institutionId && req.tenantId && String(clashStu.institutionId) !== String(req.tenantId)) {
+      if (clashStu && clashStu.institutionId && targetInstId && String(clashStu.institutionId) !== String(targetInstId)) {
         return res.status(400).json({ success: false, message: `Email ${normalizedStudentEmail} is already registered with another institution.` });
       }
     }
@@ -686,12 +705,11 @@ exports.createStudent = async (req, res, next) => {
       if (clashPar && clashPar.role !== 'PARENT') {
         return res.status(400).json({ success: false, message: `Parent email ${normalizedParentEmail} is already used by a ${clashPar.role} account.` });
       }
-      if (clashPar && clashPar.institutionId && req.tenantId && String(clashPar.institutionId) !== String(req.tenantId)) {
+      if (clashPar && clashPar.institutionId && targetInstId && String(clashPar.institutionId) !== String(targetInstId)) {
         return res.status(400).json({ success: false, message: `Parent email ${normalizedParentEmail} is already registered with another institution.` });
       }
     }
 
-    const targetInstId = getTenantId(req) || req.user?.institutionId;
     const quota = await checkStudentQuota(targetInstId);
     if (!quota.allowed) {
       return res.status(403).json({
@@ -715,7 +733,7 @@ exports.createStudent = async (req, res, next) => {
 
     const student = await Student.create({
       studentId,
-      name: String(name || '').trim(),
+      name: normalizedStudentName,
       email: normalizedStudentEmail,
       gradeClass: gradeClass || '',
       section: section || '',
@@ -732,17 +750,22 @@ exports.createStudent = async (req, res, next) => {
       hostelRoom: hostelRoom || '',
       attendancePercent: null,
       status: 'Active',
-      institutionId: req.user?.institutionId,
+      institutionId: targetInstId,
     });
 
-    await syncStudentAndParentCredentials({
-      student,
-      studentPassword: stuPass,
-      parentEmail: normalizedParentEmail,
-      parentPassword: parPass,
-      institutionId: req.user?.institutionId,
-    });
-    await student.save();
+    try {
+      await syncStudentAndParentCredentials({
+        student,
+        studentPassword: stuPass,
+        parentEmail: normalizedParentEmail,
+        parentPassword: parPass,
+        institutionId: targetInstId,
+      });
+      await student.save();
+    } catch (credErr) {
+      await Student.deleteOne({ _id: student._id }).catch(() => {});
+      throw credErr;
+    }
 
     await syncHostelAllocationForStudent(student);
 
@@ -757,6 +780,7 @@ exports.createStudent = async (req, res, next) => {
 
     emitRealtimeEvent({
       event: 'student_updated',
+      institutionId: targetInstId,
       roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN', 'ACCOUNTANT'],
       emails: [student.email, student.parentEmail],
       data: { studentId: student._id, studentType: student.studentType, created: true },

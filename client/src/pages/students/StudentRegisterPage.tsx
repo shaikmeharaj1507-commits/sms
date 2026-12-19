@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
+import { buildTransportOptions, type TransportOption } from '../../utils/transportOptions';
 
 export const StudentRegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -29,7 +30,7 @@ export const StudentRegisterPage: React.FC = () => {
   const [busNumber, setBusNumber] = useState('');
   const [hostelBlock, setHostelBlock] = useState('');
   const [hostelRoom, setHostelRoom] = useState('');
-  const [transportRoutes, setTransportRoutes] = useState<any[]>([]);
+  const [transportOptions, setTransportOptions] = useState<TransportOption[]>([]);
   const [hostelBlocks, setHostelBlocks] = useState<string[]>([]);
   const [classGrades, setClassGrades] = useState<string[]>(allowedGrades);
   const [quotaReached, setQuotaReached] = useState(false);
@@ -39,20 +40,20 @@ export const StudentRegisterPage: React.FC = () => {
 
   useEffect(() => {
     setClassGrades(allowedGrades);
-    if (!gradeClass && allowedGrades.length > 0) {
+    if (allowedGrades.length > 0 && (!gradeClass || !allowedGrades.includes(gradeClass))) {
       setGradeClass(allowedGrades[0]);
     }
   }, [institution?.gradeRange]);
 
   useEffect(() => {
     Promise.allSettled([
-      API.get('/transport/routes'),
+      API.get('/transport/dashboard').catch(() => API.get('/transport/routes')),
       API.get('/hostel/rooms'),
       API.get('/academics/classes'),
       API.get('/students'),
     ]).then(([rRes, hRes, cRes, sRes]) => {
       if (rRes.status === 'fulfilled') {
-        setTransportRoutes(rRes.value.data?.routes || []);
+        setTransportOptions(buildTransportOptions(rRes.value.data));
       }
       if (hRes.status === 'fulfilled') {
         const rooms = hRes.value.data?.rooms || [];
@@ -62,6 +63,7 @@ export const StudentRegisterPage: React.FC = () => {
         const apiAllowed = cRes.value.data?.allowedGrades;
         if (Array.isArray(apiAllowed) && apiAllowed.length > 0) {
           setClassGrades(apiAllowed);
+          setGradeClass((prev) => (prev && apiAllowed.includes(prev) ? prev : apiAllowed[0]));
         }
       }
       if (sRes.status === 'fulfilled' && sRes.value.data?.quota) {
@@ -114,7 +116,7 @@ export const StudentRegisterPage: React.FC = () => {
         navigate('/students');
       }, 1200);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create student record.');
+      setError(err.response?.data?.message || err.message || 'Failed to create student record.');
     } finally {
       setSubmitting(false);
     }
@@ -387,24 +389,29 @@ export const StudentRegisterPage: React.FC = () => {
 
             {studentType === 'Day Scholar' ? (
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Allocated Bus Route</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Allocated Bus / Route</label>
                 <select
                   value={busRoute}
                   onChange={(e) => {
                     const selected = e.target.value;
-                    const matched = transportRoutes.find((r: any) => r.routeName === selected);
+                    const matched = transportOptions.find((opt) => opt.value === selected);
                     setBusRoute(selected);
                     setBusNumber(matched?.busNumber || '');
                   }}
                   className="w-full px-3.5 py-2.5 text-xs font-medium rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
                 >
-                  <option value="">-- Select Bus Route (Optional) --</option>
-                  {transportRoutes.map((r: any) => (
-                    <option key={r._id} value={r.routeName}>
-                      {r.routeName} {r.busNumber ? `(${r.busNumber})` : ''}
+                  <option value="">-- Select Bus / Route (Optional) --</option>
+                  {transportOptions.map((opt) => (
+                    <option key={opt.key} value={opt.value}>
+                      {opt.label}
                     </option>
                   ))}
                 </select>
+                {busNumber && (
+                  <p className="text-[11px] font-semibold text-emerald-700 mt-1">
+                    Assigned Vehicle: {busNumber}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

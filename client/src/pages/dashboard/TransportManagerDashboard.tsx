@@ -422,7 +422,7 @@ export const TransportManagerDashboard: React.FC = () => {
         setShowCostModal(false);
         await fetchOverview();
       } catch (err: any) {
-        setModalError(err.response?.data?.message || 'Failed to save fleet costs.');
+        setModalError(err.response?.data?.message || err.message || 'Failed to save fleet costs.');
       } finally {
         setSubmitting(false);
       }
@@ -445,6 +445,7 @@ export const TransportManagerDashboard: React.FC = () => {
     try {
       const res = await API.post('/transport/maintenance', {
         vehicleId: maintForm.vehicleId,
+        registrationNo: selectedSingleVehicle?.registrationNo || '',
         location: maintForm.location,
         fuelCost: fCost,
         fuelLiters: Number(maintForm.fuelLiters) || 0,
@@ -458,7 +459,7 @@ export const TransportManagerDashboard: React.FC = () => {
       setShowCostModal(false);
       await fetchOverview();
     } catch (err: any) {
-      setModalError(err.response?.data?.message || 'Failed to save cost entry.');
+      setModalError(err.response?.data?.message || err.message || 'Failed to save cost entry.');
     } finally {
       setSubmitting(false);
     }
@@ -1464,6 +1465,7 @@ export const TransportManagerDashboard: React.FC = () => {
                             <input
                               type="number"
                               min={0}
+                              step="any"
                               placeholder="0"
                               value={row.fuelCost}
                               onChange={(e) =>
@@ -1478,7 +1480,7 @@ export const TransportManagerDashboard: React.FC = () => {
                             <input
                               type="number"
                               min={0}
-                              step="0.1"
+                              step="any"
                               placeholder="0"
                               value={row.fuelLiters}
                               onChange={(e) =>
@@ -1493,6 +1495,7 @@ export const TransportManagerDashboard: React.FC = () => {
                             <input
                               type="number"
                               min={0}
+                              step="any"
                               placeholder="0"
                               value={row.maintenanceCost}
                               onChange={(e) =>
@@ -1602,6 +1605,7 @@ export const TransportManagerDashboard: React.FC = () => {
                     <input
                       type="number"
                       min={0}
+                      step="any"
                       placeholder="e.g. 4500"
                       value={maintForm.fuelCost}
                       onChange={(e) => setMaintForm({ ...maintForm, fuelCost: e.target.value })}
@@ -1613,7 +1617,7 @@ export const TransportManagerDashboard: React.FC = () => {
                     <input
                       type="number"
                       min={0}
-                      step="0.1"
+                      step="any"
                       placeholder="e.g. 45"
                       value={maintForm.fuelLiters}
                       onChange={(e) => setMaintForm({ ...maintForm, fuelLiters: e.target.value })}
@@ -1638,6 +1642,7 @@ export const TransportManagerDashboard: React.FC = () => {
                     <input
                       type="number"
                       min={0}
+                      step="any"
                       placeholder="e.g. 1800"
                       value={maintForm.maintenanceCost}
                       onChange={(e) => setMaintForm({ ...maintForm, maintenanceCost: e.target.value })}
@@ -1666,6 +1671,7 @@ export const TransportManagerDashboard: React.FC = () => {
                     <input
                       type="number"
                       min={0}
+                      step="any"
                       placeholder="e.g. 42150"
                       value={maintForm.odometerKm}
                       onChange={(e) => setMaintForm({ ...maintForm, odometerKm: e.target.value })}
