@@ -11,17 +11,20 @@ async function ensureMultiTenantBootstrap() {
   const TransportVehicle = require('../models/TransportVehicle');
   const TransportRoute = require('../models/TransportRoute');
   const Student = require('../models/Student');
+  const Teacher = require('../models/Teacher');
   const { ensureDefaultPlans } = require('../controllers/planController');
 
   await ensureDefaultPlans().catch((err) => {
     console.warn('[MultiTenantBootstrap] Plan seed note:', err.message);
   });
 
-  // Always drop legacy non-tenant global unique indexes that block multi-school BUS-01 / route / student creation
+  // Always drop legacy non-tenant global unique indexes that block multi-school BUS-01 / route / student / teacher creation
   await TransportVehicle.collection.dropIndex('vehicleCode_1').catch(() => {});
   await TransportRoute.collection.dropIndex('routeName_1').catch(() => {});
   await Student.collection.dropIndex('studentId_1').catch(() => {});
   await Student.collection.dropIndex('email_1').catch(() => {});
+  await Teacher.collection.dropIndex('teacherId_1').catch(() => {});
+  await Teacher.collection.dropIndex('email_1').catch(() => {});
 
   const [orphanUserCount, orphanSettingCount, instCount] = await Promise.all([
     User.countDocuments({

@@ -29,7 +29,8 @@ exports.createTeacher = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    const quota = await checkStaffQuota(getTenantId(req) || req.user?.institutionId);
+    const targetInstId = getTenantId(req) || req.user?.institutionId;
+    const quota = await checkStaffQuota(targetInstId);
     if (!quota.allowed) {
       return res.status(403).json({
         success: false,
@@ -39,12 +40,69 @@ exports.createTeacher = async (req, res, next) => {
       });
     }
 
-    const count = await Teacher.countDocuments();
-    const teacherId = req.body.teacherId || `TCH-${201 + count}`;
+    const normalizedName = String(req.body.name || '').trim();
+    const normalizedEmail = String(req.body.email || '').toLowerCase().trim();
+    const normalizedPhone = String(req.body.phone || '').trim();
+    const normalizedDept = String(req.body.department || '').trim();
+
+    if (!normalizedName || !normalizedEmail || !normalizedPhone || !normalizedDept) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, email, phone number, and primary subject are required.',
+      });
+    }
+
+    const existingEmail = await Teacher.findOne({
+      email: normalizedEmail,
+      ...(targetInstId ? { institutionId: targetInstId } : {}),
+    }).select('teacherId');
+    if (existingEmail) {
+      return res.status(400).json({
+        success: false,
+        message: `A teacher with email ${normalizedEmail} is already registered (${existingEmail.teacherId}).`,
+      });
+    }
+
+    let teacherId = String(req.body.teacherId || '').trim();
+    if (teacherId) {
+      const existingId = await Teacher.findOne({
+        teacherId,
+        ...(targetInstId ? { institutionId: targetInstId } : {}),
+      }).select('_id');
+      if (existingId) {
+        return res.status(400).json({
+          success: false,
+          message: `Teacher ID ${teacherId} is already assigned in this institution.`,
+        });
+      }
+    } else {
+      const count = await Teacher.countDocuments();
+      let candidateNum = 201 + count;
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const candidate = `TCH-${candidateNum + attempt}`;
+        const taken = await Teacher.exists({
+          teacherId: candidate,
+          ...(targetInstId ? { institutionId: targetInstId } : {}),
+        });
+        if (!taken) {
+          teacherId = candidate;
+          break;
+        }
+      }
+      if (!teacherId) {
+        teacherId = `TCH-${Date.now().toString().slice(-6)}`;
+      }
+    }
+
     const teacher = await Teacher.create({
       ...req.body,
       teacherId,
+      name: normalizedName,
+      email: normalizedEmail,
+      phone: normalizedPhone,
+      department: normalizedDept,
       status: req.body.status || 'Active',
+      institutionId: targetInstId,
     });
     res.status(201).json({ success: true, teacher });
   } catch (error) {

@@ -96,7 +96,7 @@ export const FacultyRegisterPage: React.FC = () => {
         navigate('/faculty');
       }, 1200);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to onboard faculty member.');
+      setError(err.response?.data?.message || err.message || 'Failed to onboard faculty member.');
     } finally {
       setLoading(false);
     }
