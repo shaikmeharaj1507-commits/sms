@@ -46,6 +46,7 @@ export const PATH_FEATURE_MAP: Array<[string, FeatureKey]> = [
   ['/dashboard/transport', 'TRANSPORT'],
   ['/admin/transport', 'TRANSPORT'],
   ['/dashboard/exam-controller', 'EXAM_SUITE'],
+  ['/exam-controller/classes', 'EXAM_SUITE'],
   ['/dashboard/reception', 'FRONT_DESK'],
   ['/dashboard/nurse', 'CAMPUS_CLINIC'],
   ['/dashboard/security', 'GATE_SECURITY'],

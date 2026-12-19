@@ -3,7 +3,7 @@ import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { Badge } from '../../components/ui/Badge';
 import { PillButton } from '../../components/ui/PillButton';
 import { X, Calendar, CheckCircle2, AlertCircle, Plus, Trash2, Loader2, Award, Edit3, Check } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
@@ -37,7 +37,9 @@ const addDaysToDate = (baseDate: string, offset: number) => {
 export const ExamListPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER'].includes(user?.role || '');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialClassParam = searchParams.get('class') || '';
+  const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER', 'TEACHER'].includes(user?.role || '');
 
   const [exams, setExams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -718,6 +720,18 @@ export const ExamListPage: React.FC = () => {
       )}
 
       <ElevatedCard hoverable={false}>
+        {initialClassParam && (
+          <div className="mb-4 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center justify-between">
+            <span>Filtered by Class: {initialClassParam}</span>
+            <button
+              type="button"
+              onClick={() => setSearchParams({})}
+              className="underline text-emerald-700 hover:text-emerald-900 cursor-pointer"
+            >
+              Show All Classes
+            </button>
+          </div>
+        )}
         {loading ? (
           <div className="py-12 text-center text-xs font-bold text-slate-500 flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-emerald-600" /> Loading examination timetable...
@@ -744,7 +758,14 @@ export const ExamListPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {exams.map((ex) => (
+                {exams
+                  .filter((ex) => {
+                    if (!initialClassParam) return true;
+                    const c = String(ex.gradeClass || ex.class || '').trim().toLowerCase();
+                    const p = initialClassParam.trim().toLowerCase();
+                    return c === p || p.startsWith(`${c}-`);
+                  })
+                  .map((ex) => (
                   <tr key={ex._id} className="hover:bg-slate-50">
                     <td className="py-3.5 px-4 font-bold text-slate-900">{ex.term}</td>
                     <td className="py-3.5 px-4 font-semibold text-slate-800">{ex.subject}</td>

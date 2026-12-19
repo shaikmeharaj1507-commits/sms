@@ -317,6 +317,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
 
   const examControllerNavItems = [
     { label: 'Exam Controller Desk', path: '/dashboard/exam-controller', icon: FileSearch },
+    { label: 'Classes / Students', path: '/exam-controller/classes', icon: Users },
     { label: 'Examinations', path: '/exams', icon: BookOpen },
     { label: 'Exam Results', path: '/exams/results', icon: Award },
   ];

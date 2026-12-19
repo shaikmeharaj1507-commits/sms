@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
@@ -26,12 +27,14 @@ import { lookupStudentByRoll } from '../../utils/studentLookup';
 
 export const ExamResultsPage: React.FC = () => {
   const { user, institution } = useAuth();
+  const [searchParams] = useSearchParams();
+  const prefilledClass = searchParams.get('class') || 'ALL';
   const canManage = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'EXAM_CONTROLLER', 'TEACHER'].includes(user?.role || '');
   const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
   const defaultGradeClass = `${allowedGrades[0] || 'Grade 1'}-A`;
 
   const [selectedExam, setSelectedExam] = useState('ALL');
-  const [selectedClass, setSelectedClass] = useState('ALL');
+  const [selectedClass, setSelectedClass] = useState(prefilledClass);
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingResultId, setEditingResultId] = useState<string | null>(null);

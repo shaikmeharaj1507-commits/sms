@@ -342,15 +342,24 @@ exports.getParentApprovals = async (req, res) => {
 
 exports.approveAndLinkParent = async (req, res) => {
   try {
-    const { studentId, approved = true, action, remark = '' } = req.body;
+    const { studentId, studentRoll, approved = true, action, remark = '' } = req.body;
     const tenantId = getTenantId(req);
     const parentUser = await User.findOne({
       _id: req.params.id,
       role: 'PARENT',
-      ...(tenantId ? { institutionId: tenantId } : {}),
     });
     if (!parentUser) {
       return res.status(404).json({ success: false, message: 'Parent user account not found in your institution.' });
+    }
+    if (
+      tenantId &&
+      parentUser.institutionId &&
+      String(parentUser.institutionId) !== String(tenantId)
+    ) {
+      return res.status(403).json({ success: false, message: 'Access denied for parent account in another institution.' });
+    }
+    if (tenantId && !parentUser.institutionId) {
+      parentUser.institutionId = tenantId;
     }
 
     const decision =
@@ -405,11 +414,26 @@ exports.approveAndLinkParent = async (req, res) => {
       });
     }
 
-    // Resolve explicit studentId or auto-match student within the same institution
-    const stuScope = parentUser.institutionId ? { institutionId: parentUser.institutionId } : {};
+    // Resolve explicit studentId, studentRoll, or auto-match student within the same institution
+    const effectiveTenantId = tenantId || parentUser.institutionId;
+    const stuScope = effectiveTenantId ? { institutionId: effectiveTenantId } : {};
     let student = null;
     if (studentId) {
-      student = await Student.findOne({ _id: studentId, ...stuScope });
+      student = await Student.findById(studentId);
+      if (
+        student &&
+        effectiveTenantId &&
+        student.institutionId &&
+        String(student.institutionId) !== String(effectiveTenantId)
+      ) {
+        student = null;
+      }
+    } else if (studentRoll && String(studentRoll).trim()) {
+      const rollRegex = new RegExp(`^${String(studentRoll).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      student = await Student.findOne({
+        ...stuScope,
+        $or: [{ rollNo: rollRegex }, { studentId: rollRegex }],
+      });
     } else if (parentUser.linkedStudentId) {
       student = await Student.findOne({ _id: parentUser.linkedStudentId, ...stuScope });
     } else {

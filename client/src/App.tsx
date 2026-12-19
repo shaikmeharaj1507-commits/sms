@@ -54,6 +54,7 @@ import { AssignmentListPage } from './pages/assignments/AssignmentListPage';
 import { AssignmentDetailPage } from './pages/assignments/AssignmentDetailPage';
 import { ExamListPage } from './pages/exams/ExamListPage';
 import { ExamResultsPage } from './pages/exams/ExamResultsPage';
+import { ExamControllerClassesPage } from './pages/exams/ExamControllerClassesPage';
 
 // Module 7: Finance & Fees Views
 import { FeeInvoicesPage } from './pages/finance/FeeInvoicesPage';
@@ -166,6 +167,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     ['/dashboard/hostel', ['WARDEN']],
     ['/dashboard/transport', ['TRANSPORT_MANAGER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/dashboard/exam-controller', ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
+    ['/exam-controller/classes', ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/dashboard/reception', ['RECEPTIONIST', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/dashboard/nurse', ['NURSE', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
     ['/dashboard/security', ['SECURITY', 'INSTITUTION_ADMIN', 'PRINCIPAL']],
@@ -300,6 +302,7 @@ export const AppContent: React.FC = () => {
       <Route path="/assignments/:id" element={<ProtectedRoute><AssignmentDetailPage /></ProtectedRoute>} />
       <Route path="/exams" element={<ProtectedRoute><ExamListPage /></ProtectedRoute>} />
       <Route path="/exams/results" element={<ProtectedRoute><ExamResultsPage /></ProtectedRoute>} />
+      <Route path="/exam-controller/classes" element={<ProtectedRoute><ExamControllerClassesPage /></ProtectedRoute>} />
 
       {/* Module 7: Finance & Fees */}
       <Route path="/finance/invoices" element={<ProtectedRoute><FeeInvoicesPage /></ProtectedRoute>} />
