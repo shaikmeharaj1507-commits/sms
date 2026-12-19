@@ -16,6 +16,7 @@ import {
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { downloadReceiptPdf } from '../../utils/receiptPdf';
+import { fetchStudentDirectory, findStudentInList, type LookupStudent } from '../../utils/studentLookup';
 
 export const FeeCollectionPage: React.FC = () => {
   const { user, institution } = useAuth();
@@ -24,6 +25,7 @@ export const FeeCollectionPage: React.FC = () => {
   const prefillAmount = searchParams.get('amount') || '';
 
   const [searchRoll, setSearchRoll] = useState(prefillRoll);
+  const [cachedStudents, setCachedStudents] = useState<LookupStudent[]>([]);
   const [studentInvoice, setStudentInvoice] = useState<any>(null);
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -45,10 +47,10 @@ export const FeeCollectionPage: React.FC = () => {
     setTimeout(() => setNotification(null), 4000);
   };
 
-  const handleSearchStudent = async () => {
-    const q = searchRoll.trim();
+  const handleSearchStudent = async (overrideQuery?: string, silent = false) => {
+    const q = (overrideQuery !== undefined ? overrideQuery : searchRoll).trim();
     if (!q) {
-      showToast('Please enter a student roll number.', 'error');
+      if (!silent) showToast('Please enter a student roll number.', 'error');
       return;
     }
     setSearching(true);
@@ -84,7 +86,7 @@ export const FeeCollectionPage: React.FC = () => {
           phone: matchedStudent?.phone || '',
           parentName: matchedStudent?.parentName || '',
           studentType: matchedStudent?.studentType || 'Day Scholar',
-          section: matchedInvoice.section || matchedStudent?.section || 'A',
+          section: matchedInvoice.section || matchedStudent?.section || '',
           hasInvoice: true,
         };
         setStudentInvoice(merged);
@@ -92,7 +94,7 @@ export const FeeCollectionPage: React.FC = () => {
           ...prev,
           amountPaid: String(merged.dueAmount > 0 ? merged.dueAmount : merged.totalAmount || ''),
         }));
-        showToast(`Located account for ${merged.studentName} (Roll: ${merged.studentRoll})`);
+        if (!silent) showToast(`Located account for ${merged.studentName} (Roll: ${merged.studentRoll})`);
       } else if (matchedStudent) {
         const directAccount = {
           _id: null,
@@ -113,23 +115,32 @@ export const FeeCollectionPage: React.FC = () => {
         };
         setStudentInvoice(directAccount);
         setCollectionForm((prev) => ({ ...prev, amountPaid: prefillAmount || prev.amountPaid || '' }));
-        showToast(`Located student ${matchedStudent.name} (Roll: ${matchedStudent.rollNo})`);
+        if (!silent) showToast(`Located student ${matchedStudent.name} (Roll: ${matchedStudent.rollNo})`);
       } else {
         setStudentInvoice(null);
-        showToast('No student found matching that roll number or name.', 'error');
+        if (!silent) showToast('No student found matching that roll number or name.', 'error');
       }
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Error searching student ledger.', 'error');
+      if (!silent) showToast(err.response?.data?.message || 'Error searching student ledger.', 'error');
     } finally {
       setSearching(false);
     }
   };
 
   useEffect(() => {
+    void fetchStudentDirectory().then(setCachedStudents);
     if (prefillRoll) {
-      handleSearchStudent();
+      void handleSearchStudent(prefillRoll);
     }
   }, [prefillRoll]);
+
+  const handleRollInputChange = (val: string) => {
+    setSearchRoll(val);
+    const localMatch = findStudentInList(val, cachedStudents);
+    if (localMatch) {
+      void handleSearchStudent(val, true);
+    }
+  };
 
   const handleCollectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -213,17 +224,17 @@ export const FeeCollectionPage: React.FC = () => {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="text"
-                    placeholder="e.g. 1041, 1042..."
+                    placeholder="Enter roll number..."
                     value={searchRoll}
-                    onChange={(e) => setSearchRoll(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSearchStudent()}
+                    onChange={(e) => handleRollInputChange(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && void handleSearchStudent()}
                     className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-mono focus:outline-none focus:border-indigo-500"
                   />
                 </div>
                 <PillButton
                   variant="green"
                   size="sm"
-                  onClick={handleSearchStudent}
+                  onClick={() => void handleSearchStudent()}
                   disabled={searching}
                 >
                   {searching ? 'Finding...' : 'Search'}

@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
+import { lookupStudentByRoll } from '../../utils/studentLookup';
 
 export type HostelTab =
   | 'dashboard'
@@ -2547,25 +2548,43 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               <div className="rounded-xl bg-emerald-50 p-3 text-emerald-900">Confirm details: {allocateForm.studentName || 'Select a student'} · {allocateForm.studentRoll || '—'} · {allocateForm.gradeClass || '—'} / {allocateForm.section || '—'}</div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Aarav Sharma"
-                    value={allocateForm.studentName}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, studentName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
-                </div>
-                <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Roll Number *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 1042"
+                    placeholder="Enter roll number (auto-fills details)"
                     value={allocateForm.studentRoll}
-                    onChange={(e) => setAllocateForm({ ...allocateForm, studentRoll: e.target.value })}
+                    onChange={async (e) => {
+                      const val = e.target.value;
+                      setAllocateForm((f) => ({ ...f, studentRoll: val }));
+                      const matched = await lookupStudentByRoll(val, availableStudents);
+                      if (matched) {
+                        setAllocateForm((f) => ({
+                          ...f,
+                          studentId: matched._id,
+                          studentRoll: val,
+                          studentName: matched.name || f.studentName,
+                          studentEmail: matched.email || f.studentEmail,
+                          studentPhone: matched.phone || f.studentPhone,
+                          gradeClass: matched.gradeClass || f.gradeClass,
+                          section: matched.section || f.section,
+                          guardianName: matched.parentName && matched.parentName !== 'Not specified' ? matched.parentName : f.guardianName,
+                          guardianPhone: matched.phone || f.guardianPhone,
+                        }));
+                      }
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter student name"
+                    value={allocateForm.studentName}
+                    onChange={(e) => setAllocateForm({ ...allocateForm, studentName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
               </div>
@@ -2922,6 +2941,41 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
             <form onSubmit={handleCreateOutpassSubmit} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-700 mb-1">Roll Number</label>
+                  <input
+                    type="text"
+                    placeholder="Enter roll number (auto-fills student)"
+                    value={outpassForm.studentRoll}
+                    onChange={async (e) => {
+                      const val = e.target.value;
+                      setOutpassForm((f) => ({ ...f, studentRoll: val }));
+                      const clean = val.trim().toLowerCase();
+                      const resMatch = residents.find((r) => String(r.studentRoll || '').trim().toLowerCase() === clean);
+                      if (resMatch) {
+                        setOutpassForm((f) => ({
+                          ...f,
+                          studentRoll: val,
+                          studentName: resMatch.studentName || f.studentName,
+                          roomNo: [resMatch.blockName, resMatch.roomNo].filter(Boolean).join(' / ') || f.roomNo,
+                          guardianContact: resMatch.guardianPhone || resMatch.studentPhone || f.guardianContact,
+                        }));
+                        return;
+                      }
+                      const matched = await lookupStudentByRoll(val, availableStudents);
+                      if (matched) {
+                        setOutpassForm((f) => ({
+                          ...f,
+                          studentRoll: val,
+                          studentName: matched.name || f.studentName,
+                          roomNo: [matched.hostelBlock, matched.hostelRoom].filter(Boolean).join(' / ') || f.roomNo,
+                          guardianContact: matched.phone || f.guardianContact,
+                        }));
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                  />
+                </div>
+                <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Name *</label>
                   <input
                     type="text"
@@ -2930,16 +2984,6 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                     value={outpassForm.studentName}
                     onChange={(e) => setOutpassForm({ ...outpassForm, studentName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Roll Number</label>
-                  <input
-                    type="text"
-                    placeholder="1041"
-                    value={outpassForm.studentRoll}
-                    onChange={(e) => setOutpassForm({ ...outpassForm, studentRoll: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
                   />
                 </div>
               </div>

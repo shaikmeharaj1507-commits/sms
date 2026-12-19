@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { fetchStudentDirectory, lookupStudentByRoll, type LookupStudent } from '../../utils/studentLookup';
 
 export const RefundManagementPage: React.FC = () => {
   const { user } = useAuth();
   const [refunds, setRefunds] = useState<any[]>([]);
+  const [students, setStudents] = useState<LookupStudent[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -59,7 +61,21 @@ export const RefundManagementPage: React.FC = () => {
 
   useEffect(() => {
     fetchRefunds();
+    void fetchStudentDirectory().then(setStudents);
   }, []);
+
+  const handleRefundRollChange = async (val: string) => {
+    setForm((prev) => ({ ...prev, studentRoll: val }));
+    const matched = await lookupStudentByRoll(val, students);
+    if (matched) {
+      setForm((prev) => ({
+        ...prev,
+        studentRoll: val,
+        studentName: matched.name || prev.studentName,
+        gradeClass: matched.gradeClass || prev.gradeClass,
+      }));
+    }
+  };
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -314,6 +330,17 @@ export const RefundManagementPage: React.FC = () => {
             <form onSubmit={handleCreateSubmit} className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-700 mb-1">Roll Number *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter roll number (auto-fills student)"
+                    value={form.studentRoll}
+                    onChange={(e) => void handleRefundRollChange(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                  />
+                </div>
+                <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>
                   <input
                     type="text"
@@ -322,17 +349,6 @@ export const RefundManagementPage: React.FC = () => {
                     value={form.studentName}
                     onChange={(e) => setForm({ ...form, studentName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Roll Number *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 1042"
-                    value={form.studentRoll}
-                    onChange={(e) => setForm({ ...form, studentRoll: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
                   />
                 </div>
               </div>

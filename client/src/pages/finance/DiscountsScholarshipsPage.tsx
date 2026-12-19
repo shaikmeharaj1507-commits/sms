@@ -12,10 +12,12 @@ import {
   AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
+import { fetchStudentDirectory, lookupStudentByRoll, type LookupStudent } from '../../utils/studentLookup';
 
 export const DiscountsScholarshipsPage: React.FC = () => {
   const [scholarships, setScholarships] = useState<any[]>([]);
   const [classes, setClasses] = useState<string[]>([]);
+  const [students, setStudents] = useState<LookupStudent[]>([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -75,7 +77,21 @@ export const DiscountsScholarshipsPage: React.FC = () => {
 
   useEffect(() => {
     fetchScholarships();
+    void fetchStudentDirectory().then(setStudents);
   }, []);
+
+  const handleGrantRollChange = async (val: string) => {
+    setGrantForm((prev) => ({ ...prev, studentRoll: val }));
+    const matched = await lookupStudentByRoll(val, students);
+    if (matched) {
+      setGrantForm((prev) => ({
+        ...prev,
+        studentRoll: val,
+        studentName: matched.name || prev.studentName,
+        gradeClass: matched.gradeClass || prev.gradeClass,
+      }));
+    }
+  };
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -358,6 +374,17 @@ export const DiscountsScholarshipsPage: React.FC = () => {
             <form onSubmit={handleGrantSubmit} className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-700 mb-1">Roll Number *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter roll number (auto-fills student)"
+                    value={grantForm.studentRoll}
+                    onChange={(e) => void handleGrantRollChange(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                  />
+                </div>
+                <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>
                   <input
                     type="text"
@@ -366,17 +393,6 @@ export const DiscountsScholarshipsPage: React.FC = () => {
                     value={grantForm.studentName}
                     onChange={(e) => setGrantForm({ ...grantForm, studentName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Roll Number *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 1042"
-                    value={grantForm.studentRoll}
-                    onChange={(e) => setGrantForm({ ...grantForm, studentRoll: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
                   />
                 </div>
               </div>

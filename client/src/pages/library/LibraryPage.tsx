@@ -32,6 +32,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { downloadReceiptPdf } from '../../utils/receiptPdf';
+import { lookupStudentByRoll } from '../../utils/studentLookup';
 
 type LibraryTab =
   | 'categories'
@@ -231,8 +232,8 @@ export const LibraryPage: React.FC = () => {
     studentName: '',
     studentEmail: '',
     rollNo: '',
-    gradeClass: 'Grade 10',
-    section: 'A',
+    gradeClass: '',
+    section: '',
     bookTitle: '',
     author: '',
     category: 'Computer Science',
@@ -250,9 +251,25 @@ export const LibraryPage: React.FC = () => {
         studentId: s._id,
         studentName: s.name,
         studentEmail: s.email,
-        rollNo: s.rollNo || '1041',
-        gradeClass: s.gradeClass || 'Grade 10',
-        section: s.section || 'A',
+        rollNo: s.rollNo || s.studentId || '',
+        gradeClass: s.gradeClass || '',
+        section: s.section || '',
+      }));
+    }
+  };
+
+  const handleIssueRollChange = async (val: string) => {
+    setIssueForm((prev) => ({ ...prev, rollNo: val }));
+    const matched = await lookupStudentByRoll(val, students);
+    if (matched) {
+      setIssueForm((prev) => ({
+        ...prev,
+        studentId: matched._id,
+        rollNo: val,
+        studentName: matched.name || prev.studentName,
+        studentEmail: matched.email || prev.studentEmail,
+        gradeClass: matched.gradeClass || prev.gradeClass,
+        section: matched.section || prev.section,
       }));
     }
   };
@@ -287,8 +304,8 @@ export const LibraryPage: React.FC = () => {
         studentName: '',
         studentEmail: '',
         rollNo: '',
-        gradeClass: 'Grade 10',
-        section: 'A',
+        gradeClass: '',
+        section: '',
         bookTitle: '',
         author: '',
         category: 'Computer Science',
@@ -1020,7 +1037,14 @@ export const LibraryPage: React.FC = () => {
                     </select>
                   ) : null}
 
-                  <div className="grid grid-cols-2 gap-2 mt-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
+                    <input
+                      type="text"
+                      placeholder="Roll No (auto-fills details)"
+                      value={issueForm.rollNo}
+                      onChange={(e) => void handleIssueRollChange(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500 font-mono"
+                    />
                     <input
                       type="text"
                       required
@@ -1324,7 +1348,7 @@ export const LibraryPage: React.FC = () => {
                             <td className="py-3 px-3">
                               <p className="font-bold text-slate-900">{item.studentName}</p>
                               <p className="text-[11px] text-slate-500">
-                                Roll: {item.rollNo || '1041'} • {item.gradeClass} ({item.section})
+                                Roll: {item.rollNo || 'N/A'}{item.gradeClass ? ` • ${item.gradeClass}` : ''}{item.section ? ` (${item.section})` : ''}
                               </p>
                               {item.studentEmail && (
                                 <p className="text-[10px] text-slate-400">{item.studentEmail}</p>
@@ -1475,7 +1499,7 @@ export const LibraryPage: React.FC = () => {
                           <tr key={item._id} className="hover:bg-rose-50/40 transition-colors">
                             <td className="py-3 px-3">
                               <p className="font-bold text-slate-900">{item.studentName}</p>
-                              <p className="text-[11px] text-slate-500">Roll: {item.rollNo || '1041'}</p>
+                              <p className="text-[11px] text-slate-500">Roll: {item.rollNo || 'N/A'}</p>
                               <p className="text-[10px] text-slate-400">{item.studentEmail}</p>
                             </td>
                             <td className="py-3 px-3">
@@ -1589,7 +1613,7 @@ export const LibraryPage: React.FC = () => {
                       <tr key={item._id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3 px-3">
                           <p className="font-bold text-slate-900">{item.studentName}</p>
-                          <p className="text-[11px] text-slate-500">Roll: {item.rollNo || '1041'}</p>
+                          <p className="text-[11px] text-slate-500">Roll: {item.rollNo || 'N/A'}</p>
                         </td>
                         <td className="py-3 px-3">
                           <p className="font-bold text-slate-900">{item.bookTitle}</p>
@@ -1770,7 +1794,7 @@ export const LibraryPage: React.FC = () => {
                         <tr key={item._id} className="hover:bg-slate-50/70 transition-colors">
                           <td className="py-3 px-3">
                             <p className="font-bold text-slate-900">{item.studentName}</p>
-                            <p className="text-[11px] text-slate-500">Roll: {item.rollNo || '1041'}</p>
+                            <p className="text-[11px] text-slate-500">Roll: {item.rollNo || 'N/A'}</p>
                           </td>
                           <td className="py-3 px-3">
                             <p className="font-bold text-slate-900">{item.bookTitle}</p>
@@ -2208,6 +2232,28 @@ export const LibraryPage: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-700 mb-1">Student Roll No</label>
+                  <input
+                    type="text"
+                    placeholder="Enter roll number (auto-fills student)"
+                    value={incidentForm.rollNo}
+                    onChange={async (e) => {
+                      const val = e.target.value;
+                      setIncidentForm((prev) => ({ ...prev, rollNo: val }));
+                      const matched = await lookupStudentByRoll(val, students);
+                      if (matched) {
+                        setIncidentForm((prev) => ({
+                          ...prev,
+                          rollNo: val,
+                          studentName: matched.name || prev.studentName,
+                          studentEmail: matched.email || prev.studentEmail,
+                        }));
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white font-mono"
+                  />
+                </div>
+                <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Borrower Name *</label>
                   <input
                     type="text"
@@ -2215,16 +2261,6 @@ export const LibraryPage: React.FC = () => {
                     placeholder="Student Name"
                     value={incidentForm.studentName}
                     onChange={(e) => setIncidentForm({ ...incidentForm, studentName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Student Roll No</label>
-                  <input
-                    type="text"
-                    placeholder="1041"
-                    value={incidentForm.rollNo}
-                    onChange={(e) => setIncidentForm({ ...incidentForm, rollNo: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
@@ -2487,7 +2523,7 @@ export const LibraryPage: React.FC = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Roll Number:</span>
-                  <span className="text-slate-800">{receiptData.rollNo || '1041'}</span>
+                  <span className="text-slate-800">{receiptData.rollNo || 'N/A'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Book Title:</span>
@@ -2529,7 +2565,7 @@ export const LibraryPage: React.FC = () => {
                   downloadReceiptPdf({
                     receiptNumber: receiptData.receiptNo || 'REC-LIB-PAID',
                     studentName: receiptData.studentName || 'Student Borrower',
-                    studentRoll: receiptData.rollNo || '1041',
+                    studentRoll: receiptData.rollNo || '',
                     gradeClass: 'Library Member',
                     category: `Library Circulation Fine: ${receiptData.bookTitle || 'Book Fine'}`,
                     amountPaid: `₹${receiptData.fine || 0}`,

@@ -22,6 +22,7 @@ import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 import { getAllowedGradesForRange } from '../../utils/gradeConfig';
+import { lookupStudentByRoll } from '../../utils/studentLookup';
 
 export const ExamResultsPage: React.FC = () => {
   const { user, institution } = useAuth();
@@ -160,13 +161,9 @@ export const ExamResultsPage: React.FC = () => {
     }));
   };
 
-  const handleRollNoChange = (val: string) => {
-    const normalized = val.trim().toLowerCase();
-    const matched = students.find(
-      (s) =>
-        String(s.rollNo || '').trim().toLowerCase() === normalized ||
-        String(s.studentId || '').trim().toLowerCase() === normalized
-    );
+  const handleRollNoChange = async (val: string) => {
+    setNewResult((p) => ({ ...p, rollNo: val }));
+    const matched = await lookupStudentByRoll(val, students);
     if (matched) {
       const formattedClass = matched.section && matched.gradeClass && !String(matched.gradeClass).includes(matched.section)
         ? `${matched.gradeClass}-${matched.section}`
@@ -177,8 +174,6 @@ export const ExamResultsPage: React.FC = () => {
         studentName: matched.name || p.studentName,
         gradeClass: formattedClass,
       }));
-    } else {
-      setNewResult((p) => ({ ...p, rollNo: val }));
     }
   };
 

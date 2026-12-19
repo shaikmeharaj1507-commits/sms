@@ -13,6 +13,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
+import { lookupStudentByRoll } from '../../utils/studentLookup';
 
 export const HostelStudentsPage: React.FC = () => {
   const [residents, setResidents] = useState<any[]>([]);
@@ -121,6 +122,25 @@ export const HostelStudentsPage: React.FC = () => {
       guardianName: stu.parentName && stu.parentName !== 'Not specified' ? stu.parentName : prev.guardianName,
       guardianPhone: stu.phone || prev.guardianPhone,
     }));
+  };
+
+  const handleAllocateRollChange = async (val: string) => {
+    setAllocateForm((prev) => ({ ...prev, studentRoll: val }));
+    const matched = await lookupStudentByRoll(val, registeredStudents);
+    if (matched) {
+      setAllocateForm((prev) => ({
+        ...prev,
+        studentId: matched._id,
+        studentRoll: val,
+        studentName: matched.name || prev.studentName,
+        studentEmail: matched.email || prev.studentEmail,
+        studentPhone: matched.phone || prev.studentPhone,
+        gradeClass: matched.gradeClass || prev.gradeClass,
+        section: matched.section || prev.section,
+        guardianName: matched.parentName && matched.parentName !== 'Not specified' ? matched.parentName : prev.guardianName,
+        guardianPhone: matched.phone || prev.guardianPhone,
+      }));
+    }
   };
 
   const handleAllocateSubmit = async (e: React.FormEvent) => {
@@ -480,25 +500,25 @@ export const HostelStudentsPage: React.FC = () => {
               </div>}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Aarav Sharma"
-                    value={allocateForm.studentName}
-                    readOnly
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
-                </div>
-                <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Roll Number *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 1042"
+                    placeholder="Enter roll number (auto-fills details)"
                     value={allocateForm.studentRoll}
-                    readOnly
+                    onChange={(e) => void handleAllocateRollChange(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Student Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter student name"
+                    value={allocateForm.studentName}
+                    readOnly
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
                   />
                 </div>
               </div>

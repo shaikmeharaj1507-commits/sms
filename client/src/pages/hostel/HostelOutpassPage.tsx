@@ -13,9 +13,12 @@ import {
   AlertCircle
 } from 'lucide-react';
 import API from '../../services/api';
+import { fetchStudentDirectory, lookupStudentByRoll, type LookupStudent } from '../../utils/studentLookup';
 
 export const HostelOutpassPage: React.FC = () => {
   const [outpasses, setOutpasses] = useState<any[]>([]);
+  const [residents, setResidents] = useState<any[]>([]);
+  const [students, setStudents] = useState<LookupStudent[]>([]);
   const [loading, setLoading] = useState(true);
   const [outpassFilter, setOutpassFilter] = useState<'ALL' | 'APPROVED' | 'PENDING' | 'RETURNED' | 'OVERSTAYED'>('ALL');
   const [outpassSearch, setOutpassSearch] = useState('');
@@ -59,7 +62,37 @@ export const HostelOutpassPage: React.FC = () => {
 
   useEffect(() => {
     fetchOutpasses();
+    API.get('/hostel/residents').then((res) => setResidents(res.data?.residents || res.data?.data || [])).catch(() => {});
+    void fetchStudentDirectory().then(setStudents);
   }, []);
+
+  const handleOutpassRollChange = async (val: string) => {
+    setOutpassForm((prev) => ({ ...prev, studentRoll: val }));
+    const clean = val.trim().toLowerCase();
+    const resMatch = residents.find((r) => String(r.studentRoll || '').trim().toLowerCase() === clean);
+    if (resMatch) {
+      setOutpassForm((prev) => ({
+        ...prev,
+        studentRoll: val,
+        studentName: resMatch.studentName || prev.studentName,
+        roomNo: [resMatch.blockName, resMatch.roomNo].filter(Boolean).join(' / ') || prev.roomNo,
+        blockName: resMatch.blockName || prev.blockName,
+        guardianContact: resMatch.guardianPhone || resMatch.studentPhone || prev.guardianContact,
+      }));
+      return;
+    }
+    const matched = await lookupStudentByRoll(val, students);
+    if (matched) {
+      setOutpassForm((prev) => ({
+        ...prev,
+        studentRoll: val,
+        studentName: matched.name || prev.studentName,
+        roomNo: [matched.hostelBlock, matched.hostelRoom].filter(Boolean).join(' / ') || prev.roomNo,
+        blockName: matched.hostelBlock || prev.blockName,
+        guardianContact: matched.phone || prev.guardianContact,
+      }));
+    }
+  };
 
   const handleCreateOutpassSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,6 +352,16 @@ export const HostelOutpassPage: React.FC = () => {
             <form onSubmit={handleCreateOutpassSubmit} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-700 mb-1">Roll Number</label>
+                  <input
+                    type="text"
+                    placeholder="Enter roll number (auto-fills student)"
+                    value={outpassForm.studentRoll}
+                    onChange={(e) => void handleOutpassRollChange(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                  />
+                </div>
+                <div>
                   <label className="block font-bold text-slate-700 mb-1">Student Name *</label>
                   <input
                     type="text"
@@ -327,16 +370,6 @@ export const HostelOutpassPage: React.FC = () => {
                     value={outpassForm.studentName}
                     onChange={(e) => setOutpassForm({ ...outpassForm, studentName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Roll Number</label>
-                  <input
-                    type="text"
-                    placeholder="1041"
-                    value={outpassForm.studentRoll}
-                    onChange={(e) => setOutpassForm({ ...outpassForm, studentRoll: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
                   />
                 </div>
               </div>

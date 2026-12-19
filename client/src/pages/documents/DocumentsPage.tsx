@@ -6,6 +6,7 @@ import { Badge } from '../../components/ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
+import { fetchStudentDirectory, lookupStudentByRoll, type LookupStudent } from '../../utils/studentLookup';
 import {
   FileText,
   Download,
@@ -49,6 +50,7 @@ export const DocumentsPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
+  const [students, setStudents] = useState<LookupStudent[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(true);
 
   const fetchDocuments = async () => {
@@ -73,8 +75,11 @@ export const DocumentsPage: React.FC = () => {
   useEffect(() => {
     if (!isParent) {
       fetchDocuments();
+      if (!isStudent) {
+        void fetchStudentDirectory().then(setStudents);
+      }
     }
-  }, [isParent]);
+  }, [isParent, isStudent]);
 
   // Certificate generation form state
   const [certForm, setCertForm] = useState({
@@ -92,6 +97,30 @@ export const DocumentsPage: React.FC = () => {
     studentRoll: '',
     verifiedBy: 'Examination Board',
   });
+
+  const handleCertRollChange = async (val: string) => {
+    setCertForm((prev) => ({ ...prev, studentRoll: val }));
+    const matched = await lookupStudentByRoll(val, students);
+    if (matched) {
+      setCertForm((prev) => ({
+        ...prev,
+        studentRoll: val,
+        studentName: matched.name || prev.studentName,
+      }));
+    }
+  };
+
+  const handleUploadRollChange = async (val: string) => {
+    setUploadForm((prev) => ({ ...prev, studentRoll: val }));
+    const matched = await lookupStudentByRoll(val, students);
+    if (matched) {
+      setUploadForm((prev) => ({
+        ...prev,
+        studentRoll: val,
+        studentName: matched.name || prev.studentName,
+      }));
+    }
+  };
 
   const [selectedFile, setSelectedFile] = useState<{
     name: string;
@@ -684,24 +713,24 @@ export const DocumentsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Student Full Name</label>
+                  <label className="block font-bold text-slate-700 mb-1">Student Roll Number</label>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. Rahul Sharma"
-                    value={certForm.studentName}
-                    onChange={(e) => setCertForm({ ...certForm, studentName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                    placeholder="Enter roll number (auto-fills student name)"
+                    value={certForm.studentRoll}
+                    onChange={(e) => void handleCertRollChange(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Student Roll Number</label>
+                  <label className="block font-bold text-slate-700 mb-1">Student Full Name</label>
                   <input
                     type="text"
-                    placeholder="e.g. 1042"
-                    value={certForm.studentRoll}
-                    onChange={(e) => setCertForm({ ...certForm, studentRoll: e.target.value })}
+                    required
+                    placeholder="Enter student name"
+                    value={certForm.studentName}
+                    onChange={(e) => setCertForm({ ...certForm, studentName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200"
                   />
                 </div>
@@ -803,24 +832,24 @@ export const DocumentsPage: React.FC = () => {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Student Full Name</label>
+                    <label className="block font-bold text-slate-700 mb-1">Student Roll Number</label>
                     <input
                       type="text"
-                      required
-                      placeholder="e.g. Rahul Sharma"
-                      value={uploadForm.studentName}
-                      onChange={(e) => setUploadForm({ ...uploadForm, studentName: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                      placeholder="Enter roll number"
+                      value={uploadForm.studentRoll}
+                      onChange={(e) => void handleUploadRollChange(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Student Roll Number</label>
+                    <label className="block font-bold text-slate-700 mb-1">Student Full Name</label>
                     <input
                       type="text"
-                      placeholder="e.g. 1042"
-                      value={uploadForm.studentRoll}
-                      onChange={(e) => setUploadForm({ ...uploadForm, studentRoll: e.target.value })}
+                      required
+                      placeholder="Enter student name"
+                      value={uploadForm.studentName}
+                      onChange={(e) => setUploadForm({ ...uploadForm, studentName: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200"
                     />
                   </div>

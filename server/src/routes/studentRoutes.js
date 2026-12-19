@@ -4,6 +4,7 @@ const {
   getMyProfile,
   updateMyProfile,
   getStudentById,
+  getStudentByRollLookup,
   updateStudentById,
   createStudent,
   deleteStudent,
@@ -12,12 +13,23 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 const ADMIN_ROLES = ['INSTITUTION_ADMIN', 'PRINCIPAL'];
-const STAFF_ROLES = [...ADMIN_ROLES, 'TEACHER', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN'];
+const STAFF_ROLES = [
+  ...ADMIN_ROLES,
+  'TEACHER',
+  'ACCOUNTANT',
+  'LIBRARIAN',
+  'WARDEN',
+  'EXAM_CONTROLLER',
+  'NURSE',
+  'RECEPTIONIST',
+  'SECURITY',
+];
 
 router.use(protect);
 
 router.get('/me', getMyProfile);
 router.put('/me', updateMyProfile);
+router.get('/lookup', authorize(...STAFF_ROLES), getStudentByRollLookup);
 
 router.get('/', authorize(...STAFF_ROLES), getStudents);
 router.post('/', authorize(...ADMIN_ROLES), createStudent);

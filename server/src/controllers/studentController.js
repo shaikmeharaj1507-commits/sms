@@ -772,6 +772,45 @@ exports.createStudent = async (req, res, next) => {
   }
 };
 
+exports.getStudentByRollLookup = async (req, res, next) => {
+  try {
+    if (!checkDbConnection(res)) return;
+    const rawRoll = String(req.query.rollNo || req.query.q || '').trim();
+    if (!rawRoll) {
+      return res.status(400).json({ success: false, message: 'Roll number is required.' });
+    }
+
+    const rollRegex = new RegExp(`^${escapeRegex(rawRoll)}$`, 'i');
+    const student = await Student.findOne({
+      $or: [{ rollNo: rollRegex }, { studentId: rollRegex }],
+    }).lean();
+
+    if (!student) {
+      return res.status(404).json({ success: false, message: `No student found for roll number "${rawRoll}".` });
+    }
+
+    const allocation = await HostelAllocation.findOne({
+      studentId: student._id,
+      status: 'Active',
+    })
+      .select('blockName roomNo bedNo')
+      .lean()
+      .catch(() => null);
+
+    res.status(200).json({
+      success: true,
+      student: {
+        ...student,
+        hostelBlock: allocation?.blockName || student.hostelBlock || '',
+        hostelRoom: allocation?.roomNo || student.hostelRoom || '',
+        bedNo: allocation?.bedNo || '',
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.deleteStudent = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;

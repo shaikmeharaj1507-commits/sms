@@ -458,12 +458,19 @@ exports.createIncident = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Book title and student name are required.' });
     }
 
+    const cleanRoll = String(rollNo || '').trim();
+    const matchedStudent = cleanRoll
+      ? await Student.findOne({ $or: [{ rollNo: cleanRoll }, { studentId: cleanRoll }] }).lean()
+      : null;
+
     const issue = await BookIssue.create({
       accessionNo: accessionNo ? accessionNo.trim() : `ACC-${Math.floor(1000 + Math.random() * 9000)}`,
       bookTitle: bookTitle.trim(),
-      studentName: studentName.trim(),
-      studentEmail: studentEmail ? studentEmail.toLowerCase().trim() : 'student@apexacademy.edu',
-      rollNo: rollNo || '1041',
+      studentName: matchedStudent?.name || studentName.trim(),
+      studentEmail: studentEmail ? studentEmail.toLowerCase().trim() : (matchedStudent?.email || ''),
+      rollNo: cleanRoll || matchedStudent?.rollNo || '',
+      gradeClass: matchedStudent?.gradeClass || '',
+      section: matchedStudent?.section || '',
       issueDate: new Date().toISOString().split('T')[0],
       dueDate: new Date().toISOString().split('T')[0],
       status: condition === 'LOST' ? 'LOST' : 'DAMAGED',
