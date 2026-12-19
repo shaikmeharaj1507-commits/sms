@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -619,32 +620,44 @@ export const LandingShowcasePage: React.FC = () => {
               </div>
 
               {/* Animated Billing Cycle Switch */}
-              <div className="inline-flex items-center p-1.5 rounded-full bg-white border border-slate-200 shadow-sm self-start md:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setBillingCycle('MONTHLY')}
-                  className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
-                    billingCycle === 'MONTHLY'
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Monthly Billing
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBillingCycle('YEARLY')}
-                  className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-                    billingCycle === 'YEARLY'
-                      ? 'bg-gradient-to-r from-[#166534] to-[#22C55E] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Yearly Billing
-                  <span className="px-2 py-0.5 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black">
-                    Save 20%
-                  </span>
-                </button>
+              <div className="relative inline-flex items-center p-1.5 rounded-full bg-white border border-slate-200 shadow-sm self-start md:self-auto">
+                {(['MONTHLY', 'YEARLY'] as const).map((cycleOption) => {
+                  const isActiveCycle = billingCycle === cycleOption;
+                  return (
+                    <button
+                      key={cycleOption}
+                      type="button"
+                      onClick={() => setBillingCycle(cycleOption)}
+                      className={`relative px-4 py-2 rounded-full text-xs font-extrabold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                        isActiveCycle ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {isActiveCycle && (
+                        <motion.span
+                          layoutId="billingCyclePill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                          className={`absolute inset-0 rounded-full shadow-sm ${
+                            cycleOption === 'YEARLY'
+                              ? 'bg-gradient-to-r from-[#166534] to-[#22C55E]'
+                              : 'bg-slate-900'
+                          }`}
+                        />
+                      )}
+                      <span className="relative z-10">
+                        {cycleOption === 'MONTHLY' ? 'Monthly Billing' : 'Yearly Billing'}
+                      </span>
+                      {cycleOption === 'YEARLY' && (
+                        <motion.span
+                          animate={{ scale: [1, 1.07, 1] }}
+                          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                          className="relative z-10 px-2 py-0.5 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black"
+                        >
+                          Save 20%
+                        </motion.span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -655,7 +668,7 @@ export const LandingShowcasePage: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {plans.map((plan) => {
+                {plans.map((plan, planIdx) => {
                   const shownPrice = billingCycle === 'YEARLY' ? plan.yearlyPrice : plan.monthlyPrice;
                   const monthlyEquivalent =
                     billingCycle === 'YEARLY' ? Math.round(plan.yearlyPrice / 12) : plan.monthlyPrice;
@@ -673,7 +686,7 @@ export const LandingShowcasePage: React.FC = () => {
                       onClick={() => setSelectedPlanCode(plan.code)}
                       className={`h-full rounded-[1.35rem] bg-white p-6 flex flex-col justify-between gap-5 cursor-pointer transition-all ${
                         !plan.isPopular
-                          ? `border ${isSelected ? 'border-emerald-500 ring-2 ring-emerald-200' : 'border-slate-200'} shadow-md hover:-translate-y-1`
+                          ? `border ${isSelected ? 'border-emerald-500 ring-2 ring-emerald-200' : 'border-slate-200'} shadow-md`
                           : ''
                       }`}
                     >
@@ -701,6 +714,7 @@ export const LandingShowcasePage: React.FC = () => {
                             <AnimatedNumber
                               value={shownPrice}
                               prefix={plan.currencySymbol || '₹'}
+                              pulseOnChange
                               className="text-3xl font-black text-slate-900 tracking-tight"
                             />
                             <span className="text-xs font-bold text-slate-500">
@@ -709,7 +723,7 @@ export const LandingShowcasePage: React.FC = () => {
                           </div>
                           <div className="flex items-center justify-between mt-1.5 text-[11px] font-semibold">
                             <span className="text-slate-500">
-                              Eq. <AnimatedNumber value={monthlyEquivalent} prefix={plan.currencySymbol || '₹'} />/mo
+                              Eq. <AnimatedNumber value={monthlyEquivalent} prefix={plan.currencySymbol || '₹'} pulseOnChange />/mo
                             </span>
                             {billingCycle === 'YEARLY' && savingsPct > 0 && (
                               <span className="text-emerald-700 font-extrabold">Save {savingsPct}% yearly</span>
@@ -745,111 +759,218 @@ export const LandingShowcasePage: React.FC = () => {
                   );
 
                   return plan.isPopular ? (
-                    <div key={plan._id} className="kpi-animated-border kpi-emerald">
+                    <motion.div
+                      key={plan._id}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.35, delay: planIdx * 0.08 }}
+                      whileHover={{ y: -4 }}
+                      className="kpi-animated-border kpi-emerald"
+                    >
                       {cardBody}
-                    </div>
+                    </motion.div>
                   ) : (
-                    <div key={plan._id} className="rounded-[1.35rem]">
+                    <motion.div
+                      key={plan._id}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.35, delay: planIdx * 0.08 }}
+                      whileHover={{ y: -4 }}
+                      className="rounded-[1.35rem]"
+                    >
                       {cardBody}
-                    </div>
+                    </motion.div>
                   );
                 })}
               </div>
             )}
 
             {/* Real-Time Interactive Pricing Calculator Studio */}
-            <div className="kpi-animated-border kpi-blue">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.15 }}
+              className="kpi-animated-border kpi-blue"
+            >
               <div className="bg-white rounded-[1.35rem] p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                      <Calculator className="w-5 h-5" />
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <motion.div
+                        animate={{ rotate: [0, -6, 6, 0] }}
+                        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                        className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center"
+                      >
+                        <Calculator className="w-5 h-5" />
+                      </motion.div>
+                      <div>
+                        <h3 className="text-lg font-black text-slate-900">Real-Time Cost &amp; Savings Calculator</h3>
+                        <p className="text-xs text-slate-500 font-medium">
+                          Adjust student count, campuses &amp; billing cycle to animate instant investment metrics
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-lg font-black text-slate-900">Real-Time Cost &amp; Savings Calculator</h3>
-                      <p className="text-xs text-slate-500 font-medium">
-                        Adjust your student count, campuses, and billing cycle to see live investment metrics
-                      </p>
-                    </div>
+                    <AnimatePresence>
+                      {liveSyncPulse && (
+                        <motion.span
+                          initial={{ opacity: 0, scale: 0.85 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.85 }}
+                          className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold"
+                        >
+                          Updated from Super Admin DB
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
                   </div>
 
-                  {/* Tier Quick Picker */}
+                  {/* Animated Tier Quick Picker */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-2">1. Select Package Tier</label>
-                    <div className="flex flex-wrap gap-2">
-                      {plans.map((p) => (
-                        <button
-                          key={p.code}
-                          type="button"
-                          onClick={() => setSelectedPlanCode(p.code)}
-                          className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                            activePlan?.code === p.code
-                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                          }`}
-                        >
-                          {p.name}
-                        </button>
-                      ))}
+                    <div className="inline-flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-slate-100/80 border border-slate-200/70">
+                      {plans.map((p) => {
+                        const isPicked = activePlan?.code === p.code;
+                        return (
+                          <button
+                            key={p.code}
+                            type="button"
+                            onClick={() => setSelectedPlanCode(p.code)}
+                            className={`relative px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                              isPicked ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {isPicked && (
+                              <motion.span
+                                layoutId="calcTierPill"
+                                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                                className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#166534] to-[#22C55E] shadow-xs"
+                              />
+                            )}
+                            <span className="relative z-10">{p.name}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {/* Student Slider */}
-                  <div className="space-y-2">
+                  {/* Student Slider with Animated Fill Track & Quick Presets */}
+                  <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span className="text-slate-700">2. Enrolled Students per Campus</span>
-                      <span className="font-mono text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                      <motion.span
+                        key={calcStudents}
+                        initial={{ scale: 1.08 }}
+                        animate={{ scale: 1 }}
+                        transition={{ duration: 0.18 }}
+                        className="font-mono text-emerald-800 bg-emerald-100/90 border border-emerald-200 px-3 py-0.5 rounded-full"
+                      >
                         {calcStudents.toLocaleString('en-IN')} Students
-                      </span>
+                      </motion.span>
                     </div>
-                    <input
-                      type="range"
-                      min={100}
-                      max={6000}
-                      step={50}
-                      value={calcStudents}
-                      onChange={(e) => setCalcStudents(Number(e.target.value))}
-                      className="w-full accent-emerald-600 cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] font-semibold text-slate-400">
-                      <span>100 Students</span>
+
+                    <div className="relative pt-1 pb-1">
+                      <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <motion.div
+                          animate={{ width: `${Math.min(100, Math.max(0, ((calcStudents - 100) / (6000 - 100)) * 100))}%` }}
+                          transition={{ type: 'spring', stiffness: 280, damping: 30 }}
+                          className="h-full rounded-full bg-gradient-to-r from-[#166534] via-[#22C55E] to-[#3B82F6]"
+                        />
+                      </div>
+                      <input
+                        type="range"
+                        min={100}
+                        max={6000}
+                        step={50}
+                        value={calcStudents}
+                        onChange={(e) => setCalcStudents(Number(e.target.value))}
+                        className="absolute inset-0 w-full opacity-0 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500">
+                      <div className="flex flex-wrap gap-1.5">
+                        {[150, 300, 600, 1200, 3000, 5000].map((preset) => (
+                          <motion.button
+                            key={preset}
+                            type="button"
+                            whileTap={{ scale: 0.93 }}
+                            onClick={() => setCalcStudents(preset)}
+                            className={`px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
+                              calcStudents === preset
+                                ? 'bg-slate-900 text-white border-slate-900 font-bold'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {preset.toLocaleString('en-IN')}
+                          </motion.button>
+                        ))}
+                      </div>
                       <span>
-                        Included: {activePlan?.includedStudents || 300} • Extra: {calcResult.extraStudents}
+                        Included: {activePlan?.includedStudents || 300} • Extra:{' '}
+                        <strong className={calcResult.extraStudents > 0 ? 'text-amber-600' : 'text-emerald-700'}>
+                          {calcResult.extraStudents}
+                        </strong>
                       </span>
-                      <span>6,000 Students</span>
                     </div>
                   </div>
 
-                  {/* Campuses Stepper */}
+                  {/* Animated Campuses Stepper */}
                   <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                     <div>
                       <p className="text-xs font-bold text-slate-700">3. Number of Schools / Campuses</p>
                       <p className="text-[11px] text-slate-500">Each school receives isolated data &amp; custom receipt logo</p>
                     </div>
-                    <div className="inline-flex items-center gap-3 bg-slate-100 px-3 py-1.5 rounded-full">
-                      <button
+                    <div className="inline-flex items-center gap-3 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200/70">
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.88 }}
                         onClick={() => setCalcCampuses((c) => Math.max(1, c - 1))}
                         className="w-7 h-7 rounded-full bg-white font-black text-slate-800 shadow-2xs hover:bg-slate-50 cursor-pointer"
                       >
                         -
-                      </button>
-                      <span className="text-sm font-black w-8 text-center">{calcCampuses}</span>
-                      <button
+                      </motion.button>
+                      <div className="w-8 text-center overflow-hidden">
+                        <AnimatePresence mode="popLayout">
+                          <motion.span
+                            key={calcCampuses}
+                            initial={{ y: 10, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            exit={{ y: -10, opacity: 0 }}
+                            transition={{ duration: 0.16 }}
+                            className="inline-block text-sm font-black"
+                          >
+                            {calcCampuses}
+                          </motion.span>
+                        </AnimatePresence>
+                      </div>
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.88 }}
                         onClick={() => setCalcCampuses((c) => Math.min(25, c + 1))}
                         className="w-7 h-7 rounded-full bg-white font-black text-slate-800 shadow-2xs hover:bg-slate-50 cursor-pointer"
                       >
                         +
-                      </button>
+                      </motion.button>
                     </div>
                   </div>
                 </div>
 
                 {/* Live Animated Calculation Output Card */}
-                <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white p-6 space-y-5 shadow-xl">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                <motion.div
+                  layout
+                  className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white p-6 space-y-5 shadow-xl relative overflow-hidden"
+                >
+                  <motion.div
+                    key={`${activePlan?.code}-${billingCycle}-${calcStudents}-${calcCampuses}`}
+                    initial={{ opacity: 0.25 }}
+                    animate={{ opacity: 0 }}
+                    transition={{ duration: 0.45 }}
+                    className="absolute inset-0 bg-emerald-400/20 pointer-events-none"
+                  />
+
+                  <div className="relative z-10 flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                       Live Calculated Quote
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold">
@@ -857,49 +978,96 @@ export const LandingShowcasePage: React.FC = () => {
                     </span>
                   </div>
 
-                  <div>
-                    <p className="text-xs text-slate-300 font-semibold">Total {billingCycle === 'YEARLY' ? 'Annual' : 'Monthly'} Payable</p>
+                  <div className="relative z-10">
+                    <p className="text-xs text-slate-300 font-semibold">
+                      Total {billingCycle === 'YEARLY' ? 'Annual' : 'Monthly'} Payable
+                    </p>
                     <div className="flex items-baseline gap-1.5 mt-1">
                       <AnimatedNumber
                         value={calcResult.payable}
                         prefix={currency}
+                        pulseOnChange
                         className="text-4xl font-black tracking-tight text-white"
                       />
                       <span className="text-xs text-slate-300">/{billingCycle === 'YEARLY' ? 'yr' : 'mo'}</span>
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 pt-3 border-t border-white/10 text-xs">
+                  {/* Real-Time Animated Cost Breakdown Bar */}
+                  <div className="relative z-10 space-y-1.5">
+                    {(() => {
+                      const totalSafe = Math.max(1, calcResult.payable);
+                      const basePct = Math.round((calcResult.base / totalSafe) * 100);
+                      const overagePct = Math.max(0, 100 - basePct);
+                      return (
+                        <>
+                          <div className="flex justify-between text-[10px] font-bold text-slate-300">
+                            <span>Base ({basePct}%)</span>
+                            <span>Extra Student Capacity ({overagePct}%)</span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden flex">
+                            <motion.div
+                              animate={{ width: `${basePct}%` }}
+                              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                              className="h-full bg-emerald-400"
+                            />
+                            <motion.div
+                              animate={{ width: `${overagePct}%` }}
+                              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                              className="h-full bg-amber-400"
+                            />
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="relative z-10 space-y-2.5 pt-3 border-t border-white/10 text-xs">
                     <div className="flex justify-between">
                       <span className="text-slate-300">Base Package ({calcCampuses} campus):</span>
-                      <AnimatedNumber value={calcResult.base} prefix={currency} className="font-bold" />
+                      <AnimatedNumber value={calcResult.base} prefix={currency} pulseOnChange className="font-bold" />
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-300">Extra Student Capacity ({calcResult.extraStudents}):</span>
-                      <AnimatedNumber value={calcResult.overage} prefix={currency} className="font-bold" />
+                      <AnimatedNumber value={calcResult.overage} prefix={currency} pulseOnChange className="font-bold" />
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-300">Effective Cost / Student / Mo:</span>
-                      <AnimatedNumber value={calcResult.perStudentMo} prefix={currency} decimals={2} className="font-bold text-emerald-300" />
+                      <AnimatedNumber
+                        value={calcResult.perStudentMo}
+                        prefix={currency}
+                        decimals={2}
+                        pulseOnChange
+                        className="font-bold text-emerald-300"
+                      />
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between items-center pt-1">
                       <span className="text-slate-300">Annual Savings on Yearly Plan:</span>
-                      <AnimatedNumber value={calcResult.annualSavings} prefix={currency} className="font-extrabold text-amber-300" />
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/30">
+                        <AnimatedNumber
+                          value={calcResult.annualSavings}
+                          prefix={currency}
+                          pulseOnChange
+                          className="font-extrabold text-amber-300"
+                        />
+                      </span>
                     </div>
                   </div>
 
-                  <PillButton
-                    variant="green"
-                    size="md"
-                    className="w-full"
-                    onClick={() => activePlan && handleSelectPlanForSignup(activePlan)}
-                    icon={<ArrowRight className="w-4 h-4" />}
-                  >
-                    Register School with {activePlan?.name || 'Selected'} Plan
-                  </PillButton>
-                </div>
+                  <div className="relative z-10">
+                    <PillButton
+                      variant="green"
+                      size="md"
+                      className="w-full"
+                      onClick={() => activePlan && handleSelectPlanForSignup(activePlan)}
+                      icon={<ArrowRight className="w-4 h-4" />}
+                    >
+                      Register School with {activePlan?.name || 'Selected'} Plan
+                    </PillButton>
+                  </div>
+                </motion.div>
               </div>
-            </div>
+            </motion.div>
           </div>
         )}
 

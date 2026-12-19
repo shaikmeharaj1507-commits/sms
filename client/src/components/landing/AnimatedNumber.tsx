@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 
 interface AnimatedNumberProps {
   value: number;
@@ -7,23 +8,30 @@ interface AnimatedNumberProps {
   suffix?: string;
   decimals?: number;
   className?: string;
+  pulseOnChange?: boolean;
 }
 
 export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   value,
-  duration = 450,
+  duration = 480,
   prefix = '',
   suffix = '',
   decimals = 0,
   className = '',
+  pulseOnChange = false,
 }) => {
   const [displayValue, setDisplayValue] = useState<number>(value);
+  const [popKey, setPopKey] = useState<number>(0);
   const currentRef = useRef<number>(value);
 
   useEffect(() => {
     const startVal = currentRef.current;
     const endVal = Number.isFinite(value) ? value : 0;
     if (startVal === endVal) return;
+
+    if (pulseOnChange) {
+      setPopKey((k) => k + 1);
+    }
 
     let rafId = 0;
     const startTime = performance.now();
@@ -45,7 +53,7 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [value, duration]);
+  }, [value, duration, pulseOnChange]);
 
   const formatted =
     decimals > 0
@@ -55,11 +63,27 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
         })
       : Math.round(displayValue).toLocaleString('en-IN');
 
+  if (!pulseOnChange) {
+    return (
+      <span className={`tabular-nums ${className}`}>
+        {prefix}
+        {formatted}
+        {suffix}
+      </span>
+    );
+  }
+
   return (
-    <span className={className}>
+    <motion.span
+      key={popKey}
+      initial={{ scale: 1.045 }}
+      animate={{ scale: 1 }}
+      transition={{ duration: 0.25, ease: 'easeOut' }}
+      className={`inline-block tabular-nums ${className}`}
+    >
       {prefix}
       {formatted}
       {suffix}
-    </span>
+    </motion.span>
   );
 };
