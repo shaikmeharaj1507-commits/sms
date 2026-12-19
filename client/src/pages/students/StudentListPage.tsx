@@ -328,6 +328,10 @@ export const StudentListPage: React.FC = () => {
   };
 
   const showingClassPicker = viewMode === 'CLASSES' && !selectedClass;
+  const registerRoute =
+    viewMode === 'CLASSES' && selectedClass
+      ? `/students/register?class=${encodeURIComponent(selectedClass)}${selectedSection !== 'ALL' ? `&section=${encodeURIComponent(selectedSection)}` : ''}`
+      : '/students/register';
 
   return (
     <div className="space-y-6">
@@ -409,8 +413,8 @@ export const StudentListPage: React.FC = () => {
               Limit Reached ({currentTotal}/{effectiveLimit}) • Request Extension
             </PillButton>
           ) : isAdmin ? (
-            <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => navigate('/students/register')}>
-              Register New Student
+            <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => navigate(registerRoute)}>
+              {viewMode === 'CLASSES' && selectedClass ? `Register Student (${selectedClass})` : 'Register New Student'}
             </PillButton>
           ) : null}
         </div>
@@ -572,9 +576,9 @@ export const StudentListPage: React.FC = () => {
                     variant="green"
                     size="sm"
                     icon={<Plus className="w-4 h-4" />}
-                    onClick={() => navigate('/students/register')}
+                    onClick={() => navigate(registerRoute)}
                   >
-                    Register Student
+                    {selectedClass ? `Register Student in ${selectedClass}` : 'Register Student'}
                   </PillButton>
                 )}
               </div>
