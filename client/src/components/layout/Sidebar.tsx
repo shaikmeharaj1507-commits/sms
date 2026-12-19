@@ -326,8 +326,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Front Desk & Reception', path: '/dashboard/reception', icon: LayoutDashboard },
     { label: 'Visitor Check-In & Pass', path: '/dashboard/reception?section=visitors', icon: UserCheck },
     { label: 'Walk-In Inquiry Leads', path: '/dashboard/reception?section=inquiries', icon: UserPlus },
-    { label: 'Admissions', path: '/admissions/applications', icon: Users },
-    { label: 'PTM Scheduler', path: '/ptm', icon: CalendarCheck },
   ];
 
   const nurseNavItems = [

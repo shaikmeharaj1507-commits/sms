@@ -92,19 +92,29 @@ export const ReceptionistDashboard: React.FC = () => {
     }
   }, []);
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawSection = searchParams.get('section');
+  const activeSection: 'overview' | 'visitors' | 'inquiries' =
+    rawSection === 'visitors' || rawSection === 'inquiries' ? rawSection : 'overview';
+
+  const goToSection = useCallback(
+    (sec: 'overview' | 'visitors' | 'inquiries') => {
+      if (sec === 'overview') {
+        setSearchParams({});
+      } else {
+        setSearchParams({ section: sec });
+      }
+    },
+    [setSearchParams]
+  );
 
   useEffect(() => {
     void fetchOverview();
   }, [fetchOverview]);
 
   useEffect(() => {
-    const section = searchParams.get('section');
-    if (section) {
-      const el = document.getElementById(`section-${section}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [searchParams]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeSection]);
 
   useRealtimeSync(['visitor_updated', 'admission_updated'], () => {
     void fetchOverview();
@@ -233,17 +243,85 @@ export const ReceptionistDashboard: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard title="On-Campus Visitors" value={loading ? '...' : String(data.stats.checkedInVisitors)} icon={<Users className="w-5 h-5" />} badgeText="Checked In" colorScheme="green" />
-        <StatCard title="Today Visitor Passes" value={loading ? '...' : String(data.stats.todayVisitors)} icon={<UserCheck className="w-5 h-5" />} badgeText="Today" colorScheme="blue" />
-        <StatCard title="Open Inquiries" value={loading ? '...' : String(data.stats.openInquiries)} icon={<Clock className="w-5 h-5" />} badgeText="Follow-up" colorScheme="amber" />
-        <StatCard title="Converted Admissions" value={loading ? '...' : String(data.stats.convertedInquiries)} icon={<UserPlus className="w-5 h-5" />} badgeText={`${data.stats.pendingAdmissionsCount} Pending`} colorScheme="indigo" />
+      {/* Page switcher synced with sidebar ?section=... */}
+      <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl p-2 text-xs">
+        {[
+          { key: 'overview' as const, label: 'Front Desk & Reception' },
+          { key: 'visitors' as const, label: 'Visitor Check-In & Pass' },
+          { key: 'inquiries' as const, label: 'Walk-In Inquiry Leads' },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => goToSection(tab.key)}
+            className={`px-3.5 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+              activeSection === tab.key
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 space-y-6">
-          {/* Card 1: Visitor Check-In & Pass */}
-          <div id="section-visitors">
+      {activeSection === 'overview' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div onClick={() => goToSection('visitors')} className="cursor-pointer">
+              <StatCard title="On-Campus Visitors" value={loading ? '...' : String(data.stats.checkedInVisitors)} icon={<Users className="w-5 h-5" />} badgeText="Checked In" colorScheme="green" />
+            </div>
+            <div onClick={() => goToSection('visitors')} className="cursor-pointer">
+              <StatCard title="Today Visitor Passes" value={loading ? '...' : String(data.stats.todayVisitors)} icon={<UserCheck className="w-5 h-5" />} badgeText="Today" colorScheme="blue" />
+            </div>
+            <div onClick={() => goToSection('inquiries')} className="cursor-pointer">
+              <StatCard title="Open Inquiries" value={loading ? '...' : String(data.stats.openInquiries)} icon={<Clock className="w-5 h-5" />} badgeText="Follow-up" colorScheme="amber" />
+            </div>
+            <div onClick={() => goToSection('inquiries')} className="cursor-pointer">
+              <StatCard title="Converted Admissions" value={loading ? '...' : String(data.stats.convertedInquiries)} icon={<UserPlus className="w-5 h-5" />} badgeText={`${data.stats.pendingAdmissionsCount} Pending`} colorScheme="indigo" />
+            </div>
+          </div>
+
+          <ElevatedCard
+            title="Reception Desk Modules"
+            subtitle="Choose any page below or from the sidebar to open its dedicated view"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2 text-xs">
+              <button
+                type="button"
+                onClick={() => goToSection('visitors')}
+                className="text-left p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-300 transition-colors cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-slate-900 text-sm">Visitor Check-In &amp; Pass</span>
+                  <UserCheck className="w-4 h-4 text-emerald-600" />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Issue visitor gate passes, track on-campus visitors &amp; check-out logs ({(data.visitors || []).length} visitor records).
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => goToSection('inquiries')}
+                className="text-left p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/60 hover:border-blue-300 transition-colors cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-slate-900 text-sm">Walk-In Inquiry Leads</span>
+                  <UserPlus className="w-4 h-4 text-blue-600" />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Capture prospective student/parent leads, follow-ups &amp; convert into admissions ({(data.inquiries || []).length} inquiry leads).
+                </p>
+              </button>
+            </div>
+          </ElevatedCard>
+        </div>
+      )}
+
+      {activeSection === 'visitors' && (
+        <div id="section-visitors" className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5">
           <ElevatedCard title="Issue Visitor Check-In Pass" subtitle="Syncs live to Gate Security &amp; Administration">
             {visitorError && (
               <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
@@ -312,8 +390,54 @@ export const ReceptionistDashboard: React.FC = () => {
           </ElevatedCard>
           </div>
 
-          {/* Card 2: Walk-In Admission Inquiry */}
-          <div id="section-inquiries">
+          <div className="lg:col-span-7">
+          <ElevatedCard title="Active &amp; Recent Campus Visitors" subtitle="Live front-desk badge log">
+            {data.visitors.length === 0 ? (
+              <p className="text-xs text-slate-500 py-8 text-center">No visitors logged yet today.</p>
+            ) : (
+              <div className="space-y-2.5 text-xs mt-2">
+                {data.visitors.map((v: any) => (
+                  <div key={v._id} className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-black text-slate-900">
+                        {v.visitorName} <span className="font-mono text-emerald-700">[{v.badgeNumber}]</span>
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Meeting: {v.personToMeetName} • {String(v.purpose || 'VISIT').replace('_', ' ')} • {v.phone}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={v.status === 'CHECKED_IN' ? 'green' : 'blue'}>{v.status}</Badge>
+                      <button
+                        type="button"
+                        onClick={() => setGeneratedPass(v)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold cursor-pointer"
+                      >
+                        <BadgeCheck className="w-3 h-3" /> View Pass
+                      </button>
+                      {v.status === 'CHECKED_IN' && (
+                        <button
+                          type="button"
+                          disabled={actionId === v._id}
+                          onClick={() => void handleCheckOutVisitor(v._id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          <LogOut className="w-3 h-3" /> Check Out
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ElevatedCard>
+          </div>
+        </div>
+      )}
+
+      {activeSection === 'inquiries' && (
+        <div id="section-inquiries" className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5">
           <ElevatedCard title="Log Walk-In Admission Inquiry" subtitle="Convert qualified leads directly into Admissions">
             {inquiryError && (
               <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
@@ -394,50 +518,8 @@ export const ReceptionistDashboard: React.FC = () => {
             </form>
           </ElevatedCard>
           </div>
-        </div>
 
-        <div className="lg:col-span-7 space-y-6">
-          <ElevatedCard title="Active &amp; Recent Campus Visitors" subtitle="Live front-desk badge log">
-            {data.visitors.length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 text-center">No visitors logged yet today.</p>
-            ) : (
-              <div className="space-y-2.5 text-xs mt-2">
-                {data.visitors.map((v: any) => (
-                  <div key={v._id} className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="font-black text-slate-900">
-                        {v.visitorName} <span className="font-mono text-emerald-700">[{v.badgeNumber}]</span>
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        Meeting: {v.personToMeetName} • {String(v.purpose || 'VISIT').replace('_', ' ')} • {v.phone}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={v.status === 'CHECKED_IN' ? 'green' : 'blue'}>{v.status}</Badge>
-                      <button
-                        type="button"
-                        onClick={() => setGeneratedPass(v)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold cursor-pointer"
-                      >
-                        <BadgeCheck className="w-3 h-3" /> View Pass
-                      </button>
-                      {v.status === 'CHECKED_IN' && (
-                        <button
-                          type="button"
-                          disabled={actionId === v._id}
-                          onClick={() => void handleCheckOutVisitor(v._id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer disabled:opacity-50"
-                        >
-                          <LogOut className="w-3 h-3" /> Check Out
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </ElevatedCard>
-
+          <div className="lg:col-span-7">
           <ElevatedCard title="Walk-In Admission Inquiries" subtitle="1-click conversion pushes straight into Admissions workflow">
             {data.inquiries.length === 0 ? (
               <p className="text-xs text-slate-500 py-6 text-center">No admission inquiries logged yet.</p>
@@ -471,8 +553,9 @@ export const ReceptionistDashboard: React.FC = () => {
               </div>
             )}
           </ElevatedCard>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Generated Visitor Gate Pass Modal */}
       {generatedPass && (
