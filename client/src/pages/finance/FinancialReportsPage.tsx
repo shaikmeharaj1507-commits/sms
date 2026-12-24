@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { jsPDF } from 'jspdf';
+import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { StatCard } from '../../components/ui/StatCard';
 import { PillButton } from '../../components/ui/PillButton';
@@ -96,55 +97,54 @@ export const FinancialReportsPage: React.FC = () => {
 
   const handleDownloadStatementPdf = () => {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const ensureSpace = (needed: number, curY: number) => {
-      if (curY + needed > 272) {
-        pdf.addPage();
-        return 20;
-      }
-      return curY;
+    const branding = getActiveInstitutionBranding();
+
+    const drawBanner = () => {
+      pdf.setFillColor(5, 150, 105);
+      pdf.rect(0, 0, 210, 28, 'F');
+      const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 14, 5, 18, 18);
+      const titleX = hasLogo ? 36 : 15;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(14.5);
+      pdf.setTextColor(255, 255, 255);
+      pdf.text(String(branding.name || institutionName).toUpperCase(), titleX, 12, { maxWidth: 112 });
+      pdf.setFontSize(9.5);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text('OFFICIAL FINANCIAL SUMMARY & ACCOUNTS STATEMENT (MIS)', titleX, 20, { maxWidth: 118 });
+      pdf.text(`Session: ${academicYear}`, 195, 12, { align: 'right' });
+      pdf.text(`Date: ${new Date().toLocaleDateString('en-IN')}`, 195, 20, { align: 'right' });
+      return 34;
     };
 
-    // Executive Banner Header
-    const branding = getActiveInstitutionBranding();
-    pdf.setFillColor(5, 150, 105);
-    pdf.rect(0, 0, 210, 28, 'F');
-    const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 14, 5, 18, 18);
-    const titleX = hasLogo ? 36 : 15;
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(15);
-    pdf.setTextColor(255, 255, 255);
-    pdf.text(String(branding.name || institutionName).toUpperCase(), titleX, 12);
-    pdf.setFontSize(10);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text('OFFICIAL FINANCIAL SUMMARY & ACCOUNTS STATEMENT (MIS)', titleX, 20);
-    pdf.text(`Session: ${academicYear}`, 195, 12, { align: 'right' });
-    pdf.text(`Date: ${new Date().toLocaleDateString('en-IN')}`, 195, 20, { align: 'right' });
+    let y = drawBanner();
 
     // Executive Snapshot Strip
     pdf.setFillColor(241, 245, 249);
-    pdf.roundedRect(15, 34, 180, 14, 2, 2, 'F');
+    pdf.setDrawColor(226, 232, 240);
+    pdf.roundedRect(15, y, 180, 14, 2, 2, 'FD');
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(8.5);
+    pdf.setFontSize(8.2);
     pdf.setTextColor(51, 65, 85);
-    pdf.text(`Synced Ledger Source: Accountant Desk (${summary.totalPaymentsCount || 0} Receipts | ${summary.totalExpensesCount || 0} Vouchers | ${summary.activeFeeStructures || 0} Fee Structures)`, 20, 40);
+    pdf.text(
+      `Synced Ledger Source: Accountant Desk (${summary.totalPaymentsCount || 0} Receipts | ${summary.totalExpensesCount || 0} Vouchers | ${summary.activeFeeStructures || 0} Fee Structures)`,
+      20,
+      y + 5.5,
+      { maxWidth: 170 }
+    );
     pdf.setFont('helvetica', 'normal');
-    pdf.text(`Active Scholarship Schemes: ${summary.totalScholarships || 0}  |  Total Invoices Tracked: ${reportData?.totalInvoices || 0}  |  Currency: INR (Rs.)`, 20, 45);
+    pdf.text(
+      `Active Scholarship Schemes: ${summary.totalScholarships || 0}  |  Total Invoices Tracked: ${reportData?.totalInvoices || 0}  |  Currency: INR (Rs.)`,
+      20,
+      y + 11,
+      { maxWidth: 170 }
+    );
 
     // 1. Key Financial Position Table
-    let y = 58;
+    y += 22;
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(11);
     pdf.setTextColor(15, 23, 42);
     pdf.text('1. Executive Financial Position', 15, y);
-    y += 5;
-
-    pdf.setFillColor(15, 23, 42);
-    pdf.rect(15, y, 180, 8, 'F');
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFontSize(9);
-    pdf.text('Account Head / Metric', 19, y + 5.5);
-    pdf.text('Amount / Value (INR)', 191, y + 5.5, { align: 'right' });
-    y += 8;
 
     const kpiRows = [
       ['Gross Fee Collections (Completed Receipts)', `Rs. ${(summary.totalIncome || 0).toLocaleString('en-IN')}`],
@@ -154,116 +154,104 @@ export const FinancialReportsPage: React.FC = () => {
       ['Operating Margin', `${summary.operatingMargin || 0}%`],
     ];
 
-    kpiRows.forEach(([label, val], i) => {
-      pdf.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 250 : 255, i % 2 === 0 ? 252 : 255);
-      pdf.rect(15, y, 180, 8, 'F');
-      pdf.setDrawColor(226, 232, 240);
-      pdf.rect(15, y, 180, 8, 'S');
-      pdf.setFont('helvetica', i >= 3 ? 'bold' : 'normal');
-      pdf.setTextColor(30, 41, 59);
-      pdf.text(label, 19, y + 5.5);
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(val, 191, y + 5.5, { align: 'right' });
-      y += 8;
+    y = drawPdfTable(pdf, {
+      startY: y + 3,
+      marginX: 15,
+      tableWidth: 180,
+      columns: [
+        { header: 'Account Head / Metric', width: 120, align: 'left', bold: true },
+        { header: 'Amount / Value (INR)', width: 60, align: 'right', bold: true },
+      ],
+      rows: kpiRows,
+      headerFillColor: [15, 23, 42],
+      zebraFillColor: [248, 250, 252],
+      bottomMargin: 24,
+      onNewPage: () => drawBanner(),
     });
 
     // 2. Monthly Reconciliation Statement
-    y = ensureSpace(36, y + 10);
+    if (y + 36 > 268) {
+      pdf.addPage();
+      y = drawBanner();
+    } else {
+      y += 10;
+    }
+
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(11);
     pdf.setTextColor(15, 23, 42);
     pdf.text('2. Monthly Income & Expenditure Reconciliation', 15, y);
-    y += 5;
 
-    pdf.setFillColor(16, 185, 129);
-    pdf.rect(15, y, 180, 8, 'F');
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFontSize(8.5);
-    pdf.text('Fiscal Period', 19, y + 5.5);
-    pdf.text('Collections (Rs.)', 95, y + 5.5, { align: 'right' });
-    pdf.text('Expenses (Rs.)', 140, y + 5.5, { align: 'right' });
-    pdf.text('Net Surplus (Rs.)', 191, y + 5.5, { align: 'right' });
-    y += 8;
-
-    if (monthly.length === 0) {
-      pdf.setTextColor(100, 116, 139);
-      pdf.rect(15, y, 180, 8, 'S');
-      pdf.text('No monthly ledger entries recorded yet.', 19, y + 5.5);
-      y += 8;
-    } else {
-      monthly.forEach((m: any, i: number) => {
-        y = ensureSpace(10, y);
-        pdf.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 250 : 255, i % 2 === 0 ? 252 : 255);
-        pdf.rect(15, y, 180, 7.5, 'F');
-        pdf.setDrawColor(226, 232, 240);
-        pdf.rect(15, y, 180, 7.5, 'S');
-        pdf.setFont('helvetica', 'bold');
-        pdf.setTextColor(30, 41, 59);
-        pdf.text(String(m.month || ''), 19, y + 5);
-        pdf.setFont('helvetica', 'normal');
-        pdf.text(`Rs. ${(m.income || 0).toLocaleString('en-IN')}`, 95, y + 5, { align: 'right' });
-        pdf.text(`Rs. ${(m.expenses || 0).toLocaleString('en-IN')}`, 140, y + 5, { align: 'right' });
-        pdf.setFont('helvetica', 'bold');
-        pdf.text(`Rs. ${(m.net || 0).toLocaleString('en-IN')}`, 191, y + 5, { align: 'right' });
-        y += 7.5;
-      });
-    }
+    y = drawPdfTable(pdf, {
+      startY: y + 3,
+      marginX: 15,
+      tableWidth: 180,
+      columns: [
+        { header: 'Fiscal Period', width: 54, align: 'left', bold: true },
+        { header: 'Collections (Rs.)', width: 42, align: 'right' },
+        { header: 'Expenses (Rs.)', width: 42, align: 'right' },
+        { header: 'Net Surplus (Rs.)', width: 42, align: 'right', bold: true },
+      ],
+      rows: monthly.map((m: any) => [
+        String(m.month || '—'),
+        `Rs. ${(m.income || 0).toLocaleString('en-IN')}`,
+        `Rs. ${(m.expenses || 0).toLocaleString('en-IN')}`,
+        `Rs. ${(m.net || 0).toLocaleString('en-IN')}`,
+      ]),
+      headerFillColor: [16, 185, 129],
+      emptyMessage: 'No monthly ledger entries recorded yet.',
+      bottomMargin: 24,
+      onNewPage: () => drawBanner(),
+    });
 
     // 3. Expenditure Category Breakdown
     const catEntries = Object.entries(categories);
-    y = ensureSpace(30, y + 10);
+    if (y + 34 > 268) {
+      pdf.addPage();
+      y = drawBanner();
+    } else {
+      y += 10;
+    }
+
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(11);
     pdf.setTextColor(15, 23, 42);
     pdf.text('3. Expenditure Breakdown by Operational Head', 15, y);
-    y += 5;
 
-    if (catEntries.length === 0) {
-      pdf.setFontSize(8.5);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(100, 116, 139);
-      pdf.text('No categorized expense vouchers recorded.', 15, y + 4);
-      y += 10;
-    } else {
-      pdf.setFillColor(51, 65, 85);
-      pdf.rect(15, y, 180, 7.5, 'F');
-      pdf.setTextColor(255, 255, 255);
-      pdf.setFontSize(8.5);
-      pdf.text('Expense Category', 19, y + 5);
-      pdf.text('Total Outflow (INR)', 191, y + 5, { align: 'right' });
-      y += 7.5;
+    y = drawPdfTable(pdf, {
+      startY: y + 3,
+      marginX: 15,
+      tableWidth: 180,
+      columns: [
+        { header: 'Expense Category', width: 120, align: 'left' },
+        { header: 'Total Outflow (INR)', width: 60, align: 'right', bold: true },
+      ],
+      rows: catEntries.map(([cat, amt]) => [
+        String(cat),
+        `Rs. ${Number(amt || 0).toLocaleString('en-IN')}`,
+      ]),
+      headerFillColor: [51, 65, 85],
+      emptyMessage: 'No categorized expense vouchers recorded.',
+      bottomMargin: 26,
+      onNewPage: () => drawBanner(),
+    });
 
-      catEntries.forEach(([cat, amt], i) => {
-        y = ensureSpace(10, y);
-        pdf.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 250 : 255, i % 2 === 0 ? 252 : 255);
-        pdf.rect(15, y, 180, 7.5, 'F');
-        pdf.setDrawColor(226, 232, 240);
-        pdf.rect(15, y, 180, 7.5, 'S');
-        pdf.setFont('helvetica', 'normal');
-        pdf.setTextColor(30, 41, 59);
-        pdf.text(String(cat), 19, y + 5);
-        pdf.setFont('helvetica', 'bold');
-        pdf.text(`Rs. ${Number(amt || 0).toLocaleString('en-IN')}`, 191, y + 5, { align: 'right' });
-        y += 7.5;
-      });
+    // Signatures
+    if (y + 26 > 274) {
+      pdf.addPage();
+      y = drawBanner();
     }
-
-    // Signature & Footer
-    y = ensureSpace(28, y + 14);
+    const sigY = y + 14;
     pdf.setDrawColor(148, 163, 184);
-    pdf.line(15, y + 10, 75, y + 10);
-    pdf.line(135, y + 10, 195, y + 10);
+    pdf.line(15, sigY, 75, sigY);
+    pdf.line(135, sigY, 195, sigY);
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(8);
     pdf.setTextColor(71, 85, 105);
-    pdf.text('Accounts Officer / Accountant', 15, y + 15);
-    pdf.text('Principal / Authorized Signatory', 195, y + 15, { align: 'right' });
+    pdf.text('Accounts Officer / Accountant', 15, sigY + 5);
+    pdf.text('Principal / Authorized Signatory', 195, sigY + 5, { align: 'right' });
 
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(7.5);
-    pdf.setTextColor(148, 163, 184);
-    pdf.text(`Generated via Edu Sync AI Financial MIS • Live Synchronized Data • ${new Date().toISOString()}`, 105, 287, { align: 'center' });
-
+    stampPdfFooters(pdf, `${branding.name || institutionName} - Financial MIS Statement`, 15);
     pdf.save(`Financial_Statement_${new Date().toISOString().split('T')[0]}.pdf`);
     showToast('Downloaded updated executive PDF financial statement!');
   };

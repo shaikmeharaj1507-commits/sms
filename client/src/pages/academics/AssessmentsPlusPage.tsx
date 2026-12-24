@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { jsPDF } from 'jspdf';
+import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
 import { Award, CheckCircle2, Clock, FileDown, Play, Plus, Send } from 'lucide-react';
 import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
@@ -124,68 +125,114 @@ export const AssessmentsPlusPage: React.FC = () => {
 
   const downloadPdf = () => {
     if (!reportCard) return;
-    const doc = new jsPDF();
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const { institution: inst, student, attendance, examResults, quizAttempts } = reportCard;
 
     doc.setFillColor(6, 78, 59);
-    doc.rect(0, 0, 210, 34, 'F');
+    doc.rect(0, 0, 210, 32, 'F');
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(17);
-    doc.text(inst.name || 'Edu Sync Institution', 14, 15);
-    doc.setFontSize(9);
-    doc.text(`${inst.address || ''}  |  Academic Year: ${inst.academicYear || '2026-2027'}`, 14, 23);
-    doc.text(`Official Progress Report Card  •  Code: ${inst.code || ''}`, 14, 29);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text(inst.name || 'Edu Sync Institution', 14, 14, { maxWidth: 182 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.text(`${inst.address || ''}  |  Academic Year: ${inst.academicYear || '2026-2027'}`, 14, 21, { maxWidth: 182 });
+    doc.text(`Official Progress Report Card  |  Code: ${inst.code || '—'}`, 14, 27);
 
+    // Student Profile Card
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(14, 38, 182, 22, 2, 2, 'FD');
     doc.setTextColor(15, 23, 42);
-    doc.setFontSize(11);
-    doc.text(`Student: ${student.name}   (${student.studentId || student.rollNo || ''})`, 14, 46);
-    doc.text(`Class: ${student.gradeClass || ''} ${student.section || ''}   |   Parent: ${student.parentName || ''}`, 14, 53);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.text(`Student: ${student.name || '—'} (${student.studentId || student.rollNo || '—'})`, 18, 45, { maxWidth: 174 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(51, 65, 85);
+    doc.text(`Class: ${student.gradeClass || '—'} ${student.section || ''}   |   Parent: ${student.parentName || '—'}`, 18, 51.5, { maxWidth: 174 });
     doc.text(
-      `Attendance: ${attendance.percentage !== null ? `${attendance.percentage}%` : 'No logs yet'} (${attendance.presentCount}/${attendance.totalClasses} present)`,
-      14,
-      60
+      `Attendance: ${attendance.percentage !== null ? `${attendance.percentage}%` : 'No logs yet'} (${attendance.presentCount}/${attendance.totalClasses} classes present)`,
+      18,
+      57
     );
 
-    let y = 72;
-    doc.setFontSize(12);
+    let y = 68;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
     doc.text('Published Examination Results', 14, y);
-    y += 7;
-    doc.setFontSize(9);
-    if (!examResults || examResults.length === 0) {
-      doc.text('No published examination term batches available yet.', 14, y);
-      y += 8;
-    } else {
-      examResults.forEach((r: any) => {
-        doc.text(
-          `${r.examTerm} — Total: ${r.total}/${r.max} (${r.percentage}%) • Grade: ${r.grade} • Result: ${r.status}`,
-          14,
-          y
-        );
-        y += 6;
-      });
+
+    y = drawPdfTable(doc, {
+      startY: y + 3,
+      marginX: 14,
+      tableWidth: 182,
+      columns: [
+        { header: 'Exam Term', width: 64, align: 'left', bold: true },
+        { header: 'Total Marks', width: 34, align: 'right' },
+        { header: 'Percentage', width: 30, align: 'right', bold: true },
+        { header: 'Grade', width: 22, align: 'center', bold: true },
+        { header: 'Status', width: 32, align: 'center' },
+      ],
+      rows: (examResults || []).map((r: any) => [
+        r.examTerm || 'Term Exam',
+        `${r.total}/${r.max}`,
+        `${r.percentage}%`,
+        r.grade || '—',
+        r.status || 'Published',
+      ]),
+      headerFillColor: [6, 78, 59],
+      emptyMessage: 'No published examination term batches available yet.',
+      bottomMargin: 32,
+    });
+
+    y += 10;
+    if (y > 235) {
+      doc.addPage();
+      y = 20;
     }
 
-    y += 6;
-    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
     doc.text('Auto-Graded Online Quiz Assessments', 14, y);
-    y += 7;
-    doc.setFontSize(9);
-    if (!quizAttempts || quizAttempts.length === 0) {
-      doc.text('No submitted online quiz attempts yet.', 14, y);
-    } else {
-      quizAttempts.slice(0, 8).forEach((qa: any, i: number) => {
-        doc.text(
-          `${i + 1}. Score: ${qa.score}/${qa.totalMarks} (${qa.percentage}%) — ${qa.passed ? 'PASSED' : 'NEEDS REVIEW'} (${new Date(qa.submittedAt).toLocaleDateString()})`,
-          14,
-          y
-        );
-        y += 6;
-      });
-    }
 
-    doc.setFontSize(9);
-    doc.text(`Principal Signature: ${inst.principalName || 'Principal'}`, 14, 276);
-    doc.text(`Generated: ${new Date().toLocaleDateString()}`, 150, 276);
+    y = drawPdfTable(doc, {
+      startY: y + 3,
+      marginX: 14,
+      tableWidth: 182,
+      columns: [
+        { header: '#', width: 12, align: 'center' },
+        { header: 'Assessment', width: 68, align: 'left', bold: true },
+        { header: 'Score', width: 28, align: 'right' },
+        { header: '%', width: 22, align: 'right', bold: true },
+        { header: 'Status', width: 28, align: 'center' },
+        { header: 'Date', width: 24, align: 'right' },
+      ],
+      rows: (quizAttempts || []).slice(0, 10).map((qa: any, i: number) => [
+        i + 1,
+        qa.quizTitle || qa.title || `Online Quiz #${i + 1}`,
+        `${qa.score}/${qa.totalMarks}`,
+        `${qa.percentage}%`,
+        qa.passed ? 'PASSED' : 'REVIEW',
+        qa.submittedAt ? new Date(qa.submittedAt).toLocaleDateString('en-IN') : '—',
+      ]),
+      headerFillColor: [15, 23, 42],
+      emptyMessage: 'No submitted online quiz attempts recorded yet.',
+      bottomMargin: 32,
+    });
+
+    const sigY = Math.min(272, Math.max(y + 18, 252));
+    doc.setDrawColor(148, 163, 184);
+    doc.line(14, sigY, 74, sigY);
+    doc.line(136, sigY, 196, sigY);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Principal: ${inst.principalName || 'Principal'}`, 14, sigY + 5);
+    doc.text(`Generated: ${new Date().toLocaleDateString('en-IN')}`, 196, sigY + 5, { align: 'right' });
+
+    stampPdfFooters(doc, `${inst.name || 'Edu Sync Institution'} - Official Report Card`, 14);
     doc.save(`ReportCard_${(student.name || 'Student').replace(/\s+/g, '_')}.pdf`);
   };
 

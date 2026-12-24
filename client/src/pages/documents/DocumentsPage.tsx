@@ -326,7 +326,7 @@ export const DocumentsPage: React.FC = () => {
       pdf.setDrawColor(226, 232, 240);
       pdf.line(25, 77, 185, 77);
 
-      // Table of Record Particulars
+      // Table of Record Particulars (Strictly aligned & wrapped columns)
       const fields = [
         ['Document Reference ID:', doc.id],
         ['Student Full Name:', doc.studentName],
@@ -337,22 +337,27 @@ export const DocumentsPage: React.FC = () => {
         ['Cryptographic Hash:', doc.hash],
       ];
 
-      let y = 88;
-      fields.forEach(([label, value]) => {
-        pdf.setFillColor(248, 250, 252);
-        pdf.rect(25, y - 5, 160, 10, 'F');
-
+      let y = 83;
+      fields.forEach(([label, value], idx) => {
         pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(9);
+        pdf.setFontSize(8.8);
+        const valLines = pdf.splitTextToSize(String(value || '—'), 92) as string[];
+        const rowH = Math.max(9.5, valLines.length * 4.2 + 4.5);
+
+        pdf.setFillColor(idx % 2 === 0 ? 248 : 255, idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 252 : 255);
+        pdf.setDrawColor(226, 232, 240);
+        pdf.rect(25, y, 160, rowH, 'FD');
+        pdf.line(84, y, 84, y + rowH);
+
         pdf.setTextColor(71, 85, 105);
-        pdf.text(label, 30, y + 2);
+        pdf.text(label, 29, y + 6);
 
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(9);
         pdf.setTextColor(15, 23, 42);
-        pdf.text(String(value), 88, y + 2);
+        valLines.forEach((line, li) => {
+          pdf.text(line, 88, y + 6 + li * 4.2);
+        });
 
-        y += 13;
+        y += rowH;
       });
 
       // Verification Seal Box

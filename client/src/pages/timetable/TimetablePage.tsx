@@ -24,6 +24,7 @@ import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { jsPDF } from 'jspdf';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
+import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
 
 const normalizeSectionCode = (val: string) => {
   const raw = String(val || '').trim();
@@ -311,25 +312,84 @@ export const TimetablePage: React.FC = () => {
   const downloadTimetablePdf = () => {
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const brand = getActiveInstitutionBranding();
-    tryAddLogoToPdf(pdf, brand.logo, 14, 9, 18, 18);
-    const left = brand.logo ? 38 : 16;
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.setTextColor(6, 78, 59); pdf.text(String(brand.name || 'Institution'), left, 16);
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(71, 85, 105);
-    const address = [brand.address, brand.phone, brand.email].filter(Boolean).join(' · ');
-    if (address) pdf.text(address, left, 22, { maxWidth: 220 });
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12); pdf.setTextColor(15, 23, 42); pdf.text(isStudent ? `${studentDay} Class Timetable` : 'Class Timetable', 16, 37);
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.text(`Class: ${selectedClass || 'All Classes'}${selectedSection ? `  |  Section: ${selectedSection}` : ''}    Generated: ${new Date().toLocaleDateString()}`, 16, 44);
-    const rows = (isStudent ? timetable.filter((slot) => String(slot.day || '').toLowerCase() === studentDay.toLowerCase()) : timetable)
-      .slice().sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || parseTimeStartMinutes(a.timeSlot) - parseTimeStartMinutes(b.timeSlot))
-      .map((slot) => [slot.day || '', slot.periodNumber || slot.period || '', slot.timeSlot || '', slot.subject || '', slot.teacherName || slot.teacher?.name || slot.teacherEmail || '', slot.roomNo || slot.room || '']);
-    const autoTable = (pdf as any).autoTable;
-    if (autoTable) autoTable.call(pdf, { startY: 51, head: [['Day', 'Period', 'Time', 'Subject', 'Teacher', 'Room']], body: rows, margin: { left: 16, right: 16 }, styles: { font: 'helvetica', fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [6, 78, 59] }, alternateRowStyles: { fillColor: [236, 253, 245] } });
-    else {
-      let y = 55; pdf.setFillColor(6, 78, 59); pdf.rect(16, y, 265, 8, 'F'); pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.text('DAY        PERIOD        TIME                         SUBJECT                        TEACHER                         ROOM', 19, y + 5); y += 10;
-      rows.forEach((row) => { if (y > 185) { pdf.addPage(); y = 18; } pdf.setTextColor(30, 41, 59); pdf.setFont('helvetica', 'normal'); pdf.text(row.map((x) => String(x).slice(0, 22)).join('    '), 19, y); y += 8; });
-    }
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(100, 116, 139); pdf.text('Official timetable generated from the institution schedule.', 16, 202);
-    pdf.save(`Timetable_${(selectedClass || 'All_Classes').replace(/\s+/g, '_')}_${isStudent ? studentDay : 'Weekly'}.pdf`);
+
+    const drawBanner = () => {
+      tryAddLogoToPdf(pdf, brand.logo, 14, 9, 18, 18);
+      const left = brand.logo ? 36 : 16;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(15);
+      pdf.setTextColor(6, 78, 59);
+      pdf.text(String(brand.name || 'Institution'), left, 16);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(71, 85, 105);
+      const address = [brand.address, brand.phone, brand.email].filter(Boolean).join(' - ');
+      if (address) pdf.text(address, left, 22, { maxWidth: 230 });
+      pdf.setDrawColor(226, 232, 240);
+      pdf.line(16, 29, 281, 29);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(12);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text(isStudent ? `${studentDay} Class Timetable` : 'Class Timetable', 16, 37);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(9);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(
+        `Class: ${selectedClass || 'All Classes'}${selectedSection ? `  |  Section: ${selectedSection}` : ''}  |  Generated: ${new Date().toLocaleDateString('en-IN')}`,
+        16,
+        43
+      );
+      return 48;
+    };
+
+    const startY = drawBanner();
+    const rows = (isStudent
+      ? timetable.filter((slot) => String(slot.day || '').toLowerCase() === studentDay.toLowerCase())
+      : timetable
+    )
+      .slice()
+      .sort(
+        (a, b) =>
+          DAYS.indexOf(a.day) - DAYS.indexOf(b.day) ||
+          parseTimeStartMinutes(a.timeSlot) - parseTimeStartMinutes(b.timeSlot)
+      )
+      .map((slot) => [
+        slot.day || '—',
+        slot.periodNumber || slot.period || '—',
+        slot.timeSlot || '—',
+        slot.subject || '—',
+        slot.teacherName || slot.teacher?.name || slot.teacherEmail || 'Unassigned',
+        slot.roomNo || slot.room || '—',
+      ]);
+
+    drawPdfTable(pdf, {
+      startY,
+      marginX: 16,
+      tableWidth: 265,
+      columns: [
+        { header: 'Day', width: 34, align: 'left', bold: true },
+        { header: 'Period', width: 20, align: 'center', bold: true },
+        { header: 'Time Slot', width: 44, align: 'left' },
+        { header: 'Subject', width: 67, align: 'left', bold: true },
+        { header: 'Teacher', width: 62, align: 'left' },
+        { header: 'Room', width: 38, align: 'left' },
+      ],
+      rows,
+      headerFillColor: [6, 78, 59],
+      zebraFillColor: [248, 250, 252],
+      fontSize: 8.5,
+      headerFontSize: 8.5,
+      cellPaddingX: 3,
+      cellPaddingY: 3,
+      bottomMargin: 18,
+      emptyMessage: 'No timetable periods scheduled for this class/section yet.',
+      onNewPage: () => drawBanner(),
+    });
+
+    stampPdfFooters(pdf, `${brand.name || 'Institution'} - Official Class Timetable`, 16);
+    pdf.save(
+      `Timetable_${(selectedClass || 'All_Classes').replace(/\s+/g, '_')}_${isStudent ? studentDay : 'Weekly'}.pdf`
+    );
   };
 
   if (isStudent) {

@@ -26,6 +26,7 @@ import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
+import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
 import { getAllowedGradesForRange } from '../../utils/gradeConfig';
 import { lookupStudentByRoll } from '../../utils/studentLookup';
 import { ClassMarksheetGrid } from '../../components/exams/ClassMarksheetGrid';
@@ -354,36 +355,49 @@ export const ExamResultsPage: React.FC = () => {
     pdf.rect(0, 0, 210, 10, 'F');
 
     const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 20, 14, 18, 18);
-    const centerX = hasLogo ? 112 : 105;
+    const centerX = hasLogo ? 114 : 105;
 
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(15);
     pdf.setTextColor(15, 23, 42);
-    pdf.text(String(branding.name || 'Campus Institution').toUpperCase(), centerX, 20, { align: 'center' });
+    pdf.text(String(branding.name || 'Campus Institution').toUpperCase(), centerX, 20, {
+      align: 'center',
+      maxWidth: hasLogo ? 138 : 170,
+    });
 
     pdf.setFontSize(11);
     pdf.text('OFFICIAL ACADEMIC REPORT CARD', centerX, 27, { align: 'center' });
 
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(9.5);
+    pdf.setFontSize(9);
     pdf.setTextColor(100, 116, 139);
     pdf.text(
-      [row.examTerm || 'Examination Assessment', branding.address, branding.phone].filter(Boolean).join(' • '),
+      [row.examTerm || 'Examination Assessment', branding.address, branding.phone].filter(Boolean).join(' - '),
       centerX,
       33,
-      { align: 'center' }
+      { align: 'center', maxWidth: hasLogo ? 142 : 170 }
     );
 
     pdf.setDrawColor(226, 232, 240);
     pdf.line(20, 38, 190, 38);
 
+    // Structured Student Details Box
+    pdf.setFillColor(248, 250, 252);
+    pdf.setDrawColor(226, 232, 240);
+    pdf.roundedRect(20, 42, 170, 18, 2, 2, 'FD');
+
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(11);
+    pdf.setFontSize(10);
     pdf.setTextColor(15, 23, 42);
-    pdf.text(`Student Name: ${row.studentName}`, 25, 48);
-    pdf.text(`Roll Number: ${row.rollNo}`, 25, 55);
-    pdf.text(`Class & Section: ${row.gradeClass}${row.section ? ` / ${row.section}` : ''}`, 130, 48);
-    pdf.text(`Class Rank: #${row.rank}`, 130, 55);
+    pdf.text(`Student Name: ${row.studentName || '—'}`, 25, 49, { maxWidth: 96 });
+    pdf.text(`Roll Number: ${row.rollNo || '—'}`, 25, 56, { maxWidth: 96 });
+    pdf.text(
+      `Class & Section: ${row.gradeClass || '—'}${row.section ? ` / ${row.section}` : ''}`,
+      126,
+      49,
+      { maxWidth: 60 }
+    );
+    pdf.text(`Class Rank: #${row.rank ?? '—'}`, 126, 56, { maxWidth: 60 });
 
     const subjects = [
       ['Mathematics', row.marks?.math ?? 0, 100],
@@ -393,33 +407,35 @@ export const ExamResultsPage: React.FC = () => {
       ['Computer Science', row.marks?.cs ?? 0, 100],
     ];
 
-    let y = 72;
-    pdf.setFillColor(241, 245, 249);
-    pdf.rect(25, y - 6, 160, 10, 'F');
-    pdf.setFontSize(10);
-    pdf.text('Subject', 30, y);
-    pdf.text('Marks Obtained', 115, y);
-    pdf.text('Max Marks', 155, y);
-    y += 12;
-
-    pdf.setFont('helvetica', 'normal');
-    subjects.forEach(([sub, score, max]) => {
-      pdf.text(String(sub), 30, y);
-      pdf.text(String(score), 125, y);
-      pdf.text(String(max), 165, y);
-      pdf.line(25, y + 3, 185, y + 3);
-      y += 11;
+    const endY = drawPdfTable(pdf, {
+      startY: 66,
+      marginX: 20,
+      tableWidth: 170,
+      columns: [
+        { header: 'Subject', width: 92, align: 'left', bold: true },
+        { header: 'Marks Obtained', width: 42, align: 'right', bold: true },
+        { header: 'Max Marks', width: 36, align: 'right' },
+      ],
+      rows: subjects,
+      headerFillColor: [15, 23, 42],
+      zebraFillColor: [248, 250, 252],
+      fontSize: 9.5,
+      headerFontSize: 9,
+      cellPaddingX: 4,
+      cellPaddingY: 3.4,
     });
 
-    y += 8;
+    const boxY = endY + 8;
     pdf.setFillColor(236, 253, 245);
-    pdf.roundedRect(25, y, 160, 22, 3, 3, 'F');
+    pdf.setDrawColor(16, 185, 129);
+    pdf.roundedRect(20, boxY, 170, 22, 3, 3, 'FD');
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(12);
+    pdf.setFontSize(11.5);
     pdf.setTextColor(6, 95, 70);
-    pdf.text(`Aggregate Total: ${row.total} / ${row.max || 500} (${row.percentage}%)`, 32, y + 9);
-    pdf.text(`Final Grade: ${row.grade} — ${row.status}`, 32, y + 17);
+    pdf.text(`Aggregate Total: ${row.total} / ${row.max || 500} (${row.percentage}%)`, 26, boxY + 9);
+    pdf.text(`Final Grade: ${row.grade} - ${row.status}`, 26, boxY + 17);
 
+    stampPdfFooters(pdf, `${branding.name || 'Campus Institution'} - Official Report Card`, 20);
     return pdf;
   };
 

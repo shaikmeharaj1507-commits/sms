@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { jsPDF } from 'jspdf';
+import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
@@ -140,24 +141,37 @@ export const ReportsAnalyticsPage: React.FC = () => {
   const handleDownloadReportPdf = (packTitle: string, category: string, pdfSummary: string) => {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const branding = getActiveInstitutionBranding();
-    pdf.setFillColor(5, 150, 105);
-    pdf.rect(0, 0, 210, 24, 'F');
 
-    const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 14, 3, 18, 18);
-    const centerX = hasLogo ? 114 : 105;
+    const drawBanner = () => {
+      pdf.setFillColor(5, 150, 105);
+      pdf.rect(0, 0, 210, 25, 'F');
+      const hasLogo = tryAddLogoToPdf(pdf, branding.logo, 14, 3.5, 18, 18);
+      const centerX = hasLogo ? 114 : 105;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(13);
+      pdf.setTextColor(255, 255, 255);
+      pdf.text(`${String(branding.name || 'CAMPUS INSTITUTION').toUpperCase()} - INSTITUTIONAL REPORT`, centerX, 11, {
+        align: 'center',
+        maxWidth: hasLogo ? 142 : 180,
+      });
+      pdf.setFontSize(9);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(`${packTitle} | ${selectedPeriod}`, centerX, 18.5, {
+        align: 'center',
+        maxWidth: hasLogo ? 142 : 180,
+      });
+      return 31;
+    };
 
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(13.5);
-    pdf.setTextColor(255, 255, 255);
-    pdf.text(`${String(branding.name || 'CAMPUS INSTITUTION').toUpperCase()} - INSTITUTIONAL REPORT`, centerX, 11, { align: 'center' });
-    pdf.setFontSize(9.5);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text(`${packTitle} | ${selectedPeriod}`, centerX, 18, { align: 'center' });
-
+    const y = drawBanner();
     pdf.setFontSize(9);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setTextColor(51, 65, 85);
+    pdf.text(`Category: ${category} | Generated: ${new Date().toLocaleDateString('en-IN')}`, 15, y);
+    pdf.setFont('helvetica', 'normal');
     pdf.setTextColor(71, 85, 105);
-    pdf.text(`Category: ${category} | Generated: ${new Date().toLocaleDateString('en-IN')}`, 15, 30);
-    pdf.text(pdfSummary, 15, 36, { maxWidth: 180 });
+    const wrappedSummary = pdf.splitTextToSize(pdfSummary, 180) as string[];
+    pdf.text(wrappedSummary, 15, y + 6);
 
     const metrics = [
       ['Students Enrolled (Day Scholar / Hostel)', `${analytics.totalStudents} (${analytics.dayScholarsCount} / ${analytics.hostelStudentsCount})`],
@@ -173,25 +187,24 @@ export const ReportsAnalyticsPage: React.FC = () => {
       ['Transport Routes & Notices / Events', `${analytics.totalRoutes} Routes | ${analytics.totalNotices} Notices | ${analytics.totalEvents} Events`],
     ];
 
-    let y = 50;
-    metrics.forEach(([k, v], i) => {
-      pdf.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 250 : 255, i % 2 === 0 ? 252 : 255);
-      pdf.rect(15, y - 5, 180, 9, 'F');
-      pdf.setDrawColor(226, 232, 240);
-      pdf.rect(15, y - 5, 180, 9, 'S');
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(51, 65, 85);
-      pdf.text(k, 18, y + 1);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(v, 192, y + 1, { align: 'right' });
-      y += 9;
+    drawPdfTable(pdf, {
+      startY: y + 6 + wrappedSummary.length * 4.5 + 4,
+      marginX: 15,
+      tableWidth: 180,
+      columns: [
+        { header: 'Institutional Metric', width: 102, align: 'left', bold: true },
+        { header: 'Live Database Value', width: 78, align: 'right', bold: true },
+      ],
+      rows: metrics,
+      headerFillColor: [15, 23, 42],
+      zebraFillColor: [248, 250, 252],
+      fontSize: 8.5,
+      cellPaddingX: 3,
+      cellPaddingY: 3,
+      onNewPage: () => drawBanner(),
     });
 
-    pdf.setFontSize(7.5);
-    pdf.setTextColor(148, 163, 184);
-    pdf.text('100% Real-Time MongoDB Snapshot — Edu Sync AI', 105, 285, { align: 'center' });
-
+    stampPdfFooters(pdf, '100% Real-Time MongoDB Snapshot - Edu Sync AI', 15);
     pdf.save(`${packTitle.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
   };
 

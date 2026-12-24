@@ -14,6 +14,7 @@ import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { jsPDF } from 'jspdf';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
+import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
 
 export const HostelMessPage: React.FC = () => {
   const { user } = useAuth();
@@ -109,34 +110,92 @@ export const HostelMessPage: React.FC = () => {
   const downloadMessTimetable = () => {
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const brand = getActiveInstitutionBranding();
-    tryAddLogoToPdf(pdf, brand.logo, 14, 9, 18, 18);
-    const left = brand.logo ? 38 : 16;
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.setTextColor(6, 78, 59); pdf.text(String(brand.name || 'Institution'), left, 16);
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(71, 85, 105);
-    if (brand.address) pdf.text(String(brand.address), left, 22, { maxWidth: 220 });
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12); pdf.setTextColor(15, 23, 42); pdf.text('HOSTEL WEEKLY MESS TIMETABLE', 16, 38);
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.text(messMenu?.weekLabel || 'Current meal schedule', 16, 45);
+
+    const drawBanner = () => {
+      tryAddLogoToPdf(pdf, brand.logo, 14, 9, 18, 18);
+      const left = brand.logo ? 36 : 16;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(15);
+      pdf.setTextColor(6, 78, 59);
+      pdf.text(String(brand.name || 'Institution'), left, 16);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(71, 85, 105);
+      if (brand.address) pdf.text(String(brand.address), left, 22, { maxWidth: 230 });
+      pdf.setDrawColor(226, 232, 240);
+      pdf.line(16, 29, 281, 29);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(12);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text('HOSTEL WEEKLY MESS TIMETABLE', 16, 37);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(9);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(messMenu?.weekLabel || 'Current rotational dining schedule', 16, 43);
+      return 48;
+    };
+
+    const startY = drawBanner();
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const schedule = days.map((day) => messMenu?.schedule?.find((entry: any) => entry.day === day) || { day });
-    const columns = [16, 43, 96, 149, 202];
-    pdf.setFillColor(6, 78, 59); pdf.rect(16, 52, 265, 10, 'F');
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.setTextColor(255, 255, 255);
-    ['Day', 'Breakfast', 'Lunch', 'Snacks', 'Dinner'].forEach((title, index) => pdf.text(title, columns[index] + 2, 58));
-    let y = 62;
-    schedule.forEach((entry: any, index: number) => {
-      if (index % 2 === 0) { pdf.setFillColor(236, 253, 245); pdf.rect(16, y, 265, 15, 'F'); }
-      pdf.setFont('helvetica', 'bold'); pdf.setTextColor(15, 23, 42); pdf.setFontSize(8); pdf.text(String(entry.day || ''), columns[0] + 2, y + 6);
-      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); pdf.setTextColor(51, 65, 85);
-      [entry.breakfast, entry.lunch, entry.snacks, entry.dinner].forEach((meal: string, mealIndex: number) => {
-        const wrapped = pdf.splitTextToSize(String(meal || '—'), 49);
-        pdf.text(wrapped.slice(0, 2), columns[mealIndex + 1] + 2, y + 5);
-      });
-      y += 15;
+    const rows = days.map((day) => {
+      const entry = messMenu?.schedule?.find((e: any) => e.day === day) || { day };
+      return [
+        day,
+        entry.breakfast || '—',
+        entry.lunch || '—',
+        entry.snacks || '—',
+        entry.dinner || '—',
+      ];
     });
-    y += 8; pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.setTextColor(15, 23, 42); pdf.text('Service timings', 16, y); y += 6;
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
+
+    let y = drawPdfTable(pdf, {
+      startY,
+      marginX: 16,
+      tableWidth: 265,
+      columns: [
+        { header: 'Day', width: 29, align: 'left', bold: true },
+        { header: 'Breakfast', width: 59, align: 'left' },
+        { header: 'Lunch', width: 59, align: 'left' },
+        { header: 'Evening Snacks', width: 59, align: 'left' },
+        { header: 'Dinner', width: 59, align: 'left' },
+      ],
+      rows,
+      headerFillColor: [6, 78, 59],
+      zebraFillColor: [248, 250, 252],
+      fontSize: 8.2,
+      headerFontSize: 8.2,
+      cellPaddingX: 3,
+      cellPaddingY: 3,
+      bottomMargin: 24,
+      onNewPage: () => drawBanner(),
+    });
+
+    if (y + 18 > pdf.internal.pageSize.getHeight() - 14) {
+      pdf.addPage();
+      y = drawBanner();
+    } else {
+      y += 7;
+    }
+
+    pdf.setFillColor(248, 250, 252);
+    pdf.setDrawColor(226, 232, 240);
+    pdf.roundedRect(16, y, 265, 13, 2, 2, 'FD');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text('Mess Service Timings:', 20, y + 5.5);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8);
+    pdf.setTextColor(51, 65, 85);
     const timingLabels = ['breakfast', 'lunch', 'snacks', 'dinner'];
-    pdf.text(timingLabels.map((meal) => `${meal}: ${messMenu?.timings?.[meal] || '—'}`).join('   |   '), 16, y, { maxWidth: 265 });
+    pdf.text(
+      timingLabels.map((meal) => `${meal.toUpperCase()}: ${messMenu?.timings?.[meal] || '—'}`).join('   |   '),
+      20,
+      y + 10.2,
+      { maxWidth: 257 }
+    );
+
+    stampPdfFooters(pdf, `${brand.name || 'Hostel'} - Official Dining Timetable`, 16);
     pdf.save(`Hostel_Mess_Timetable_${new Date().toISOString().slice(0, 10)}.pdf`);
   };
 

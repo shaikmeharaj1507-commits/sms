@@ -42,6 +42,7 @@ import {
   Medal,
   Repeat,
   Image as ImageIcon,
+  ChevronDown,
 } from 'lucide-react';
 import type { UserRole } from '../../types';
 import { getFeatureForPath, isFeatureEnabledForInstitution } from '../../utils/planEntitlements';
@@ -65,6 +66,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
   const [pendingParentApprovals, setPendingParentApprovals] = useState<number>(0);
   const [pendingAccountApprovals, setPendingAccountApprovals] = useState<number>(0);
   const [pendingLeavesCount, setPendingLeavesCount] = useState<number>(0);
+  const [expandedAdminGroups, setExpandedAdminGroups] = useState<Record<string, boolean>>({
+    'PLATFORM & GOVERNANCE': true,
+    'ACADEMICS & PEOPLE': true,
+    'FINANCE & RECORDS': true,
+    'CAMPUS DESKS & OPS': true,
+  });
 
   const isApprovalManager = role === 'PRINCIPAL' || role === 'INSTITUTION_ADMIN';
 
@@ -339,37 +346,61 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'Live Clinic Incident Log', path: '/dashboard/nurse?section=clinic-log', icon: FileText },
   ];
 
-  const institutionAdminNavItems = [
-    { label: 'Dashboard', path: '/dashboard/admin', icon: LayoutDashboard },
-    { label: 'School SOP & Rules', path: '/sop', icon: BookOpenCheck },
-    { label: 'Student Management', path: '/admin/students', icon: Users },
-    { label: 'Faculty & Staff', path: '/admin/faculty', icon: GraduationCap },
-    { label: 'Academic Management', path: '/admin/academics', icon: BookOpen },
-    { label: 'Class Sections', path: '/academics/classes', icon: GraduationCap },
-    { label: 'Timetable Matrix', path: '/timetable/class', icon: Calendar },
-    { label: 'Admissions', path: '/admin/admissions', icon: UserPlus },
-    { label: 'Fees & Financial Overview', path: '/admin/finance', icon: IndianRupee },
-    { label: 'Role & User Management', path: '/admin/users', icon: ShieldCheck },
-    { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck },
-    { label: 'Transport & Fleet Ops', path: '/dashboard/transport', icon: Bus },
-    { label: 'Exam Controller Desk', path: '/dashboard/exam-controller', icon: FileSearch },
-    { label: 'Front Desk & Reception', path: '/dashboard/reception', icon: UserPlus },
-    { label: 'Campus Nurse Clinic', path: '/dashboard/nurse', icon: AlertCircle },
-    { label: 'Gate Security Desk', path: '/dashboard/security', icon: Lock },
-    { label: 'PTM Slot Scheduler', path: '/ptm', icon: CalendarCheck },
-    { label: 'Digital Smart ID & Verify', path: '/smart-id', icon: QrCode },
-    { label: 'Substitution & Proxy Desk', path: '/substitutions', icon: Repeat },
-    { label: 'Online Quizzes & Report Card', path: '/assessments', icon: Award },
-    { label: 'Merit & Conduct Ledger', path: '/conduct', icon: Medal },
-    { label: 'Library Overview', path: '/admin/library', icon: Library },
-    { label: 'Hostel Overview', path: '/admin/hostel', icon: Home },
-    { label: 'Transport Management', path: '/admin/transport', icon: Bus },
-    { label: 'School Notice Board', path: '/admin/communication', icon: Bell },
-    { label: 'Super Admin Alerts', path: '/communication/platform-notices', icon: ShieldCheck },
-    { label: 'Events & Academic Calendar', path: '/admin/events', icon: Calendar },
-    { label: 'Reports & Analytics', path: '/admin/reports', icon: BarChart3 },
-    { label: 'Institution Settings', path: '/admin/settings', icon: Settings },
+  const institutionAdminNavGroups: Array<{
+    group: string;
+    items: Array<{ label: string; path: string; icon: React.ComponentType<{ className?: string }> }>;
+  }> = [
+    {
+      group: 'PLATFORM & GOVERNANCE',
+      items: [
+        { label: 'Dashboard', path: '/dashboard/admin', icon: LayoutDashboard },
+        { label: 'Gate Security Desk', path: '/dashboard/security', icon: Lock },
+        { label: 'Super Admin Alerts', path: '/communication/platform-notices', icon: ShieldCheck },
+        { label: 'Institution Settings', path: '/admin/settings', icon: Settings },
+        { label: 'Role & User Management', path: '/admin/users', icon: ShieldCheck },
+        { label: 'School SOP & Rules', path: '/sop', icon: BookOpenCheck },
+      ],
+    },
+    {
+      group: 'ACADEMICS & PEOPLE',
+      items: [
+        { label: 'Student Management', path: '/admin/students', icon: Users },
+        { label: 'Faculty & Staff', path: '/admin/faculty', icon: GraduationCap },
+        { label: 'Academic Management', path: '/admin/academics', icon: BookOpen },
+        { label: 'Class Sections', path: '/academics/classes', icon: GraduationCap },
+        { label: 'Timetable Matrix', path: '/timetable/class', icon: Calendar },
+        { label: 'Admissions', path: '/admin/admissions', icon: UserPlus },
+        { label: 'Exam Controller Desk', path: '/dashboard/exam-controller', icon: FileSearch },
+        { label: 'Online Quizzes & Report Cards', path: '/assessments', icon: Award },
+      ],
+    },
+    {
+      group: 'FINANCE & RECORDS',
+      items: [
+        { label: 'Fees & Financial Overview', path: '/admin/finance', icon: IndianRupee },
+        { label: 'Library Overview', path: '/admin/library', icon: Library },
+        { label: 'Hostel Overview', path: '/admin/hostel', icon: Home },
+        { label: 'Merit & Conduct Ledger', path: '/conduct', icon: Medal },
+        { label: 'Reports & Analytics', path: '/admin/reports', icon: BarChart3 },
+      ],
+    },
+    {
+      group: 'CAMPUS DESKS & OPS',
+      items: [
+        { label: 'Front Desk & Reception', path: '/dashboard/reception', icon: UserPlus },
+        { label: 'Parent Approvals', path: '/approvals/parents', icon: UserCheck },
+        { label: 'Transport & Fleet Ops', path: '/dashboard/transport', icon: Bus },
+        { label: 'Substitution & Proxy Desk', path: '/substitutions', icon: Repeat },
+        { label: 'Campus Nurse Clinic', path: '/dashboard/nurse', icon: AlertCircle },
+        { label: 'Digital Smart ID & Verify', path: '/smart-id', icon: QrCode },
+        { label: 'PTM Slot Scheduler', path: '/ptm', icon: CalendarCheck },
+        { label: 'School Notice Board', path: '/admin/communication', icon: Bell },
+        { label: 'Events & Academic Calendar', path: '/admin/events', icon: Calendar },
+      ],
+    },
   ];
+
+  const institutionAdminNavItems = institutionAdminNavGroups.flatMap((g) => g.items);
 
   const principalNavItems = [
     { label: 'Dashboard', path: '/dashboard/principal', icon: LayoutDashboard },
@@ -437,6 +468,86 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
         return true;
       });
 
+  const GROUP_ORDER = [
+    'PLATFORM & GOVERNANCE',
+    'ACADEMICS & PEOPLE',
+    'FINANCE & RECORDS',
+    'CAMPUS DESKS & OPS',
+  ] as const;
+
+  const getGroupForNavItem = (item: { label: string; path: string }): (typeof GROUP_ORDER)[number] => {
+    const { path, label } = item;
+    const lower = label.toLowerCase();
+
+    // 1. PLATFORM & GOVERNANCE
+    if (
+      path === '/dashboard/super-admin' ||
+      path === '/dashboard/admin' ||
+      path === '/dashboard/principal' ||
+      path === '/dashboard/teacher' ||
+      path === '/dashboard/student' ||
+      path === '/dashboard/parent' ||
+      path === '/dashboard/accountant' ||
+      path === '/dashboard/librarian' ||
+      path === '/dashboard/hostel' ||
+      path === '/dashboard/security' ||
+      lower === 'dashboard' ||
+      lower === 'platform overview' ||
+      lower === 'gate security desk' ||
+      path.includes('platform-notices') ||
+      path === '/super-admin/notices' ||
+      lower.includes('super admin alerts') ||
+      path.includes('/settings') ||
+      lower.includes('settings') ||
+      path === '/admin/users' ||
+      path === '/sop'
+    ) {
+      return 'PLATFORM & GOVERNANCE';
+    }
+
+    // 2. ACADEMICS & PEOPLE
+    if (
+      path.includes('/students') ||
+      path.includes('/faculty') ||
+      path === '/admin/academics' ||
+      path === '/teacher/allocation' ||
+      path === '/academics/classes' ||
+      path === '/super-admin/classes' ||
+      path === '/exam-controller/classes' ||
+      path.startsWith('/timetable') ||
+      path.startsWith('/attendance') ||
+      path.includes('/admissions') ||
+      path === '/dashboard/exam-controller' ||
+      path.startsWith('/exams') ||
+      path === '/assignments' ||
+      path === '/assessments'
+    ) {
+      return 'ACADEMICS & PEOPLE';
+    }
+
+    // 3. FINANCE & RECORDS
+    if (
+      path.includes('finance') ||
+      path.includes('library') ||
+      path.includes('hostel') ||
+      path === '/conduct' ||
+      path.includes('reports') ||
+      path === '/audit-logs'
+    ) {
+      return 'FINANCE & RECORDS';
+    }
+
+    // 4. CAMPUS DESKS & OPS
+    return 'CAMPUS DESKS & OPS';
+  };
+
+  const activeNavGroups = role === 'INSTITUTION_ADMIN'
+    ? institutionAdminNavGroups
+    : GROUP_ORDER.map((group) => ({
+        group,
+        items: filteredNavItems.filter((item) => getGroupForNavItem(item) === group),
+      })).filter((section) => section.items.length > 0);
+
   return (
     <aside className="w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between h-screen sticky top-0 shadow-xs z-20">
       <div>
@@ -449,58 +560,112 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
           />
           <div>
             <h1 className="text-base font-black text-slate-900 tracking-tight leading-none">Edu Sync AI</h1>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mt-1">Management Platform</p>
+            <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mt-1">Campus ERP</p>
           </div>
         </div>
 
-        {/* Navigation Menu */}
-        <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-8.5rem)]">
-          {filteredNavItems.map((item) => {
-            const Icon = item.icon;
-            const requiredFeature = role !== 'SUPER_ADMIN' ? getFeatureForPath(item.path) : null;
-            const isLocked =
-              role !== 'SUPER_ADMIN' &&
-              !isFeatureEnabledForInstitution(institution?.entitlements?.enabledFeatures, requiredFeature);
+        {/* Grouped Navigation Menu (All Roles) */}
+        <nav className="p-3 space-y-4 overflow-y-auto max-h-[calc(100vh-8.5rem)]">
+          {activeNavGroups.map((section) => {
+            const isOpen = expandedAdminGroups[section.group] !== false;
             return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                end={item.path.startsWith('/dashboard') || item.path === '/attendance/report'}
-                className={({ isActive }) => {
-                  const hasQuery = item.path.includes('?');
-                  const isSectionActive = hasQuery
-                    ? `${location.pathname}${location.search}` === item.path
-                    : isActive && (!location.search || !item.path.startsWith('/dashboard'));
-                  return `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 ${
-                    isSectionActive
-                      ? 'bg-[#D1FAE5]/65 text-[#078653] shadow-xs border border-[#078653]/20 font-bold'
-                      : isLocked
-                      ? 'text-slate-400 hover:bg-[#F8FAFC] hover:text-[#64748B]'
-                      : 'text-[#292D32] hover:bg-[#F8FAFC] hover:text-[#078653]'
-                  }`;
-                }}
-              >
-                <Icon className={`w-4 h-4 shrink-0 ${isLocked ? 'text-slate-400' : 'text-[#078653]'}`} />
-                <span className="truncate flex-1">{item.label}</span>
-                {isLocked && (
-                  <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-label="Locked in current package" />
+              <div key={section.group} className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedAdminGroups((prev) => ({ ...prev, [section.group]: !isOpen }))
+                  }
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-100/90 border border-slate-200/80 flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                >
+                  <span>{section.group}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#078653] transition-transform duration-150 ${
+                      isOpen ? 'rotate-0' : '-rotate-90'
+                    }`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="space-y-0.5 pl-0.5">
+                    {section.items.map((item) => {
+                      const Icon = item.icon;
+                      const requiredFeature = role !== 'SUPER_ADMIN' ? getFeatureForPath(item.path) : null;
+                      const isLocked =
+                        role !== 'SUPER_ADMIN' &&
+                        !isFeatureEnabledForInstitution(institution?.entitlements?.enabledFeatures, requiredFeature);
+
+                      return (
+                        <NavLink
+                          key={item.path}
+                          to={item.path}
+                          end={item.path.startsWith('/dashboard') || item.path === '/attendance/report'}
+                          className={({ isActive }) => {
+                            const hasQuery = item.path.includes('?');
+                            const isSectionActive = hasQuery
+                              ? `${location.pathname}${location.search}` === item.path
+                              : isActive && (!location.search || !item.path.startsWith('/dashboard'));
+                            return `group relative flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors ${
+                              isSectionActive
+                                ? 'bg-[#D1FAE5]/85 text-[#047857] font-bold'
+                                : isLocked
+                                ? 'text-slate-500 font-medium hover:bg-slate-50 hover:text-slate-700'
+                                : 'text-slate-800 font-semibold hover:bg-[#ECFDF5]/60 hover:text-[#047857]'
+                            }`;
+                          }}
+                        >
+                          {({ isActive }) => {
+                            const hasQuery = item.path.includes('?');
+                            const isSectionActive = hasQuery
+                              ? `${location.pathname}${location.search}` === item.path
+                              : isActive && (!location.search || !item.path.startsWith('/dashboard'));
+                            return (
+                              <>
+                                {isSectionActive && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-[#059669]"
+                                  />
+                                )}
+                                <Icon
+                                  className={`w-4 h-4 shrink-0 ${
+                                    isSectionActive
+                                      ? 'text-[#059669]'
+                                      : isLocked
+                                      ? 'text-slate-400'
+                                      : 'text-[#078653] group-hover:text-[#047857]'
+                                  }`}
+                                />
+                                <span className="truncate flex-1">{item.label}</span>
+                                {isLocked && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200/80 text-[9px] font-semibold text-amber-700 shrink-0">
+                                    <Lock className="w-2.5 h-2.5" />
+                                    Pro
+                                  </span>
+                                )}
+                                {!isLocked && item.path === '/approvals/parents' && pendingParentApprovals > 0 && (
+                                  <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-4 px-1.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                    {pendingParentApprovals}
+                                  </span>
+                                )}
+                                {!isLocked && item.path === '/admin/users' && pendingAccountApprovals > 0 && (
+                                  <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-4 px-1.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                    {pendingAccountApprovals}
+                                  </span>
+                                )}
+                                {!isLocked && item.path === '/leave/requests' && isApprovalManager && pendingLeavesCount > 0 && (
+                                  <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-4 px-1.5 rounded-full text-[10px] font-semibold bg-[#ECFDF5] text-[#047857] border border-emerald-200">
+                                    {pendingLeavesCount}
+                                  </span>
+                                )}
+                              </>
+                            );
+                          }}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
                 )}
-                {!isLocked && item.path === '/approvals/parents' && pendingParentApprovals > 0 && (
-                  <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-amber-500 text-white shadow-xs animate-pulse">
-                    {pendingParentApprovals}
-                  </span>
-                )}
-                {!isLocked && item.path === '/admin/users' && pendingAccountApprovals > 0 && (
-                  <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-rose-500 text-white shadow-xs animate-pulse">
-                    {pendingAccountApprovals}
-                  </span>
-                )}
-                {!isLocked && item.path === '/leave/requests' && isApprovalManager && pendingLeavesCount > 0 && (
-                  <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-[#078653] text-white shadow-xs animate-pulse">
-                    {pendingLeavesCount}
-                  </span>
-                )}
-              </NavLink>
+              </div>
             );
           })}
         </nav>

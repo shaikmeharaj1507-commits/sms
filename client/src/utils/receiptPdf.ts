@@ -164,24 +164,33 @@ export const downloadReceiptPdf = (data: ReceiptData) => {
       ['Authorized Cashier / Officer:', String(data.collectedBy || 'Campus Cashier Desk')],
     ];
 
-    let currentY = 65;
+    let currentY = 62;
     fields.forEach(([label, val], idx) => {
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(8.8);
+      const valLines = pdf.splitTextToSize(String(val || '—'), 92) as string[];
+      const rowH = Math.max(8.5, valLines.length * 4 + 4);
+
       if (idx % 2 === 0) {
         pdf.setFillColor(...lightBg);
-        pdf.rect(20, currentY - 4, 170, 8.5, 'F');
+      } else {
+        pdf.setFillColor(255, 255, 255);
       }
+      pdf.setDrawColor(226, 232, 240);
+      pdf.rect(20, currentY, 170, rowH, 'FD');
+      pdf.line(88, currentY, 88, currentY + rowH);
 
-      pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(8.5);
       pdf.setTextColor(100, 116, 139);
-      pdf.text(label, 26, currentY + 1.5);
+      pdf.text(label, 25, currentY + 5.5);
 
-      pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(9);
       pdf.setTextColor(...darkSlate);
-      pdf.text(val, 92, currentY + 1.5);
+      valLines.forEach((line, li) => {
+        pdf.text(line, 92, currentY + 5.5 + li * 4);
+      });
 
-      currentY += 9.5;
+      currentY += rowH;
     });
 
     // Total Amount Received Box

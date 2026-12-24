@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { drawPdfTable, stampPdfFooters } from './pdfTable';
 import * as XLSX from 'xlsx';
 
 export interface SuperAdminPdfMetric {
@@ -170,61 +171,53 @@ export const exportRowsToPdf = (
   headers: string[],
   rows: Array<Array<string | number | null | undefined>>
 ) => {
-  const doc = new jsPDF({ orientation: headers.length > 6 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({
+    orientation: headers.length > 5 ? 'landscape' : 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
   const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 12;
-
-  doc.setFillColor(22, 101, 52);
-  doc.rect(0, 0, pageWidth, 24, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.text(title, margin, 11);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.text(`${subtitle} • Generated ${new Date().toLocaleString('en-IN')}`, margin, 18);
-
-  const usableWidth = pageWidth - margin * 2;
-  const colWidth = usableWidth / Math.max(headers.length, 1);
-  let y = 32;
+  const margin = 14;
 
   const drawHeader = () => {
-    doc.setFillColor(241, 245, 249);
-    doc.rect(margin, y, usableWidth, 8, 'F');
-    doc.setTextColor(15, 23, 42);
+    doc.setFillColor(6, 78, 59);
+    doc.rect(0, 0, pageWidth, 24, 'F');
+    doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    headers.forEach((h, i) => {
-      doc.text(String(h).slice(0, 22), margin + i * colWidth + 1.5, y + 5.5);
+    doc.setFontSize(13.5);
+    doc.text(title, margin, 11, { maxWidth: pageWidth - margin * 2 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.text(`${subtitle} | Generated ${new Date().toLocaleString('en-IN')}`, margin, 18, {
+      maxWidth: pageWidth - margin * 2,
     });
-    y += 9;
+    return 30;
   };
 
-  drawHeader();
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  const startY = drawHeader();
 
-  rows.forEach((row, rIdx) => {
-    if (y > pageHeight - 16) {
-      doc.addPage();
-      y = 14;
-      drawHeader();
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-    }
-    if (rIdx % 2 === 1) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(margin, y - 4, usableWidth, 7, 'F');
-    }
-    doc.setTextColor(30, 41, 59);
-    row.forEach((cell, i) => {
-      const text = cell === null || cell === undefined ? '-' : String(cell);
-      doc.text(text.slice(0, 24), margin + i * colWidth + 1.5, y + 1);
-    });
-    y += 7;
+  drawPdfTable(doc, {
+    startY,
+    marginX: margin,
+    tableWidth: pageWidth - margin * 2,
+    columns: headers.map((h) => ({
+      header: h,
+      align: /(INR|Amount|Rs\.|Fee|Paid|Due|Total|Score|%|Rate|Capacity|Count)/i.test(h)
+        ? 'right'
+        : 'left',
+    })),
+    rows,
+    headerFillColor: [15, 23, 42],
+    zebraFillColor: [248, 250, 252],
+    fontSize: 8.2,
+    headerFontSize: 8,
+    cellPaddingX: 2.5,
+    cellPaddingY: 2.6,
+    bottomMargin: 18,
+    onNewPage: () => drawHeader(),
   });
 
+  stampPdfFooters(doc, `Edu Sync AI - ${title}`, margin);
   doc.save(`${filename}_${safeFileTimestamp()}.pdf`);
 };
 
