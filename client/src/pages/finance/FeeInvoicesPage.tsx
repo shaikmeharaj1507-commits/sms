@@ -200,7 +200,7 @@ export const FeeInvoicesPage: React.FC = () => {
       )}
 
       {isStudentOrParent && !awaitingApproval && invoices.length === 0 && applicableStructure && (
-        <ElevatedCard hoverable={false} className="p-5 border border-blue-200 bg-blue-50/40">
+        <ElevatedCard hoverable={false} className="p-5 border border-[#A7F3D0] bg-[#ECFDF5]/60">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-black text-slate-900">

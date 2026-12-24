@@ -419,7 +419,7 @@ export const FinancialReportsPage: React.FC = () => {
                     <td className="py-3 px-3 font-bold text-emerald-800">₹{(row.income || 0).toLocaleString('en-IN')}</td>
                     <td className="py-3 px-3 font-bold text-rose-600">₹{(row.expenses || 0).toLocaleString('en-IN')}</td>
                     <td className="py-3 px-3 font-black">
-                      <span className={row.net >= 0 ? 'text-indigo-700' : 'text-rose-700'}>
+                      <span className={row.net >= 0 ? 'text-[#292D32]' : 'text-rose-700'}>
                         ₹{(row.net || 0).toLocaleString('en-IN')}
                       </span>
                     </td>

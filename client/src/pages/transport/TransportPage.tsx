@@ -305,14 +305,14 @@ export const TransportPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="p-4 bg-blue-50/80 rounded-2xl border border-blue-200">
-                    <span className="text-[10px] font-black uppercase text-blue-800 tracking-wider block">
+                  <div className="p-4 bg-[#ECFDF5] rounded-2xl border border-[#A7F3D0]">
+                    <span className="text-[10px] font-black uppercase text-[#292D32] tracking-wider block">
                       Morning Pickup Time
                     </span>
-                    <p className="text-2xl font-black text-blue-950 mt-1">
+                    <p className="text-2xl font-black text-[#292D32] mt-1">
                       {matchedRoute.morningPickup}
                     </p>
-                    <span className="text-[11px] font-semibold text-blue-700 mt-0.5 block flex items-center gap-1">
+                    <span className="text-[11px] font-semibold text-[#078653] mt-0.5 block flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" /> Arrive 5 mins prior
                     </span>
                   </div>

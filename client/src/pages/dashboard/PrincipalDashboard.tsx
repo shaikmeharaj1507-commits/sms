@@ -427,9 +427,9 @@ export const PrincipalDashboard: React.FC = () => {
               <p className="text-[10px] font-bold uppercase text-slate-400">Under Review</p>
               <p className="text-xl font-black text-slate-800 mt-0.5">{admissionsSummary.underReview || 0}</p>
             </div>
-            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
-              <p className="text-[10px] font-bold uppercase text-blue-600">Total Applicants</p>
-              <p className="text-xl font-black text-blue-800 mt-0.5">{admissionsSummary.total || 0}</p>
+            <div className="p-3 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0]">
+              <p className="text-[10px] font-bold uppercase text-[#078653]">Total Applicants</p>
+              <p className="text-xl font-black text-[#292D32] mt-0.5">{admissionsSummary.total || 0}</p>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
               <p className="text-[10px] font-bold uppercase text-emerald-700">Enrolled / Accepted</p>
@@ -501,7 +501,7 @@ export const PrincipalDashboard: React.FC = () => {
                   <div>
                     <p className="text-xs font-bold text-slate-800">{ev.title}</p>
                     <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-blue-600" /> {ev.startDate} · {ev.location || 'Main Campus'}
+                      <Calendar className="w-3 h-3 text-[#078653]" /> {ev.startDate} · {ev.location || 'Main Campus'}
                     </p>
                   </div>
                   <Badge variant={ev.isHoliday ? 'amber' : 'green'} size="sm">{ev.category}</Badge>

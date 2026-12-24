@@ -148,11 +148,11 @@ export const AdminHostelOverviewPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Residents</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{stats.activeResidents}</h3>
-              <span className="text-[11px] font-semibold text-blue-600 mt-0.5 inline-block">
+              <span className="text-[11px] font-semibold text-[#078653] mt-0.5 inline-block">
                 {stats.occupancyRate} Occupancy
               </span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] flex items-center justify-center text-[#078653]">
               <Users className="w-6 h-6" />
             </div>
           </div>
@@ -176,9 +176,9 @@ export const AdminHostelOverviewPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Hostel Blocks</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{blocks.length} Blocks</h3>
-              <span className="text-[11px] font-semibold text-indigo-600 mt-0.5 inline-block">Live Registry</span>
+              <span className="text-[11px] font-semibold text-[#292D32] mt-0.5 inline-block">Live Registry</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center text-[#292D32]">
               <CalendarCheck className="w-6 h-6" />
             </div>
           </div>
@@ -247,9 +247,9 @@ export const AdminHostelOverviewPage: React.FC = () => {
 
         <button
           onClick={() => navigate('/hostel/outpass')}
-          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-blue-500/50 hover:shadow-md transition-all text-left group"
+          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#078653]/50 hover:shadow-md transition-all text-left group"
         >
-          <CalendarCheck className="w-5 h-5 text-blue-600 mb-2 group-hover:scale-110 transition-transform" />
+          <CalendarCheck className="w-5 h-5 text-[#078653] mb-2 group-hover:scale-110 transition-transform" />
           <h4 className="text-xs font-bold text-slate-900">Leave & Outpass</h4>
           <p className="text-[11px] text-slate-500 mt-0.5">Parent-verified gate passes</p>
         </button>
@@ -265,9 +265,9 @@ export const AdminHostelOverviewPage: React.FC = () => {
 
         <button
           onClick={() => navigate('/hostel/complaints')}
-          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-indigo-500/50 hover:shadow-md transition-all text-left group"
+          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#292D32]/50 hover:shadow-md transition-all text-left group"
         >
-          <AlertCircle className="w-5 h-5 text-indigo-600 mb-2 group-hover:scale-110 transition-transform" />
+          <AlertCircle className="w-5 h-5 text-[#292D32] mb-2 group-hover:scale-110 transition-transform" />
           <h4 className="text-xs font-bold text-slate-900">Hostel Maintenance</h4>
           <p className="text-[11px] text-slate-500 mt-0.5">Room & electrical repairs</p>
         </button>

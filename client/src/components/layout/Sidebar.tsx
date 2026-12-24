@@ -40,7 +40,8 @@ import {
   Lock,
   QrCode,
   Medal,
-  Repeat
+  Repeat,
+  Image as ImageIcon,
 } from 'lucide-react';
 import type { UserRole } from '../../types';
 import { getFeatureForPath, isFeatureEnabledForInstitution } from '../../utils/planEntitlements';
@@ -244,6 +245,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
     { label: 'School-Wise Faculty', path: '/super-admin/faculty', icon: GraduationCap },
     { label: 'School-Wise Classes', path: '/super-admin/classes', icon: BookOpen },
     { label: 'School-Wise Admissions', path: '/super-admin/admissions', icon: UserPlus },
+    { label: 'Overview Campus Images', path: '/super-admin/campus-images', icon: ImageIcon },
     { label: 'Platform Notice Board', path: '/super-admin/notices', icon: Bell },
     { label: 'Platform Settings', path: '/settings', icon: Settings },
   ];
@@ -471,14 +473,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
                     : isActive && (!location.search || !item.path.startsWith('/dashboard'));
                   return `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 ${
                     isSectionActive
-                      ? 'bg-gradient-to-r from-emerald-50 to-blue-50 text-emerald-700 shadow-xs border border-emerald-200/60 font-bold'
+                      ? 'bg-[#D1FAE5]/65 text-[#078653] shadow-xs border border-[#078653]/20 font-bold'
                       : isLocked
-                      ? 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'text-slate-400 hover:bg-[#F8FAFC] hover:text-[#64748B]'
+                      : 'text-[#292D32] hover:bg-[#F8FAFC] hover:text-[#078653]'
                   }`;
                 }}
               >
-                <Icon className={`w-4 h-4 shrink-0 ${isLocked ? 'text-slate-400' : 'text-emerald-600'}`} />
+                <Icon className={`w-4 h-4 shrink-0 ${isLocked ? 'text-slate-400' : 'text-[#078653]'}`} />
                 <span className="truncate flex-1">{item.label}</span>
                 {isLocked && (
                   <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-label="Locked in current package" />
@@ -494,7 +496,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
                   </span>
                 )}
                 {!isLocked && item.path === '/leave/requests' && isApprovalManager && pendingLeavesCount > 0 && (
-                  <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-blue-600 text-white shadow-xs animate-pulse">
+                  <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black bg-[#078653] text-white shadow-xs animate-pulse">
                     {pendingLeavesCount}
                   </span>
                 )}

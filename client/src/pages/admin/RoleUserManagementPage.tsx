@@ -322,9 +322,9 @@ export const RoleUserManagementPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Student Logins</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{studentCount}</h3>
-              <span className="text-[11px] font-semibold text-blue-600 mt-0.5 inline-block">Active Enrolled</span>
+              <span className="text-[11px] font-semibold text-[#078653] mt-0.5 inline-block">Active Enrolled</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] flex items-center justify-center text-[#078653]">
               <Users className="w-6 h-6" />
             </div>
           </div>
@@ -335,9 +335,9 @@ export const RoleUserManagementPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Faculty & Staff</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{facultyCount}</h3>
-              <span className="text-[11px] font-semibold text-indigo-600 mt-0.5 inline-block">Teaching Staff</span>
+              <span className="text-[11px] font-semibold text-[#292D32] mt-0.5 inline-block">Teaching Staff</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center text-[#292D32]">
               <ShieldCheck className="w-6 h-6" />
             </div>
           </div>

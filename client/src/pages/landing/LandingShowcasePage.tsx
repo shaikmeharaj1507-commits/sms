@@ -1,25 +1,32 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
+  BookMarked,
+  BookOpen,
   Building2,
   Calculator,
+  Calendar,
   Check,
   CheckCircle2,
   CreditCard,
   FileCheck,
   GraduationCap,
+  HeartHandshake,
   Home,
   Layers,
   Lock,
   LogIn,
+  Palette,
   PanelsTopLeft,
   Receipt,
+  School,
   ShieldCheck,
   Smartphone,
   UserPlus,
+  Users,
   Zap,
 } from 'lucide-react';
 import API, { apiBaseURL } from '../../services/api';
@@ -57,55 +64,145 @@ const ROLE_PORTALS = [
   {
     role: 'Super Admin',
     code: 'SUPER_ADMIN',
-    color: 'emerald',
+    icon: ShieldCheck,
+    theme: {
+      top: '#078653',
+      bg: 'linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 42%)',
+      border: '#A7F3D0',
+      iconBg: '#D1FAE5',
+      iconFg: '#078653',
+      badgeBg: '#078653',
+      badgeFg: '#FFFFFF',
+      actionFg: '#078653',
+    },
     desc: 'Platform controller: onboard schools, configure monthly/yearly pricing, verify payments & grant/suspend access.',
   },
   {
     role: 'Institution Admin',
     code: 'INSTITUTION_ADMIN',
-    color: 'blue',
+    icon: School,
+    theme: {
+      top: '#292D32',
+      bg: 'linear-gradient(180deg, #F1F5F9 0%, #FFFFFF 42%)',
+      border: '#CBD5E1',
+      iconBg: '#292D32',
+      iconFg: '#FFFFFF',
+      badgeBg: '#292D32',
+      badgeFg: '#FFFFFF',
+      actionFg: '#292D32',
+    },
     desc: 'Full school governance: upload custom School Logo, configure campus identity, manage staff/students & parent approvals.',
   },
   {
     role: 'Principal',
     code: 'PRINCIPAL',
-    color: 'indigo',
+    icon: GraduationCap,
+    theme: {
+      top: '#0D9488',
+      bg: 'linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 42%)',
+      border: '#99F6E4',
+      iconBg: '#CCFBF1',
+      iconFg: '#0F766E',
+      badgeBg: '#0F766E',
+      badgeFg: '#FFFFFF',
+      actionFg: '#0F766E',
+    },
     desc: 'Executive academic KPIs, exam schedules, parent approvals, leaves desk, staff overview, and verified certificates.',
   },
   {
     role: 'Teacher / Faculty',
     code: 'TEACHER',
-    color: 'emerald',
+    icon: BookOpen,
+    theme: {
+      top: '#D97706',
+      bg: 'linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 42%)',
+      border: '#FDE68A',
+      iconBg: '#FEF3C7',
+      iconFg: '#B45309',
+      badgeBg: '#D97706',
+      badgeFg: '#FFFFFF',
+      actionFg: '#B45309',
+    },
     desc: 'Class/subject allocations, daily attendance marking, homework grading, marksheets, and direct parent messaging.',
   },
   {
     role: 'Accountant',
     code: 'ACCOUNTANT',
-    color: 'blue',
+    icon: Receipt,
+    theme: {
+      top: '#059669',
+      bg: 'linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 42%)',
+      border: '#6EE7B7',
+      iconBg: '#D1FAE5',
+      iconFg: '#047857',
+      badgeBg: '#059669',
+      badgeFg: '#FFFFFF',
+      actionFg: '#047857',
+    },
     desc: 'Fee structures, automated student invoices, cash/UPI collection, dynamic school-logo PDF receipts, refunds & expense ledger.',
   },
   {
     role: 'Librarian',
     code: 'LIBRARIAN',
-    color: 'amber',
+    icon: BookMarked,
+    theme: {
+      top: '#E11D48',
+      bg: 'linear-gradient(180deg, #FFF1F2 0%, #FFFFFF 42%)',
+      border: '#FECDD3',
+      iconBg: '#FFE4E6',
+      iconFg: '#BE123C',
+      badgeBg: '#E11D48',
+      badgeFg: '#FFFFFF',
+      actionFg: '#BE123C',
+    },
     desc: 'Book catalog, issue/return renewals, overdue fine tracking, lost/damaged incident reporting, and receipt printing.',
   },
   {
     role: 'Hostel Warden',
     code: 'WARDEN',
-    color: 'indigo',
+    icon: Home,
+    theme: {
+      top: '#7C3AED',
+      bg: 'linear-gradient(180deg, #F5F3FF 0%, #FFFFFF 42%)',
+      border: '#DDD6FE',
+      iconBg: '#EDE9FE',
+      iconFg: '#6D28D9',
+      badgeBg: '#7C3AED',
+      badgeFg: '#FFFFFF',
+      actionFg: '#6D28D9',
+    },
     desc: 'Hostel blocks & bed capacity, resident allocation, night attendance, outpass approvals, mess menu, and visitor logs.',
   },
   {
     role: 'Student',
     code: 'STUDENT',
-    color: 'emerald',
+    icon: Award,
+    theme: {
+      top: '#EA580C',
+      bg: 'linear-gradient(180deg, #FFF7ED 0%, #FFFFFF 42%)',
+      border: '#FED7AA',
+      iconBg: '#FFEDD5',
+      iconFg: '#C2410C',
+      badgeBg: '#EA580C',
+      badgeFg: '#FFFFFF',
+      actionFg: '#C2410C',
+    },
     desc: 'Attendance analytics, live timetable, assignment uploads, report cards, fee dues & downloadable receipts (Web + Mobile).',
   },
   {
     role: 'Parent / Guardian',
     code: 'PARENT',
-    color: 'blue',
+    icon: HeartHandshake,
+    theme: {
+      top: '#16A34A',
+      bg: 'linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 42%)',
+      border: '#BBF7D0',
+      iconBg: '#DCFCE7',
+      iconFg: '#15803D',
+      badgeBg: '#16A34A',
+      badgeFg: '#FFFFFF',
+      actionFg: '#15803D',
+    },
     desc: 'Approved child linking, fee payments, downloadable receipts, attendance tracking, leave requests & teacher chat.',
   },
 ];
@@ -113,7 +210,17 @@ const ROLE_PORTALS = [
 const MODULE_SUITES = [
   {
     title: 'Academics, Classes & Exams',
+    tag: 'Academics Suite',
     icon: GraduationCap,
+    theme: {
+      top: '#078653',
+      bg: 'linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 38%)',
+      border: '#A7F3D0',
+      iconBg: '#D1FAE5',
+      iconFg: '#078653',
+      badgeBg: '#078653',
+      badgeFg: '#FFFFFF',
+    },
     items: [
       'Bulk Class 5–10 section builders & teacher allocations',
       'Editable Day-Time Weekly Timetable matrix',
@@ -123,7 +230,17 @@ const MODULE_SUITES = [
   },
   {
     title: 'Treasury & Branded Receipts',
+    tag: 'Finance & Audit',
     icon: Receipt,
+    theme: {
+      top: '#D97706',
+      bg: 'linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 38%)',
+      border: '#FDE68A',
+      iconBg: '#FEF3C7',
+      iconFg: '#B45309',
+      badgeBg: '#D97706',
+      badgeFg: '#FFFFFF',
+    },
     items: [
       'School-specific logo, address, affiliation & signatory on every PDF',
       'Fee structures, invoice generation, scholarships & fee refunds',
@@ -133,7 +250,17 @@ const MODULE_SUITES = [
   },
   {
     title: 'Library, Hostel & Transport',
+    tag: 'Campus Operations',
     icon: Home,
+    theme: {
+      top: '#7C3AED',
+      bg: 'linear-gradient(180deg, #F5F3FF 0%, #FFFFFF 38%)',
+      border: '#DDD6FE',
+      iconBg: '#EDE9FE',
+      iconFg: '#6D28D9',
+      badgeBg: '#7C3AED',
+      badgeFg: '#FFFFFF',
+    },
     items: [
       'Book issue/return circulation with overdue fine receipts',
       'Hostel rooms, resident beds, night curfew attendance & outpasses',
@@ -143,7 +270,17 @@ const MODULE_SUITES = [
   },
   {
     title: 'Live Communication & Mobile',
+    tag: 'Web + Expo Sync',
     icon: Smartphone,
+    theme: {
+      top: '#0D9488',
+      bg: 'linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 38%)',
+      border: '#99F6E4',
+      iconBg: '#CCFBF1',
+      iconFg: '#0F766E',
+      badgeBg: '#0F766E',
+      badgeFg: '#FFFFFF',
+    },
     items: [
       'Institution-isolated SSE real-time notices & parent-teacher chat',
       'Expo React Native Mobile App for Teachers, Staff, Students & Parents',
@@ -153,12 +290,103 @@ const MODULE_SUITES = [
   },
 ];
 
+const LAUNCH_STEPS = [
+  {
+    step: 'STEP 01',
+    title: '1. School Registration & Package',
+    meta: 'Instant Self-Serve Onboarding',
+    icon: Building2,
+    theme: {
+      top: '#078653',
+      bg: 'linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 44%)',
+      border: '#A7F3D0',
+      iconBg: '#D1FAE5',
+      iconFg: '#078653',
+      badgeBg: '#078653',
+      badgeFg: '#FFFFFF',
+    },
+    desc: 'Choose a Monthly or Yearly plan and register as an Institution Admin, or join your existing campus with your School Code.',
+  },
+  {
+    step: 'STEP 02',
+    title: '2. Super Admin Verification',
+    meta: 'Tenant Isolation Provisioned',
+    icon: CreditCard,
+    theme: {
+      top: '#292D32',
+      bg: 'linear-gradient(180deg, #F1F5F9 0%, #FFFFFF 44%)',
+      border: '#CBD5E1',
+      iconBg: '#292D32',
+      iconFg: '#FFFFFF',
+      badgeBg: '#292D32',
+      badgeFg: '#FFFFFF',
+    },
+    desc: 'Platform Super Admin verifies subscription payment, grants instant institution access, and monitors all campuses centrally.',
+  },
+  {
+    step: 'STEP 03',
+    title: '3. Branded Operations',
+    meta: 'Dynamic Web & Mobile Sync',
+    icon: FileCheck,
+    theme: {
+      top: '#D97706',
+      bg: 'linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 44%)',
+      border: '#FDE68A',
+      iconBg: '#FEF3C7',
+      iconFg: '#B45309',
+      badgeBg: '#D97706',
+      badgeFg: '#FFFFFF',
+    },
+    desc: 'Upload your School Logo & campus contact info once — Web & Mobile fee receipts and certificates adapt dynamically.',
+  },
+];
+
+const DEFAULT_CAMPUS_IMAGE = '/default-campus.jpg';
+
+const HERO_LINE_1_WORDS = ['One', 'Intelligent', 'ERP', 'for', 'Every'];
+const HERO_LINE_2_WORDS = ['School', '&', 'Every', 'Role.'];
+
+const AnimatedHeroLine: React.FC<{ words: string[]; startCharIndex: number }> = ({ words, startCharIndex }) => {
+  let cursor = startCharIndex;
+  return (
+    <>
+      {words.map((word, wIdx) => {
+        const chars = word.split('');
+        return (
+          <React.Fragment key={`${word}-${wIdx}`}>
+            <span className="inline-block whitespace-nowrap text-[#292D32]">
+              {chars.map((ch, cIdx) => {
+                const delayMs = cursor * 18;
+                cursor += 1;
+                return (
+                  <span
+                    key={`${cIdx}-${ch}`}
+                    className="hero-letter text-[#292D32]"
+                    style={{ animationDelay: `${delayMs}ms` }}
+                  >
+                    {ch}
+                  </span>
+                );
+              })}
+            </span>
+            {wIdx < words.length - 1 && ' '}
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
+};
+
 export const LandingShowcasePage: React.FC = () => {
-  const { user, isAuthenticated } = useAuth();
+  const { user, institution, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [heroAnimKey, setHeroAnimKey] = useState<number>(0);
   const [activePage, setActivePage] = useState<number>(0);
+
+  // Tenant-scoped campus image for landing hero bottom-right showcase
+  const [campusImageUrl, setCampusImageUrl] = useState<string>('');
 
   // Live SaaS Plans from Super Admin DB
   const [plans, setPlans] = useState<PublicPlan[]>([]);
@@ -210,6 +438,9 @@ export const LandingShowcasePage: React.FC = () => {
             fetchPlans();
           }
         });
+        es.addEventListener('overview_campus_updated', () => {
+          window.dispatchEvent(new Event('eduos_institution_settings_updated'));
+        });
       } catch {
         // Fallback gracefully
       }
@@ -229,6 +460,40 @@ export const LandingShowcasePage: React.FC = () => {
       if (es) es.close();
     };
   }, [fetchPlans]);
+
+  const fetchCampusImage = useCallback(async () => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const schoolParam = searchParams.get('school') || searchParams.get('institutionCode') || '';
+
+      if (isAuthenticated && !schoolParam) {
+        if (institution?.campusImage) {
+          setCampusImageUrl(institution.campusImage);
+          return;
+        }
+      }
+
+      const res = await API.get('/institutions/public/campus-image', {
+        params: schoolParam ? { school: schoolParam } : undefined,
+      });
+      const fetched = typeof res.data?.campusImage === 'string' ? res.data.campusImage : '';
+      setCampusImageUrl(fetched);
+    } catch {
+      setCampusImageUrl('');
+    }
+  }, [isAuthenticated, institution?.campusImage]);
+
+  useEffect(() => {
+    fetchCampusImage();
+    const handleBrandingSync = () => {
+      fetchCampusImage();
+    };
+    window.addEventListener('eduos_institution_settings_updated', handleBrandingSync);
+    return () => window.removeEventListener('eduos_institution_settings_updated', handleBrandingSync);
+  }, [fetchCampusImage]);
+
+  const resolvedCampusImage =
+    (isAuthenticated && institution?.campusImage) || campusImageUrl || DEFAULT_CAMPUS_IMAGE;
 
   const activePlan =
     plans.find((p) => p.code === selectedPlanCode) || plans.find((p) => p.isPopular) || plans[0];
@@ -299,11 +564,31 @@ export const LandingShowcasePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F7FAF8] via-[#EFF6FF]/60 to-[#DCFCE7]/50 text-slate-900 flex flex-col">
-      {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
+    <div className="min-h-screen bg-[#F8FAFC] text-[#292D32] flex flex-col relative overflow-x-clip">
+      {/* Clean ambient floating mint backdrop waves */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div className="hero-orb-float absolute -top-32 right-[-8%] w-[640px] h-[640px] rounded-full bg-[#D1FAE5]/45 blur-3xl" />
+        <div
+          className="hero-orb-float absolute bottom-[-120px] right-[4%] w-[720px] h-[420px] rounded-full bg-[#D1FAE5]/55 blur-3xl"
+          style={{ animationDelay: '3s' }}
+        />
+        <div
+          className="hero-orb-float absolute top-[22%] left-[-10%] w-[420px] h-[420px] rounded-full bg-[#D1FAE5]/25 blur-3xl"
+          style={{ animationDelay: '6s' }}
+        />
+      </div>
+
+      {showSplash && (
+        <SplashScreen
+          onComplete={() => {
+            setShowSplash(false);
+            setHeroAnimKey((k) => k + 1);
+          }}
+        />
+      )}
 
       {/* Upper Persistent Navigation Header with Login & Sign Up */}
-      <header className="sticky top-0 z-40 glass-panel border-b border-slate-200/70">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] shadow-2xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <button
             type="button"
@@ -313,20 +598,20 @@ export const LandingShowcasePage: React.FC = () => {
             <img
               src="/logo.png"
               alt="Edu Sync AI"
-              className="w-9 h-9 rounded-xl object-contain bg-white border border-emerald-200/70 p-0.5 shadow-xs"
+              className="w-9 h-9 rounded-xl object-contain bg-white border border-[#D1FAE5] p-0.5 shadow-xs"
             />
             <div>
-              <p className="text-sm font-black tracking-tight text-slate-900 leading-none">
-                Edu Sync <span className="text-emerald-700">AI</span>
+              <p className="text-sm font-black tracking-tight text-[#292D32] leading-none">
+                Edu Sync <span className="text-[#078653]">AI</span>
               </p>
-              <p className="text-[10px] font-bold text-slate-500 mt-0.5 hidden sm:block">
+              <p className="text-[10px] font-bold text-[#64748B] mt-0.5 hidden sm:block">
                 Multi-Tenant Campus ERP
               </p>
             </div>
           </button>
 
           {/* Multi-Page Switcher in Header */}
-          <nav className="hidden lg:flex items-center gap-1 bg-slate-100/90 p-1 rounded-full border border-slate-200/70">
+          <nav className="hidden lg:flex items-center gap-1 bg-[#F8FAFC] p-1 rounded-full border border-[#E2E8F0] shadow-2xs">
             {SHOWCASE_PAGES.map((p) => {
               const isCurrent = activePage === p.id;
               return (
@@ -336,8 +621,8 @@ export const LandingShowcasePage: React.FC = () => {
                   onClick={() => setActivePage(p.id)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                     isCurrent
-                      ? 'bg-gradient-to-r from-[#166534] to-[#22C55E] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                      ? 'bg-[#078653] text-white shadow-sm shadow-[#078653]/25'
+                      : 'text-[#292D32] hover:text-[#078653] hover:bg-white'
                   }`}
                 >
                   {p.id + 1}. {p.short}
@@ -346,7 +631,7 @@ export const LandingShowcasePage: React.FC = () => {
             })}
           </nav>
 
-          {/* Upper-Right Auth Controls: Login / Sign Up */}
+          {/* Upper-Right Auth Controls: 30-day Demo / Login / Sign Up */}
           <div className="flex items-center gap-2 shrink-0">
             {isAuthenticated && user ? (
               <PillButton variant="green" size="sm" onClick={handleDashboardRedirect} icon={<ArrowRight className="w-3.5 h-3.5" />}>
@@ -354,19 +639,23 @@ export const LandingShowcasePage: React.FC = () => {
               </PillButton>
             ) : (
               <>
-                <Link to="/demo-request" className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-black transition-all hover:bg-emerald-100">
+                <Link
+                  to="/demo-request"
+                  className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] text-[#078653] text-xs font-extrabold transition-all hover:bg-[#D1FAE5]"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
                   30-day Demo
                 </Link>
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition-all shadow-2xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#292D32] text-xs font-bold transition-all shadow-2xs"
                 >
-                  <LogIn className="w-3.5 h-3.5 text-blue-600" />
+                  <LogIn className="w-3.5 h-3.5 text-[#078653]" />
                   Login
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#166534] to-[#22C55E] hover:opacity-95 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#078653] to-[#10B981] hover:opacity-95 text-white text-xs font-bold shadow-md shadow-[#078653]/20 transition-all"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   Sign Up
@@ -377,16 +666,16 @@ export const LandingShowcasePage: React.FC = () => {
         </div>
 
         {/* Mobile/Tablet Page Stepper Bar */}
-        <div className="lg:hidden border-t border-slate-200/60 px-3 py-2 flex items-center gap-1.5 overflow-x-auto bg-white/80">
+        <div className="lg:hidden border-t border-[#E2E8F0] px-3 py-2 flex items-center gap-1.5 overflow-x-auto bg-white">
           {SHOWCASE_PAGES.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => setActivePage(p.id)}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all ${
                 activePage === p.id
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  ? 'bg-[#078653] text-white'
+                  : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#292D32]'
               }`}
             >
               {p.id + 1}. {p.short}
@@ -396,11 +685,11 @@ export const LandingShowcasePage: React.FC = () => {
       </header>
 
       {/* Main Multi-Page Content Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-6">
         {/* Top Page Breadcrumb & Live Indicator */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200/80 text-[11px] font-extrabold text-slate-700 shadow-2xs">
-            <Layers className="w-3.5 h-3.5 text-emerald-600" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-[#E2E8F0] text-[11px] font-extrabold text-[#292D32] shadow-2xs">
+            <Layers className="w-3.5 h-3.5 text-[#078653]" />
             Page {activePage + 1} of {SHOWCASE_PAGES.length} — {SHOWCASE_PAGES[activePage].title}
           </div>
 
@@ -408,18 +697,18 @@ export const LandingShowcasePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowSplash(true)}
-              className="text-[11px] font-bold text-slate-500 hover:text-emerald-700 cursor-pointer"
+              className="text-[11px] font-bold text-[#64748B] hover:text-[#078653] cursor-pointer transition-colors"
             >
               Replay Splash
             </button>
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border transition-all ${
                 liveSyncPulse
-                  ? 'bg-emerald-100 text-emerald-900 border-emerald-400 scale-105'
-                  : 'bg-white text-slate-600 border-slate-200'
+                  ? 'bg-[#D1FAE5] text-[#078653] border-[#078653] scale-105'
+                  : 'bg-white text-[#64748B] border-[#E2E8F0]'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#078653] animate-pulse" />
               {liveSyncPulse ? 'Pricing Updated Live!' : 'Live Cloud Connected'}
             </span>
           </div>
@@ -427,79 +716,176 @@ export const LandingShowcasePage: React.FC = () => {
 
         {/* PAGE 1: PLATFORM OVERVIEW */}
         {activePage === 0 && (
-          <div className="space-y-8 animate-fade-in">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-7 space-y-5">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
-                  <PanelsTopLeft className="w-3.5 h-3.5 text-emerald-600" /> Multi-Tenant SaaS • Web &amp; Mobile Unified
+          <div key={`hero-${heroAnimKey}`} className="relative">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+              {/* Left Column: Hero Headline (Letter Animation), Description, CTAs & 4 Feature Cards */}
+              <div className="lg:col-span-7 space-y-5 lg:pt-2">
+                <div
+                  className="hero-stagger inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#D1FAE5] text-[#078653] text-xs font-extrabold border border-[#A7F3D0]/80 shadow-2xs"
+                  style={{ animationDelay: '30ms' }}
+                >
+                  <PanelsTopLeft className="w-3.5 h-3.5 text-[#078653]" />
+                  <span>Multi-Tenant SaaS • Web &amp; Mobile Unified</span>
                 </div>
-                <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-[1.12]">
-                  One Intelligent ERP for <span className="text-emerald-700">Every School</span> &amp;{' '}
-                  <span className="text-blue-700">Every Role</span>.
-                </h1>
-                <p className="text-sm sm:text-base text-slate-600 font-medium leading-relaxed max-w-2xl">
+
+                <div>
+                  <h1 className="text-3xl sm:text-[42px] lg:text-[48px] font-black text-[#292D32] tracking-tight leading-[1.14] max-w-[650px]">
+                    <AnimatedHeroLine words={HERO_LINE_1_WORDS} startCharIndex={0} />
+                    <br className="hidden sm:inline" />{' '}
+                    <AnimatedHeroLine words={HERO_LINE_2_WORDS} startCharIndex={28} />
+                    <span
+                      className="hero-stagger hero-dot-pulse inline-block w-2.5 h-2.5 rounded-full bg-[#078653] ml-2 align-baseline"
+                      style={{ animationDelay: '780ms' }}
+                      aria-hidden="true"
+                    />
+                  </h1>
+                  <div
+                    className="hero-underline-draw mt-3 h-[3px] w-28 sm:w-36 rounded-full bg-[#078653]"
+                    style={{ animationDelay: '520ms' }}
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <p
+                  className="hero-stagger text-sm sm:text-base text-[#64748B] font-medium leading-relaxed max-w-2xl"
+                  style={{ animationDelay: '500ms' }}
+                >
                   Edu Sync AI powers isolated multi-tenant campuses from a single platform — complete with Super Admin
                   subscription licensing, 9 specialized portals, custom school logos on receipts &amp; certificates, and
                   real-time sync across Web and Expo Mobile apps.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <PillButton variant="green" size="lg" onClick={() => setActivePage(3)} icon={<Calculator className="w-4 h-4" />}>
+                <div
+                  className="hero-stagger flex flex-wrap items-center gap-3.5 pt-2"
+                  style={{ animationDelay: '620ms' }}
+                >
+                  <PillButton
+                    variant="green"
+                    size="lg"
+                    className="cta-shine hover:-translate-y-0.5 active:scale-[0.98]"
+                    onClick={() => setActivePage(3)}
+                    icon={<Calculator className="w-4 h-4" />}
+                  >
                     Explore Monthly &amp; Yearly Pricing
                   </PillButton>
-                  <PillButton variant="blue" size="lg" onClick={() => setActivePage(1)} icon={<ArrowRight className="w-4 h-4" />}>
+                  <PillButton
+                    variant="charcoal"
+                    size="lg"
+                    className="hover:-translate-y-0.5 active:scale-[0.98]"
+                    onClick={() => setActivePage(1)}
+                    icon={<ArrowRight className="w-4 h-4" />}
+                  >
                     View All 9 Portals
                   </PillButton>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 pt-4">
                   {[
-                    { label: 'Role Portals', val: '9 Roles' },
-                    { label: 'Data Isolation', val: '100% Tenant' },
-                    { label: 'Branded PDFs', val: 'Dynamic Logo' },
-                    { label: 'Platforms', val: 'Web + Mobile' },
-                  ].map((item) => (
-                    <div key={item.label} className="p-3 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-                      <p className="text-sm font-black text-slate-900">{item.val}</p>
-                      <p className="text-[11px] font-semibold text-slate-500">{item.label}</p>
-                    </div>
-                  ))}
+                    { label: 'Role Portals', val: '9 Roles', icon: Users },
+                    { label: 'Data Isolation', val: '100% Tenant', icon: ShieldCheck },
+                    { label: 'Branded PDFs', val: 'Dynamic Logo', icon: Palette },
+                    { label: 'Platforms', val: 'Web + Mobile', icon: Smartphone },
+                  ].map((item, idx) => {
+                    const FeatureIcon = item.icon;
+                    return (
+                      <div
+                        key={item.label}
+                        className="hero-stagger group p-3 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs hover:shadow-lg hover:shadow-[#078653]/10 hover:-translate-y-1 hover:border-[#A7F3D0] transition-all duration-300 flex items-center gap-2.5 cursor-default"
+                        style={{ animationDelay: `${700 + idx * 85}ms` }}
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-[#D1FAE5]/75 text-[#078653] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
+                          <FeatureIcon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-[#292D32] leading-tight">{item.val}</p>
+                          <p className="text-[11px] font-semibold text-[#64748B] leading-tight mt-0.5">{item.label}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Right Column: Live Multi-Tenant Architecture Card */}
-              <div className="lg:col-span-5 space-y-4">
-                <div className="kpi-animated-border kpi-emerald">
-                  <div className="bg-white rounded-[1.35rem] p-6 space-y-4">
+              {/* Right Column: Multi-Tenant SaaS Isolation Card + School Campus Photograph */}
+              <div className="lg:col-span-5 space-y-5">
+                <div className="hero-slide-right" style={{ animationDelay: '320ms' }}>
+                  <div className="kpi-animated-border kpi-emerald">
+                    <div className="rounded-[1.38rem] bg-white p-5 sm:p-6 space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black uppercase tracking-wider text-emerald-700">
+                      <span className="text-xs font-black uppercase tracking-wider text-[#078653]">
                         Multi-Tenant SaaS Isolation
                       </span>
-                      <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                      <ShieldCheck className="w-5 h-5 text-[#078653] kpi-icon-float" />
                     </div>
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
-                      <div className="flex items-center justify-between font-bold text-slate-800">
+
+                    <div
+                      className="hero-stagger p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5 text-xs hover:border-[#A7F3D0] transition-colors"
+                      style={{ animationDelay: '480ms' }}
+                    >
+                      <div className="flex items-center justify-between font-bold text-[#292D32]">
                         <span>Super Admin Control Plane</span>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#D1FAE5] text-[#078653] text-[10px] font-extrabold">
                           Platform Owner
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-[#64748B] leading-relaxed">
                         Manages School onboarding, Monthly/Yearly subscription packages, payment verification, and instant access gating.
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-                        <p className="font-black text-emerald-900">School A (SCH-A)</p>
-                        <p className="text-[10px] text-emerald-800 mt-1">Isolated students, fees, Logo A receipts &amp; Admin A.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div
+                        className="hero-stagger group p-3.5 rounded-2xl bg-[#ECFDF5] border border-[#D1FAE5] hover:-translate-y-0.5 hover:shadow-md hover:border-[#078653]/40 transition-all duration-300"
+                        style={{ animationDelay: '580ms' }}
+                      >
+                        <div className="flex items-center gap-1.5 font-black text-[#292D32]">
+                          <School className="w-3.5 h-3.5 text-[#078653] shrink-0 transition-transform group-hover:scale-110" />
+                          <span>School A (SCH-A)</span>
+                        </div>
+                        <p className="text-[10px] text-[#64748B] mt-1.5 leading-relaxed">
+                          Isolated students, fees, Logo A receipts &amp; Admin A.
+                        </p>
                       </div>
-                      <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200">
-                        <p className="font-black text-blue-900">School B (SCH-B)</p>
-                        <p className="text-[10px] text-blue-800 mt-1">Isolated records, Logo B certificates &amp; Admin B.</p>
+                      <div
+                        className="hero-stagger group p-3.5 rounded-2xl bg-[#ECFDF5] border border-[#D1FAE5] hover:-translate-y-0.5 hover:shadow-md hover:border-[#078653]/40 transition-all duration-300"
+                        style={{ animationDelay: '680ms' }}
+                      >
+                        <div className="flex items-center gap-1.5 font-black text-[#292D32]">
+                          <School className="w-3.5 h-3.5 text-[#078653] shrink-0 transition-transform group-hover:scale-110" />
+                          <span>School B (SCH-B)</span>
+                        </div>
+                        <p className="text-[10px] text-[#64748B] mt-1.5 leading-relaxed">
+                          Isolated records, Logo B certificates &amp; Admin B.
+                        </p>
                       </div>
                     </div>
                   </div>
+                  </div>
+                </div>
+
+                {/* Blended Bottom-Right School / College Campus Visual with gentle Ken Burns motion */}
+                <div
+                  className="campus-image-enter group relative rounded-3xl overflow-hidden border border-[#E2E8F0] bg-[#ECFDF5]/60 shadow-md hover:shadow-xl hover:shadow-[#078653]/12 transition-shadow duration-500"
+                  style={{ animationDelay: '600ms' }}
+                >
+                  <img
+                    src={resolvedCampusImage}
+                    alt="School Campus"
+                    className="campus-ken-burns w-full h-[225px] sm:h-[250px] object-cover object-center block transition-transform duration-700 group-hover:scale-[1.08]"
+                    onError={(e) => {
+                      if (e.currentTarget.src !== `${window.location.origin}${DEFAULT_CAMPUS_IMAGE}`) {
+                        e.currentTarget.src = DEFAULT_CAMPUS_IMAGE;
+                      }
+                    }}
+                  />
+                  {/* Subtle edge blend into surrounding mint hero wash */}
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, rgba(248,250,252,0.45) 0%, rgba(248,250,252,0) 22%), linear-gradient(180deg, rgba(248,250,252,0.35) 0%, rgba(248,250,252,0) 24%, rgba(209,250,229,0.22) 100%)',
+                    }}
+                  />
                 </div>
               </div>
             </div>
@@ -509,45 +895,74 @@ export const LandingShowcasePage: React.FC = () => {
         {/* PAGE 2: ALL 9 ROLE PORTALS */}
         {activePage === 1 && (
           <div className="space-y-6 animate-fade-in">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="page-header-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
-                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-black text-[#292D32] tracking-tight">
                   9 Dedicated Role-Based Portals
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 font-medium mt-1">
+                <div className="hero-underline-draw mt-2 h-[3px] w-20 rounded-full bg-[#078653]" style={{ animationDelay: '180ms' }} />
+                <p className="text-xs sm:text-sm text-[#64748B] font-medium mt-2">
                   Every campus stakeholder gets purpose-built dashboards, workflows, and permissions — including Super Admin &amp; Institution Admin.
                 </p>
               </div>
               <Link
                 to="/register"
-                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 hover:text-emerald-800"
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#078653] hover:underline shrink-0"
               >
                 Register with Any Role <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {ROLE_PORTALS.map((item) => (
-                <div key={item.code} className="card-3d p-5 bg-white flex flex-col justify-between gap-4">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-black text-slate-900">{item.role}</span>
-                      <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                        {item.code}
-                      </span>
+              {ROLE_PORTALS.map((item, idx) => {
+                const RoleIcon = item.icon;
+                const t = item.theme;
+                return (
+                  <div
+                    key={item.code}
+                    className="hero-stagger exec-card-sheen group rounded-2xl p-5 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4"
+                    style={{
+                      animationDelay: `${idx * 65}ms`,
+                      background: t.bg,
+                      border: `1px solid ${t.border}`,
+                      borderTop: `4px solid ${t.top}`,
+                    }}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 shadow-2xs"
+                            style={{ backgroundColor: t.iconBg, color: t.iconFg }}
+                          >
+                            <RoleIcon className="w-4 h-4" />
+                          </div>
+                          <span className="text-sm font-black text-[#292D32] truncate">{item.role}</span>
+                        </div>
+                        <span
+                          className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 shadow-2xs"
+                          style={{ backgroundColor: t.badgeBg, color: t.badgeFg }}
+                        >
+                          {item.code}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#64748B] leading-relaxed">{item.desc}</p>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
+                    <div className="flex items-center justify-between pt-3 border-t border-[#E2E8F0]/75 text-[11px] font-bold">
+                      <span className="text-[#078653] inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Access Controlled
+                      </span>
+                      <Link
+                        to="/login"
+                        className="hover:underline inline-flex items-center gap-1 transition-transform group-hover:translate-x-0.5"
+                        style={{ color: t.actionFg }}
+                      >
+                        Sign In →
+                      </Link>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-[11px] font-bold">
-                    <span className="text-emerald-700 inline-flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Access Controlled
-                    </span>
-                    <Link to="/login" className="text-blue-600 hover:underline">
-                      Sign In →
-                    </Link>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -555,30 +970,61 @@ export const LandingShowcasePage: React.FC = () => {
         {/* PAGE 3: COMPLETE MODULES & SUITES */}
         {activePage === 2 && (
           <div className="space-y-6 animate-fade-in">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                Complete School &amp; College Management Suites
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 font-medium mt-1">
-                Everything from admissions and timetables to fee receipts, hostel wardens, library circulation, and transport routes.
-              </p>
+            <div className="page-header-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-black text-[#292D32] tracking-tight">
+                  Complete School &amp; College Management Suites
+                </h2>
+                <div className="hero-underline-draw mt-2 h-[3px] w-24 rounded-full bg-[#078653]" style={{ animationDelay: '180ms' }} />
+                <p className="text-xs sm:text-sm text-[#64748B] font-medium mt-2">
+                  Everything from admissions and timetables to fee receipts, hostel wardens, library circulation, and transport routes.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D1FAE5] text-[#078653] text-[11px] font-extrabold border border-[#A7F3D0] shrink-0 self-start sm:self-auto">
+                <Layers className="w-3.5 h-3.5" /> 4 Integrated Suites
+              </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {MODULE_SUITES.map((suite) => {
+              {MODULE_SUITES.map((suite, idx) => {
                 const Icon = suite.icon;
+                const t = suite.theme;
                 return (
-                  <div key={suite.title} className="card-3d p-6 bg-white space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-50 to-blue-50 border border-emerald-200/70 flex items-center justify-center text-emerald-700">
-                        <Icon className="w-5 h-5" />
+                  <div
+                    key={suite.title}
+                    className="hero-stagger exec-card-sheen group rounded-2xl p-6 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 space-y-4"
+                    style={{
+                      animationDelay: `${idx * 90}ms`,
+                      background: t.bg,
+                      border: `1px solid ${t.border}`,
+                      borderTop: `4px solid ${t.top}`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 shadow-2xs"
+                          style={{ backgroundColor: t.iconBg, color: t.iconFg }}
+                        >
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <h3 className="text-base font-black text-[#292D32] truncate">{suite.title}</h3>
                       </div>
-                      <h3 className="text-base font-black text-slate-900">{suite.title}</h3>
+                      <span
+                        className="text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 shadow-2xs"
+                        style={{ backgroundColor: t.badgeBg, color: t.badgeFg }}
+                      >
+                        {suite.tag}
+                      </span>
                     </div>
-                    <ul className="space-y-2.5">
-                      {suite.items.map((point) => (
-                        <li key={point} className="flex items-start gap-2.5 text-xs text-slate-600 font-medium">
-                          <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <ul className="space-y-2.5 pt-1">
+                      {suite.items.map((point, pIdx) => (
+                        <li
+                          key={point}
+                          className="list-item-slide flex items-start gap-2.5 text-xs text-[#64748B] font-medium"
+                          style={{ animationDelay: `${idx * 90 + 140 + pIdx * 55}ms` }}
+                        >
+                          <Check className="w-4 h-4 shrink-0 mt-0.5" style={{ color: t.top }} />
                           <span>{point}</span>
                         </li>
                       ))}
@@ -588,14 +1034,22 @@ export const LandingShowcasePage: React.FC = () => {
               })}
             </div>
 
-            <div className="card-3d p-6 bg-gradient-to-r from-[#166534] to-[#1D4ED8] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div
+              className="hero-stagger exec-card-sheen rounded-3xl p-6 bg-gradient-to-r from-[#292D32] via-[#1B3B2B] to-[#078653] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg"
+              style={{ animationDelay: '380ms' }}
+            >
               <div className="space-y-1">
                 <p className="text-sm sm:text-base font-black">Every Receipt &amp; Certificate Dynamically Branded</p>
-                <p className="text-xs text-emerald-100">
+                <p className="text-xs text-[#D1FAE5]">
                   When an Institution Admin uploads their school logo &amp; details, every Web &amp; Mobile PDF reflects it automatically.
                 </p>
               </div>
-              <PillButton variant="outline" size="sm" onClick={() => setActivePage(3)} className="bg-white text-slate-900 border-white shrink-0">
+              <PillButton
+                variant="outline"
+                size="sm"
+                onClick={() => setActivePage(3)}
+                className="cta-shine bg-white text-[#292D32] border-white hover:-translate-y-0.5 shrink-0"
+              >
                 See Live Pricing →
               </PillButton>
             </div>
@@ -605,59 +1059,48 @@ export const LandingShowcasePage: React.FC = () => {
         {/* PAGE 4: LIVE MONTHLY/YEARLY PACKAGES + REAL-TIME PRICING CALCULATOR */}
         {activePage === 3 && (
           <div className="space-y-8 animate-fade-in">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="page-header-reveal flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-[11px] font-extrabold mb-2">
-                  <Zap className="w-3.5 h-3.5 text-blue-600" />
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D1FAE5] text-[#078653] text-[11px] font-extrabold mb-2">
+                  <Zap className="w-3.5 h-3.5 text-[#078653]" />
                   Synced Live with Super Admin Pricing Control
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-black text-[#292D32] tracking-tight">
                   Monthly &amp; Yearly Institution Packages
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 font-medium mt-1">
+                <div className="hero-underline-draw mt-2 h-[3px] w-24 rounded-full bg-[#078653]" style={{ animationDelay: '180ms' }} />
+                <p className="text-xs sm:text-sm text-[#64748B] font-medium mt-2">
                   Transparent per-campus pricing. Updates automatically whenever the Platform Super Admin adjusts package rates.
                 </p>
               </div>
 
               {/* Animated Billing Cycle Switch */}
-              <div className="relative inline-flex items-center p-1.5 rounded-full bg-white border border-slate-200 shadow-sm self-start md:self-auto">
-                {(['MONTHLY', 'YEARLY'] as const).map((cycleOption) => {
-                  const isActiveCycle = billingCycle === cycleOption;
-                  return (
-                    <button
-                      key={cycleOption}
-                      type="button"
-                      onClick={() => setBillingCycle(cycleOption)}
-                      className={`relative px-4 py-2 rounded-full text-xs font-extrabold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-                        isActiveCycle ? 'text-white' : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {isActiveCycle && (
-                        <motion.span
-                          layoutId="billingCyclePill"
-                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className={`absolute inset-0 rounded-full shadow-sm ${
-                            cycleOption === 'YEARLY'
-                              ? 'bg-gradient-to-r from-[#166534] to-[#22C55E]'
-                              : 'bg-slate-900'
-                          }`}
-                        />
-                      )}
-                      <span className="relative z-10">
-                        {cycleOption === 'MONTHLY' ? 'Monthly Billing' : 'Yearly Billing'}
-                      </span>
-                      {cycleOption === 'YEARLY' && (
-                        <motion.span
-                          animate={{ scale: [1, 1.07, 1] }}
-                          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                          className="relative z-10 px-2 py-0.5 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black"
-                        >
-                          Save 20%
-                        </motion.span>
-                      )}
-                    </button>
-                  );
-                })}
+              <div className="inline-flex items-center p-1.5 rounded-full bg-white border border-[#E2E8F0] shadow-sm self-start md:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('MONTHLY')}
+                  className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
+                    billingCycle === 'MONTHLY'
+                      ? 'bg-[#292D32] text-white shadow-xs'
+                      : 'text-[#64748B] hover:text-[#292D32]'
+                  }`}
+                >
+                  Monthly Billing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('YEARLY')}
+                  className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                    billingCycle === 'YEARLY'
+                      ? 'bg-gradient-to-r from-[#078653] to-[#10B981] text-white shadow-sm'
+                      : 'text-[#64748B] hover:text-[#292D32]'
+                  }`}
+                >
+                  Yearly Billing
+                  <span className="px-2 py-0.5 rounded-full bg-amber-300 text-[#292D32] text-[10px] font-black">
+                    Save 20%
+                  </span>
+                </button>
               </div>
             </div>
 
@@ -668,7 +1111,7 @@ export const LandingShowcasePage: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {plans.map((plan, planIdx) => {
+                {plans.map((plan) => {
                   const shownPrice = billingCycle === 'YEARLY' ? plan.yearlyPrice : plan.monthlyPrice;
                   const monthlyEquivalent =
                     billingCycle === 'YEARLY' ? Math.round(plan.yearlyPrice / 12) : plan.monthlyPrice;
@@ -684,10 +1127,8 @@ export const LandingShowcasePage: React.FC = () => {
                   const cardBody = (
                     <div
                       onClick={() => setSelectedPlanCode(plan.code)}
-                      className={`h-full rounded-[1.35rem] bg-white p-6 flex flex-col justify-between gap-5 cursor-pointer transition-all ${
-                        !plan.isPopular
-                          ? `border ${isSelected ? 'border-emerald-500 ring-2 ring-emerald-200' : 'border-slate-200'} shadow-md`
-                          : ''
+                      className={`exec-card-sheen h-full rounded-[1.35rem] bg-white p-6 flex flex-col justify-between gap-5 cursor-pointer transition-all duration-300 ${
+                        isSelected && !plan.isPopular ? 'ring-2 ring-[#D1FAE5]' : ''
                       }`}
                     >
                       <div className="space-y-4">
@@ -700,8 +1141,8 @@ export const LandingShowcasePage: React.FC = () => {
                             <span
                               className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${
                                 plan.isPopular
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-blue-100 text-blue-800'
+                                  ? 'bg-[#D1FAE5] text-[#078653]'
+                                  : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#292D32]'
                               }`}
                             >
                               {plan.badgeText || 'Popular'}
@@ -714,7 +1155,6 @@ export const LandingShowcasePage: React.FC = () => {
                             <AnimatedNumber
                               value={shownPrice}
                               prefix={plan.currencySymbol || '₹'}
-                              pulseOnChange
                               className="text-3xl font-black text-slate-900 tracking-tight"
                             />
                             <span className="text-xs font-bold text-slate-500">
@@ -723,7 +1163,7 @@ export const LandingShowcasePage: React.FC = () => {
                           </div>
                           <div className="flex items-center justify-between mt-1.5 text-[11px] font-semibold">
                             <span className="text-slate-500">
-                              Eq. <AnimatedNumber value={monthlyEquivalent} prefix={plan.currencySymbol || '₹'} pulseOnChange />/mo
+                              Eq. <AnimatedNumber value={monthlyEquivalent} prefix={plan.currencySymbol || '₹'} />/mo
                             </span>
                             {billingCycle === 'YEARLY' && savingsPct > 0 && (
                               <span className="text-emerald-700 font-extrabold">Save {savingsPct}% yearly</span>
@@ -747,10 +1187,13 @@ export const LandingShowcasePage: React.FC = () => {
                       </div>
 
                       <PillButton
-                        variant={plan.isPopular || isSelected ? 'green' : 'outline'}
-                        size="md"
-                        className="w-full"
-                        onClick={() => handleSelectPlanForSignup(plan)}
+                        variant="green"
+                        size="sm"
+                        className="w-full cta-shine py-2.5 text-xs sm:text-[13px]"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectPlanForSignup(plan);
+                        }}
                         icon={<ArrowRight className="w-4 h-4" />}
                       >
                         Choose {plan.name} &amp; Sign Up
@@ -758,378 +1201,260 @@ export const LandingShowcasePage: React.FC = () => {
                     </div>
                   );
 
-                  return plan.isPopular ? (
-                    <motion.div
+                  const planIdx = plans.indexOf(plan);
+
+                  return (
+                    <div
                       key={plan._id}
-                      initial={{ opacity: 0, y: 16 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.35, delay: planIdx * 0.08 }}
-                      whileHover={{ y: -4 }}
-                      className="kpi-animated-border kpi-emerald"
+                      className="hero-stagger h-full"
+                      style={{ animationDelay: `${planIdx * 100}ms` }}
                     >
-                      {cardBody}
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key={plan._id}
-                      initial={{ opacity: 0, y: 16 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.35, delay: planIdx * 0.08 }}
-                      whileHover={{ y: -4 }}
-                      className="rounded-[1.35rem]"
-                    >
-                      {cardBody}
-                    </motion.div>
+                      <div className="kpi-animated-border kpi-emerald h-full">
+                        {cardBody}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
             )}
 
             {/* Real-Time Interactive Pricing Calculator Studio */}
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.15 }}
-              className="kpi-animated-border kpi-blue"
-            >
-              <div className="bg-white rounded-[1.35rem] p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="hero-stagger" style={{ animationDelay: '240ms' }}>
+              <div className="kpi-animated-border kpi-emerald">
+                <div
+                  className="exec-card-sheen rounded-[1.35rem] p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+                  style={{ background: 'linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 100%)' }}
+                >
                 <div className="lg:col-span-7 space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <motion.div
-                        animate={{ rotate: [0, -6, 6, 0] }}
-                        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                        className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center"
-                      >
-                        <Calculator className="w-5 h-5" />
-                      </motion.div>
-                      <div>
-                        <h3 className="text-lg font-black text-slate-900">Real-Time Cost &amp; Savings Calculator</h3>
-                        <p className="text-xs text-slate-500 font-medium">
-                          Adjust student count, campuses &amp; billing cycle to animate instant investment metrics
-                        </p>
-                      </div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-2xl bg-[#D1FAE5] text-[#078653] flex items-center justify-center shadow-2xs">
+                      <Calculator className="w-5 h-5" />
                     </div>
-                    <AnimatePresence>
-                      {liveSyncPulse && (
-                        <motion.span
-                          initial={{ opacity: 0, scale: 0.85 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.85 }}
-                          className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold"
-                        >
-                          Updated from Super Admin DB
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
+                    <div>
+                      <h3 className="text-lg font-black text-[#292D32]">Real-Time Cost &amp; Savings Calculator</h3>
+                      <p className="text-xs text-[#64748B] font-medium">
+                        Adjust your student count, campuses, and billing cycle to see live investment metrics
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Animated Tier Quick Picker */}
+                  {/* Tier Quick Picker */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-2">1. Select Package Tier</label>
-                    <div className="inline-flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-slate-100/80 border border-slate-200/70">
-                      {plans.map((p) => {
-                        const isPicked = activePlan?.code === p.code;
-                        return (
-                          <button
-                            key={p.code}
-                            type="button"
-                            onClick={() => setSelectedPlanCode(p.code)}
-                            className={`relative px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                              isPicked ? 'text-white' : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            {isPicked && (
-                              <motion.span
-                                layoutId="calcTierPill"
-                                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                                className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#166534] to-[#22C55E] shadow-xs"
-                              />
-                            )}
-                            <span className="relative z-10">{p.name}</span>
-                          </button>
-                        );
-                      })}
+                    <label className="block text-xs font-bold text-[#292D32] mb-2">1. Select Package Tier</label>
+                    <div className="flex flex-wrap gap-2">
+                      {plans.map((p) => (
+                        <button
+                          key={p.code}
+                          type="button"
+                          onClick={() => setSelectedPlanCode(p.code)}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                            activePlan?.code === p.code
+                              ? 'bg-[#078653] text-white border-[#078653] shadow-xs'
+                              : 'bg-white text-[#292D32] border-[#A7F3D0] hover:bg-[#ECFDF5]'
+                          }`}
+                        >
+                          {p.name}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Student Slider with Animated Fill Track & Quick Presets */}
-                  <div className="space-y-3">
+                  {/* Student Slider */}
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-700">2. Enrolled Students per Campus</span>
-                      <motion.span
-                        key={calcStudents}
-                        initial={{ scale: 1.08 }}
-                        animate={{ scale: 1 }}
-                        transition={{ duration: 0.18 }}
-                        className="font-mono text-emerald-800 bg-emerald-100/90 border border-emerald-200 px-3 py-0.5 rounded-full"
-                      >
+                      <span className="text-[#292D32]">2. Enrolled Students per Campus</span>
+                      <span className="font-mono text-[#078653] bg-[#D1FAE5] px-2.5 py-0.5 rounded-full">
                         {calcStudents.toLocaleString('en-IN')} Students
-                      </motion.span>
-                    </div>
-
-                    <div className="relative pt-1 pb-1">
-                      <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                        <motion.div
-                          animate={{ width: `${Math.min(100, Math.max(0, ((calcStudents - 100) / (6000 - 100)) * 100))}%` }}
-                          transition={{ type: 'spring', stiffness: 280, damping: 30 }}
-                          className="h-full rounded-full bg-gradient-to-r from-[#166534] via-[#22C55E] to-[#3B82F6]"
-                        />
-                      </div>
-                      <input
-                        type="range"
-                        min={100}
-                        max={6000}
-                        step={50}
-                        value={calcStudents}
-                        onChange={(e) => setCalcStudents(Number(e.target.value))}
-                        className="absolute inset-0 w-full opacity-0 cursor-pointer"
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500">
-                      <div className="flex flex-wrap gap-1.5">
-                        {[150, 300, 600, 1200, 3000, 5000].map((preset) => (
-                          <motion.button
-                            key={preset}
-                            type="button"
-                            whileTap={{ scale: 0.93 }}
-                            onClick={() => setCalcStudents(preset)}
-                            className={`px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
-                              calcStudents === preset
-                                ? 'bg-slate-900 text-white border-slate-900 font-bold'
-                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                            }`}
-                          >
-                            {preset.toLocaleString('en-IN')}
-                          </motion.button>
-                        ))}
-                      </div>
-                      <span>
-                        Included: {activePlan?.includedStudents || 300} • Extra:{' '}
-                        <strong className={calcResult.extraStudents > 0 ? 'text-amber-600' : 'text-emerald-700'}>
-                          {calcResult.extraStudents}
-                        </strong>
                       </span>
                     </div>
+                    <input
+                      type="range"
+                      min={100}
+                      max={6000}
+                      step={50}
+                      value={calcStudents}
+                      onChange={(e) => setCalcStudents(Number(e.target.value))}
+                      className="w-full accent-[#078653] cursor-pointer"
+                    />
+                    <div className="flex justify-between text-[10px] font-semibold text-[#64748B]">
+                      <span>100 Students</span>
+                      <span>
+                        Included: {activePlan?.includedStudents || 300} • Extra: {calcResult.extraStudents}
+                      </span>
+                      <span>6,000 Students</span>
+                    </div>
                   </div>
 
-                  {/* Animated Campuses Stepper */}
+                  {/* Campuses Stepper */}
                   <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                     <div>
-                      <p className="text-xs font-bold text-slate-700">3. Number of Schools / Campuses</p>
-                      <p className="text-[11px] text-slate-500">Each school receives isolated data &amp; custom receipt logo</p>
+                      <p className="text-xs font-bold text-[#292D32]">3. Number of Schools / Campuses</p>
+                      <p className="text-[11px] text-[#64748B]">Each school receives isolated data &amp; custom receipt logo</p>
                     </div>
-                    <div className="inline-flex items-center gap-3 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200/70">
-                      <motion.button
+                    <div className="inline-flex items-center gap-3 bg-[#D1FAE5]/75 border border-[#A7F3D0] px-3 py-1.5 rounded-full">
+                      <button
                         type="button"
-                        whileTap={{ scale: 0.88 }}
                         onClick={() => setCalcCampuses((c) => Math.max(1, c - 1))}
-                        className="w-7 h-7 rounded-full bg-white font-black text-slate-800 shadow-2xs hover:bg-slate-50 cursor-pointer"
+                        className="w-7 h-7 rounded-full bg-white font-black text-[#292D32] shadow-2xs hover:bg-[#ECFDF5] cursor-pointer transition-colors"
                       >
                         -
-                      </motion.button>
-                      <div className="w-8 text-center overflow-hidden">
-                        <AnimatePresence mode="popLayout">
-                          <motion.span
-                            key={calcCampuses}
-                            initial={{ y: 10, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            exit={{ y: -10, opacity: 0 }}
-                            transition={{ duration: 0.16 }}
-                            className="inline-block text-sm font-black"
-                          >
-                            {calcCampuses}
-                          </motion.span>
-                        </AnimatePresence>
-                      </div>
-                      <motion.button
+                      </button>
+                      <span className="text-sm font-black w-8 text-center text-[#292D32]">{calcCampuses}</span>
+                      <button
                         type="button"
-                        whileTap={{ scale: 0.88 }}
                         onClick={() => setCalcCampuses((c) => Math.min(25, c + 1))}
-                        className="w-7 h-7 rounded-full bg-white font-black text-slate-800 shadow-2xs hover:bg-slate-50 cursor-pointer"
+                        className="w-7 h-7 rounded-full bg-white font-black text-[#292D32] shadow-2xs hover:bg-[#ECFDF5] cursor-pointer transition-colors"
                       >
                         +
-                      </motion.button>
+                      </button>
                     </div>
                   </div>
                 </div>
 
                 {/* Live Animated Calculation Output Card */}
-                <motion.div
-                  layout
-                  className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white p-6 space-y-5 shadow-xl relative overflow-hidden"
+                <div
+                  className="lg:col-span-5 rounded-3xl text-white p-6 space-y-5 shadow-xl shadow-[#078653]/25"
+                  style={{ background: 'linear-gradient(145deg, #065F46 0%, #078653 55%, #047857 100%)' }}
                 >
-                  <motion.div
-                    key={`${activePlan?.code}-${billingCycle}-${calcStudents}-${calcCampuses}`}
-                    initial={{ opacity: 0.25 }}
-                    animate={{ opacity: 0 }}
-                    transition={{ duration: 0.45 }}
-                    className="absolute inset-0 bg-emerald-400/20 pointer-events-none"
-                  />
-
-                  <div className="relative z-10 flex items-center justify-between">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D1FAE5]">
                       Live Calculated Quote
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-[10px] font-bold">
                       {billingCycle}
                     </span>
                   </div>
 
-                  <div className="relative z-10">
-                    <p className="text-xs text-slate-300 font-semibold">
-                      Total {billingCycle === 'YEARLY' ? 'Annual' : 'Monthly'} Payable
-                    </p>
+                  <div>
+                    <p className="text-xs text-[#D1FAE5] font-semibold">Total {billingCycle === 'YEARLY' ? 'Annual' : 'Monthly'} Payable</p>
                     <div className="flex items-baseline gap-1.5 mt-1">
                       <AnimatedNumber
                         value={calcResult.payable}
                         prefix={currency}
-                        pulseOnChange
                         className="text-4xl font-black tracking-tight text-white"
                       />
-                      <span className="text-xs text-slate-300">/{billingCycle === 'YEARLY' ? 'yr' : 'mo'}</span>
+                      <span className="text-xs text-[#D1FAE5]">/{billingCycle === 'YEARLY' ? 'yr' : 'mo'}</span>
                     </div>
                   </div>
 
-                  {/* Real-Time Animated Cost Breakdown Bar */}
-                  <div className="relative z-10 space-y-1.5">
-                    {(() => {
-                      const totalSafe = Math.max(1, calcResult.payable);
-                      const basePct = Math.round((calcResult.base / totalSafe) * 100);
-                      const overagePct = Math.max(0, 100 - basePct);
-                      return (
-                        <>
-                          <div className="flex justify-between text-[10px] font-bold text-slate-300">
-                            <span>Base ({basePct}%)</span>
-                            <span>Extra Student Capacity ({overagePct}%)</span>
-                          </div>
-                          <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden flex">
-                            <motion.div
-                              animate={{ width: `${basePct}%` }}
-                              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-                              className="h-full bg-emerald-400"
-                            />
-                            <motion.div
-                              animate={{ width: `${overagePct}%` }}
-                              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-                              className="h-full bg-amber-400"
-                            />
-                          </div>
-                        </>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="relative z-10 space-y-2.5 pt-3 border-t border-white/10 text-xs">
+                  <div className="space-y-2.5 pt-3 border-t border-white/15 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-slate-300">Base Package ({calcCampuses} campus):</span>
-                      <AnimatedNumber value={calcResult.base} prefix={currency} pulseOnChange className="font-bold" />
+                      <span className="text-[#D1FAE5]">Base Package ({calcCampuses} campus):</span>
+                      <AnimatedNumber value={calcResult.base} prefix={currency} className="font-bold text-white" />
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-300">Extra Student Capacity ({calcResult.extraStudents}):</span>
-                      <AnimatedNumber value={calcResult.overage} prefix={currency} pulseOnChange className="font-bold" />
+                      <span className="text-[#D1FAE5]">Extra Student Capacity ({calcResult.extraStudents}):</span>
+                      <AnimatedNumber value={calcResult.overage} prefix={currency} className="font-bold text-white" />
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-300">Effective Cost / Student / Mo:</span>
-                      <AnimatedNumber
-                        value={calcResult.perStudentMo}
-                        prefix={currency}
-                        decimals={2}
-                        pulseOnChange
-                        className="font-bold text-emerald-300"
-                      />
+                      <span className="text-[#D1FAE5]">Effective Cost / Student / Mo:</span>
+                      <AnimatedNumber value={calcResult.perStudentMo} prefix={currency} decimals={2} className="font-bold text-[#A7F3D0]" />
                     </div>
-                    <div className="flex justify-between items-center pt-1">
-                      <span className="text-slate-300">Annual Savings on Yearly Plan:</span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/30">
-                        <AnimatedNumber
-                          value={calcResult.annualSavings}
-                          prefix={currency}
-                          pulseOnChange
-                          className="font-extrabold text-amber-300"
-                        />
-                      </span>
+                    <div className="flex justify-between">
+                      <span className="text-[#D1FAE5]">Annual Savings on Yearly Plan:</span>
+                      <AnimatedNumber value={calcResult.annualSavings} prefix={currency} className="font-extrabold text-[#FDE68A]" />
                     </div>
                   </div>
 
-                  <div className="relative z-10">
-                    <PillButton
-                      variant="green"
-                      size="md"
-                      className="w-full"
-                      onClick={() => activePlan && handleSelectPlanForSignup(activePlan)}
-                      icon={<ArrowRight className="w-4 h-4" />}
-                    >
-                      Register School with {activePlan?.name || 'Selected'} Plan
-                    </PillButton>
-                  </div>
-                </motion.div>
+                  <PillButton
+                    variant="outline"
+                    size="md"
+                    className="cta-shine w-full !bg-white !text-[#078653] !border-white hover:!bg-[#ECFDF5] font-extrabold shadow-md"
+                    onClick={() => activePlan && handleSelectPlanForSignup(activePlan)}
+                    icon={<ArrowRight className="w-4 h-4" />}
+                  >
+                    Register School with {activePlan?.name || 'Selected'} Plan
+                  </PillButton>
+                </div>
               </div>
-            </motion.div>
+              </div>
+            </div>
           </div>
         )}
 
         {/* PAGE 5: MULTI-TENANT SECURITY & LAUNCH */}
         {activePage === 4 && (
           <div className="space-y-6 animate-fade-in">
-            <div className="card-3d p-8 bg-white space-y-6">
-              <div className="max-w-2xl space-y-2">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
-                  <Lock className="w-3.5 h-3.5 text-emerald-600" /> Enterprise Multi-Tenant Readiness
+            <div className="kpi-animated-border kpi-emerald">
+              <div className="rounded-[1.38rem] p-6 sm:p-8 bg-white space-y-6">
+                <div className="page-header-reveal max-w-2xl space-y-2.5">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D1FAE5] text-[#078653] text-xs font-extrabold border border-[#A7F3D0]">
+                    <Lock className="w-3.5 h-3.5 text-[#078653]" /> Enterprise Multi-Tenant Readiness
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-[#292D32] tracking-tight">
+                    Built for Complete School-to-School Isolation &amp; Instant Onboarding
+                  </h2>
+                  <div className="hero-underline-draw h-[3px] w-24 rounded-full bg-[#078653]" style={{ animationDelay: '180ms' }} />
+                  <p className="text-xs sm:text-sm text-[#64748B] font-medium pt-0.5">
+                    Whether onboarding 2 schools or 200 institutions, every school runs on dedicated tenant boundaries with automated logo branding on receipts and certificates.
+                  </p>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-                  Built for Complete School-to-School Isolation &amp; Instant Onboarding
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-600 font-medium">
-                  Whether onboarding 2 schools or 200 institutions, every school runs on dedicated tenant boundaries with automated logo branding on receipts and certificates.
-                </p>
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
-                  <Building2 className="w-6 h-6 text-emerald-600" />
-                  <h3 className="text-sm font-black text-slate-900">1. School Registration &amp; Package</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    Choose a Monthly or Yearly plan and register as an Institution Admin, or join your existing campus with your School Code.
-                  </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
+                  {LAUNCH_STEPS.map((item, idx) => {
+                    const StepIcon = item.icon;
+                    const t = item.theme;
+                    return (
+                      <div
+                        key={item.step}
+                        className="hero-stagger exec-card-sheen group rounded-2xl p-5 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4"
+                        style={{
+                          animationDelay: `${100 + idx * 110}ms`,
+                          background: t.bg,
+                          border: `1px solid ${t.border}`,
+                          borderTop: `4px solid ${t.top}`,
+                        }}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div
+                              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 shadow-2xs"
+                              style={{ backgroundColor: t.iconBg, color: t.iconFg }}
+                            >
+                              <StepIcon className="w-5 h-5" />
+                            </div>
+                            <span
+                              className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-2xs"
+                              style={{ backgroundColor: t.badgeBg, color: t.badgeFg }}
+                            >
+                              {item.step}
+                            </span>
+                          </div>
+                          <h3 className="text-sm font-black text-[#292D32]">{item.title}</h3>
+                          <p className="text-[#64748B] leading-relaxed">{item.desc}</p>
+                        </div>
+                        <div className="pt-3 border-t border-[#E2E8F0]/75 flex items-center justify-between text-[11px] font-bold">
+                          <span style={{ color: t.top }}>{item.meta}</span>
+                          <CheckCircle2 className="w-3.5 h-3.5" style={{ color: t.top }} />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
-                  <CreditCard className="w-6 h-6 text-blue-600" />
-                  <h3 className="text-sm font-black text-slate-900">2. Super Admin Verification</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    Platform Super Admin verifies subscription payment, grants instant institution access, and monitors all campuses centrally.
-                  </p>
-                </div>
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
-                  <FileCheck className="w-6 h-6 text-emerald-600" />
-                  <h3 className="text-sm font-black text-slate-900">3. Branded Operations</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    Upload your School Logo &amp; campus contact info once — Web &amp; Mobile fee receipts and certificates adapt dynamically.
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Link
-                  to="/register?role=INSTITUTION_ADMIN"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#166534] to-[#22C55E] text-white text-xs font-extrabold shadow-lg shadow-emerald-600/20"
+                <div
+                  className="hero-stagger flex flex-wrap items-center gap-3 pt-2"
+                  style={{ animationDelay: '440ms' }}
                 >
-                  <UserPlus className="w-4 h-4" /> Register New School (Admin)
-                </Link>
-                <Link
-                  to="/register?role=SUPER_ADMIN"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 text-white text-xs font-extrabold"
-                >
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" /> Super Admin Setup
-                </Link>
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-slate-300 bg-white text-slate-800 text-xs font-extrabold hover:bg-slate-50"
-                >
-                  <LogIn className="w-4 h-4 text-blue-600" /> Existing User Login
-                </Link>
+                  <Link
+                    to="/register?role=INSTITUTION_ADMIN"
+                    className="cta-shine inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#078653] to-[#10B981] text-white text-xs font-extrabold shadow-lg shadow-[#078653]/20 hover:-translate-y-0.5 transition-all"
+                  >
+                    <UserPlus className="w-4 h-4" /> Register New School (Admin)
+                  </Link>
+                  <Link
+                    to="/register?role=SUPER_ADMIN"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#292D32] hover:bg-[#1E2226] text-white text-xs font-extrabold hover:-translate-y-0.5 transition-all"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-[#D1FAE5]" /> Super Admin Setup
+                  </Link>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[#E2E8F0] bg-white text-[#292D32] text-xs font-extrabold hover:bg-[#F8FAFC] hover:border-[#078653]/40 hover:-translate-y-0.5 transition-all"
+                  >
+                    <LogIn className="w-4 h-4 text-[#078653]" /> Existing User Login
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
@@ -1137,13 +1462,13 @@ export const LandingShowcasePage: React.FC = () => {
       </main>
 
       {/* Bottom Multi-Page Footer Paginator */}
-      <footer className="border-t border-slate-200/80 bg-white/85 backdrop-blur-md">
+      <footer className="relative z-10 border-t border-[#E2E8F0] bg-white/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
           <button
             type="button"
             disabled={activePage === 0}
             onClick={() => setActivePage((p) => Math.max(0, p - 1))}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#E2E8F0] text-xs font-bold text-[#292D32] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Previous Page
           </button>
@@ -1156,7 +1481,7 @@ export const LandingShowcasePage: React.FC = () => {
                 aria-label={p.title}
                 onClick={() => setActivePage(p.id)}
                 className={`h-2.5 rounded-full transition-all cursor-pointer ${
-                  activePage === p.id ? 'w-8 bg-emerald-600' : 'w-2.5 bg-slate-300 hover:bg-slate-400'
+                  activePage === p.id ? 'w-8 bg-[#078653]' : 'w-2.5 bg-slate-300 hover:bg-slate-400'
                 }`}
               />
             ))}
@@ -1166,14 +1491,14 @@ export const LandingShowcasePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setActivePage((p) => Math.min(SHOWCASE_PAGES.length - 1, p + 1))}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#166534] to-[#22C55E] text-white text-xs font-bold shadow-xs hover:opacity-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#078653] to-[#10B981] text-white text-xs font-bold shadow-xs hover:opacity-95 cursor-pointer transition-all"
             >
               Next Page <ArrowRight className="w-3.5 h-3.5" />
             </button>
           ) : (
             <Link
               to="/login"
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6] text-white text-xs font-bold shadow-xs hover:opacity-95"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-gradient-to-r from-[#078653] to-[#10B981] text-white text-xs font-bold shadow-xs hover:opacity-95 transition-all"
             >
               Proceed to Login <ArrowRight className="w-3.5 h-3.5" />
             </Link>

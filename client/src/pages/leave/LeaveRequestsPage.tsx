@@ -401,11 +401,11 @@ export const LeaveRequestsPage: React.FC = () => {
                 </div>
                 <p className="mt-4 line-clamp-3 min-h-12 text-sm leading-5 text-slate-600">{item.reason}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-slate-500">
-                  {item.targetLabel && <span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">To {item.targetLabel}</span>}
+                  {item.targetLabel && <span className="rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[#078653]">To {item.targetLabel}</span>}
                   {item.reviewedBy && <span className="rounded-full bg-slate-100 px-2.5 py-1">Reviewed by {item.reviewedBy}</span>}
                 </div>
                 <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
-                  <PillButton variant="outline" size="sm" icon={<Eye className="h-3.5 w-3.5 text-blue-600" />} onClick={() => { setSelectedLeave(item); setPrincipalRemarks(item.remarks || ''); }}>
+                  <PillButton variant="outline" size="sm" icon={<Eye className="h-3.5 w-3.5 text-[#078653]" />} onClick={() => { setSelectedLeave(item); setPrincipalRemarks(item.remarks || ''); }}>
                     View details
                   </PillButton>
                   {isOwnLeave(item) && item.status === 'PENDING_APPROVAL' && (
@@ -458,7 +458,7 @@ export const LeaveRequestsPage: React.FC = () => {
                       <td className="px-6 py-4 max-w-xs">
                         <p className="text-slate-700 line-clamp-2">{item.reason}</p>
                         {item.targetLabel && (
-                          <p className="text-[10px] text-blue-700 font-bold mt-1">
+                          <p className="text-[10px] text-[#078653] font-bold mt-1">
                             Submitted To: {item.targetLabel}
                           </p>
                         )}
@@ -509,7 +509,7 @@ export const LeaveRequestsPage: React.FC = () => {
                           <PillButton
                             variant="outline"
                             size="sm"
-                            icon={<Eye className="w-3.5 h-3.5 text-blue-600" />}
+                            icon={<Eye className="w-3.5 h-3.5 text-[#078653]" />}
                             onClick={() => {
                               setSelectedLeave(item);
                               setPrincipalRemarks(item.remarks || '');
@@ -722,7 +722,7 @@ export const LeaveRequestsPage: React.FC = () => {
                   <p className="text-sm font-black text-slate-900">{selectedLeave.applicantName}</p>
                   <p className="text-[11px] text-slate-500 font-mono mt-0.5">{selectedLeave.applicantEmail}</p>
                   <div className="flex items-center gap-2 mt-2">
-                    <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-md bg-[#D1FAE5] text-[#292D32] text-[10px] font-bold">
                       Role: {selectedLeave.role}
                     </span>
                     {selectedLeave.createdAt && (
@@ -920,10 +920,10 @@ export const LeaveRequestsPage: React.FC = () => {
                     </p>
                   </div>
                   {recipientKey.includes('TEACHER') && classTeachers[0] && (
-                    <p className="text-[11px] font-bold text-blue-800">Assigned class teacher: {classTeachers[0].teacherName}</p>
+                    <p className="text-[11px] font-bold text-[#292D32]">Assigned class teacher: {classTeachers[0].teacherName}</p>
                   )}
                   {recipientKey.includes('WARDEN') && recipientContext.assignedWarden && (
-                    <p className="text-[11px] font-bold text-indigo-800">Assigned hostel warden: {recipientContext.assignedWarden.wardenName}</p>
+                    <p className="text-[11px] font-bold text-[#292D32]">Assigned hostel warden: {recipientContext.assignedWarden.wardenName}</p>
                   )}
 
                 </div>

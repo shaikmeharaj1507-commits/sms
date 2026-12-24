@@ -358,10 +358,10 @@ export const HostelReportsPage: React.FC = () => {
           <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4 text-emerald-600" />} onClick={exportOccupancyRoster}>
             Occupancy Roster CSV ({residents.length})
           </PillButton>
-          <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4 text-blue-600" />} onClick={exportAttendanceAudit}>
+          <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4 text-[#078653]" />} onClick={exportAttendanceAudit}>
             Night Attendance CSV ({attendanceRecords.length})
           </PillButton>
-          <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4 text-indigo-600" />} onClick={exportOutpassRegister}>
+          <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4 text-[#292D32]" />} onClick={exportOutpassRegister}>
             Gate Outpasses CSV ({outpasses.length})
           </PillButton>
           <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4 text-amber-600" />} onClick={exportMaintenanceReport}>
@@ -485,7 +485,7 @@ export const HostelReportsPage: React.FC = () => {
                       <td className="py-3 px-3 font-semibold text-slate-800">{blkRooms.length}</td>
                       <td className="py-3 px-3 font-bold text-slate-900">{totalB}</td>
                       <td className="py-3 px-3 text-emerald-700 font-bold">{occB}</td>
-                      <td className="py-3 px-3 text-blue-700 font-bold">{vacB}</td>
+                      <td className="py-3 px-3 text-[#078653] font-bold">{vacB}</td>
                       <td className="py-3 px-3 font-mono text-slate-600">{curfew}</td>
                     </tr>
                   );

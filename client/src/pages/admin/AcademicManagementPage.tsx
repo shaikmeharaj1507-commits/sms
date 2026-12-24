@@ -210,9 +210,9 @@ export const AcademicManagementPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Classes & Sections</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{classes.length}</h3>
-              <span className="text-[11px] font-semibold text-blue-600 mt-0.5 inline-block">Running Cohorts</span>
+              <span className="text-[11px] font-semibold text-[#078653] mt-0.5 inline-block">Running Cohorts</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] flex items-center justify-center text-[#078653]">
               <Layers className="w-6 h-6" />
             </div>
           </div>
@@ -223,9 +223,9 @@ export const AcademicManagementPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Subjects</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{subjects.length}</h3>
-              <span className="text-[11px] font-semibold text-indigo-600 mt-0.5 inline-block">Course Modules</span>
+              <span className="text-[11px] font-semibold text-[#292D32] mt-0.5 inline-block">Course Modules</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center text-[#292D32]">
               <BookOpen className="w-6 h-6" />
             </div>
           </div>

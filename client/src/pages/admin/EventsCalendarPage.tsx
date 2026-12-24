@@ -331,7 +331,7 @@ export const EventsCalendarPage: React.FC = () => {
               <PillButton
                 variant="outline"
                 size="sm"
-                icon={<Bell className="w-4 h-4 text-blue-600" />}
+                icon={<Bell className="w-4 h-4 text-[#078653]" />}
                 onClick={() => {
                   setEditingNoticeId(null);
                   setNewNotice({
@@ -393,9 +393,9 @@ export const EventsCalendarPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Notice Board Circulars</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{noticeCount}</h3>
-              <span className="text-[11px] font-semibold text-blue-600 mt-0.5 inline-block">Synced on Dates</span>
+              <span className="text-[11px] font-semibold text-[#078653] mt-0.5 inline-block">Synced on Dates</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] flex items-center justify-center text-[#078653]">
               <Bell className="w-6 h-6" />
             </div>
           </div>
@@ -406,9 +406,9 @@ export const EventsCalendarPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Examinations</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{examCount}</h3>
-              <span className="text-[11px] font-semibold text-indigo-600 mt-0.5 inline-block">Assessment Windows</span>
+              <span className="text-[11px] font-semibold text-[#292D32] mt-0.5 inline-block">Assessment Windows</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center text-[#292D32]">
               <Clock className="w-6 h-6" />
             </div>
           </div>
@@ -519,7 +519,7 @@ export const EventsCalendarPage: React.FC = () => {
                         key={ev._id}
                         className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md truncate ${
                           ev.sourceType === 'NOTICE' || ev.category === 'Notice'
-                            ? 'bg-blue-100 text-blue-800'
+                            ? 'bg-[#D1FAE5] text-[#292D32]'
                             : ev.isHoliday || ev.category === 'Holiday'
                             ? 'bg-amber-100 text-amber-800'
                             : 'bg-emerald-100 text-emerald-800'
@@ -551,7 +551,7 @@ export const EventsCalendarPage: React.FC = () => {
                   variant="outline"
                   size="sm"
                   className="flex-1"
-                  icon={<Bell className="w-3.5 h-3.5 text-blue-600" />}
+                  icon={<Bell className="w-3.5 h-3.5 text-[#078653]" />}
                   onClick={() => {
                     setEditingNoticeId(null);
                     setNewNotice({
@@ -609,7 +609,7 @@ export const EventsCalendarPage: React.FC = () => {
                       key={item._id}
                       className={`p-3 rounded-2xl border text-xs space-y-1.5 ${
                         isNotice
-                          ? 'bg-blue-50/70 border-blue-200'
+                          ? 'bg-[#ECFDF5] border-[#A7F3D0]'
                           : item.isHoliday || item.category === 'Holiday'
                           ? 'bg-amber-50/70 border-amber-200'
                           : 'bg-emerald-50/70 border-emerald-200'
@@ -748,7 +748,7 @@ export const EventsCalendarPage: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 text-slate-500">
                         <span className="inline-flex items-center gap-1">
-                          {item.sourceType === 'NOTICE' ? <Bell className="w-3.5 h-3.5 text-blue-500" /> : <MapPin className="w-3.5 h-3.5 text-slate-400" />}
+                          {item.sourceType === 'NOTICE' ? <Bell className="w-3.5 h-3.5 text-[#078653]" /> : <MapPin className="w-3.5 h-3.5 text-slate-400" />}
                           {item.location}
                         </span>
                       </td>

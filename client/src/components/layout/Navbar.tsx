@@ -414,7 +414,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
             onFocus={() => searchResults && setShowSearchResults(true)}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search students, faculty, books, notices..."
-            className="w-full pl-10 pr-8 py-2 text-xs font-medium rounded-full bg-slate-100/80 border border-slate-200 focus:outline-none focus:border-blue-500 focus:bg-white focus:ring-3 focus:ring-blue-100 transition-all duration-200"
+            className="w-full pl-10 pr-8 py-2 text-xs font-medium rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[#292D32] focus:outline-none focus:border-[#078653] focus:bg-white focus:ring-3 focus:ring-[#D1FAE5]/60 transition-all duration-200"
           />
           {searchQuery && (
             <button
@@ -457,8 +457,8 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                       onClick={() => navigateAndClose('/faculty')}
                       className="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center justify-between"
                     >
-                      <span className="font-bold text-slate-800">{t.name}</span>
-                      <span className="text-[10px] font-semibold text-blue-700">Faculty • {t.department || 'Staff'}</span>
+                      <span className="font-bold text-[#292D32]">{t.name}</span>
+                      <span className="text-[10px] font-semibold text-[#078653]">Faculty • {t.department || 'Staff'}</span>
                     </button>
                   ))}
                   {searchResults!.books.map((b) => (
@@ -468,8 +468,8 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                       onClick={() => navigateAndClose('/library/books')}
                       className="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center justify-between"
                     >
-                      <span className="font-bold text-slate-800">{b.title}</span>
-                      <span className="text-[10px] font-semibold text-indigo-700">Book • {b.author}</span>
+                      <span className="font-bold text-[#292D32]">{b.title}</span>
+                      <span className="text-[10px] font-semibold text-[#64748B]">Book • {b.author}</span>
                     </button>
                   ))}
                   {searchResults!.notices.map((n) => (
@@ -617,7 +617,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
             onClick={() => setShowDropdown(!showDropdown)}
             className="flex items-center gap-3 p-1 rounded-full hover:bg-slate-100 transition-all border border-slate-200/60"
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-xs">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#078653] to-[#292D32] text-white font-bold flex items-center justify-center text-xs shadow-xs">
               {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
             </div>
             <div className="text-left hidden md:block pr-2">

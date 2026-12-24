@@ -748,7 +748,7 @@ export const TransportManagerDashboard: React.FC = () => {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-black text-slate-900">Fleet Buses &amp; Routes</span>
-                  <Bus className="w-4 h-4 text-blue-600" />
+                  <Bus className="w-4 h-4 text-[#078653]" />
                 </div>
                 <p className="text-[11px] text-slate-500">
                   Register buses, track bus availability &amp; manage routes ({data.vehicles.length} buses · {data.routes.length} routes).
@@ -882,7 +882,7 @@ export const TransportManagerDashboard: React.FC = () => {
                             {busesList.map((b: any, i: number) => (
                               <span
                                 key={i}
-                                className="inline-flex items-center gap-1.5 font-bold text-blue-800 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 text-[11px]"
+                                className="inline-flex items-center gap-1.5 font-bold text-[#292D32] bg-[#ECFDF5] px-2.5 py-1 rounded-lg border border-[#A7F3D0] text-[11px]"
                               >
                                 <Bus className="w-3.5 h-3.5 shrink-0" />
                                 <span>
@@ -911,7 +911,7 @@ export const TransportManagerDashboard: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openScheduleModalForEdit(trip)}
-                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 cursor-pointer"
+                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-[#078653] hover:bg-[#ECFDF5] cursor-pointer"
                             title="Edit Scheduled Trip"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -1162,7 +1162,7 @@ export const TransportManagerDashboard: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openCostModal(v, 'SINGLE')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#078653] border border-[#A7F3D0] text-[11px] font-bold cursor-pointer"
                           >
                             <Fuel className="w-3 h-3" /> Log Fuel / Maint.
                           </button>

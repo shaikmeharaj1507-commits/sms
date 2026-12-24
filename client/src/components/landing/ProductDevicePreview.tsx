@@ -59,7 +59,7 @@ export const ProductDevicePreview: React.FC<ProductDevicePreviewProps> = ({ comp
                   transition={{ delay: 0.25 + index * 0.08 }}
                   className="rounded-md border border-slate-100 bg-white p-1.5"
                 >
-                  <div className="mb-1 h-2 w-2 rounded-sm" style={{ backgroundColor: ['#34D399', '#60A5FA', '#FBBF24'][index] }} />
+                  <div className="mb-1 h-2 w-2 rounded-sm" style={{ backgroundColor: ['#078653', '#292D32', '#10B981'][index] }} />
                   <div className="text-[6px] font-bold text-slate-700">{item}</div>
                   <div className="mt-1 h-1 w-4/5 rounded bg-slate-100" />
                 </motion.div>
@@ -107,7 +107,7 @@ export const ProductDevicePreview: React.FC<ProductDevicePreviewProps> = ({ comp
         </div>
         <div className="mt-1.5 rounded-md border border-slate-100 bg-white p-1.5">
           <div className="text-[5px] font-bold text-slate-700">Next on your timetable</div>
-          <div className="mt-1 h-1 w-4/5 rounded bg-blue-100" />
+          <div className="mt-1 h-1 w-4/5 rounded bg-[#D1FAE5]" />
           <div className="mt-1 h-1 w-1/2 rounded bg-slate-100" />
         </div>
         <div className="mt-1 grid grid-cols-2 gap-1">

@@ -205,7 +205,7 @@ export const HostelPage: React.FC = () => {
             {/* Highlighted Banner */}
             <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-950 via-slate-900 to-purple-900 text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-md">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-400 to-indigo-400 text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-400 to-[#078653] text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
                   <Home className="w-7 h-7" />
                 </div>
                 <div>
@@ -241,10 +241,10 @@ export const HostelPage: React.FC = () => {
                 <span className="text-[11px] font-semibold text-purple-700 mt-0.5 block">Resident Unit</span>
               </div>
 
-              <div className="p-4 bg-blue-50/80 rounded-2xl border border-blue-200">
-                <span className="text-[10px] font-black uppercase text-blue-800 tracking-wider block">Dining & Mess</span>
-                <p className="text-xl font-black text-blue-950 mt-1">{matchedHostel?.messHall || 'Campus Mess'}</p>
-                <span className="text-[11px] font-semibold text-blue-700 mt-0.5 block">Daily Meals</span>
+              <div className="p-4 bg-[#ECFDF5] rounded-2xl border border-[#A7F3D0]">
+                <span className="text-[10px] font-black uppercase text-[#292D32] tracking-wider block">Dining & Mess</span>
+                <p className="text-xl font-black text-[#292D32] mt-1">{matchedHostel?.messHall || 'Campus Mess'}</p>
+                <span className="text-[11px] font-semibold text-[#078653] mt-0.5 block">Daily Meals</span>
               </div>
 
               <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200">

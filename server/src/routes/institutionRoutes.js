@@ -4,10 +4,13 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 const {
   verifyInstitutionCode,
   getPublicInstitutions,
+  getPublicCampusImage,
   getInstitutions,
   getMyEntitlements,
   createInstitution,
   updateInstitution,
+  updateCampusImage,
+  removeCampusImage,
   toggleInstitutionStatus,
   getInstitutionAdmins,
   recordSubscriptionPayment,
@@ -57,12 +60,15 @@ const validateDemoRequest = (req, res, next) => {
 
 router.get('/demo-terms', (_req, res) => res.status(200).json({ success: true, policyVersion: DEMO_POLICY_VERSION, effectiveDate: '2026-12-13', sections: DEMO_POLICY }));
 router.get('/public', getPublicInstitutions);
+router.get('/public/campus-image', getPublicCampusImage);
 router.get('/verify-code/:code', verifyInstitutionCode);
 router.post('/demo-requests', demoRequestLimiter, validateDemoRequest, requestDemo);
 
 router.use(protect);
 
 router.get('/my-entitlements', getMyEntitlements);
+router.put('/campus-image', authorize('SUPER_ADMIN'), updateCampusImage);
+router.delete('/campus-image', authorize('SUPER_ADMIN'), removeCampusImage);
 router.post('/subscription-request', authorize('INSTITUTION_ADMIN'), requestSubscription);
 router.get('/', getInstitutions);
 router.post('/', authorize('SUPER_ADMIN'), createInstitution);

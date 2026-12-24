@@ -495,8 +495,8 @@ export const ExamListPage: React.FC = () => {
                           onClick={() => setBatchForm((f) => ({ ...f, sectionQuery: sec }))}
                           className={`px-2 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
                             normalizeSection(batchForm.sectionQuery) === sec
-                              ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+                              ? 'bg-[#078653] text-white border-[#078653]'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-[#ECFDF5]'
                           }`}
                         >
                           Section {sec}

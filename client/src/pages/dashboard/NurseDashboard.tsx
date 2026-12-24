@@ -1151,7 +1151,7 @@ export const NurseDashboard: React.FC = () => {
                     </span>
                   ))}
                   {v.medicationGiven && (
-                    <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
+                    <span className="px-2 py-0.5 rounded-lg bg-[#ECFDF5] text-[#078653] border border-[#A7F3D0] font-semibold">
                       Medication: {v.medicationGiven}
                     </span>
                   )}

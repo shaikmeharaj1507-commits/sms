@@ -446,7 +446,7 @@ export const DocumentsPage: React.FC = () => {
           <PillButton
             variant="outline"
             size="sm"
-            icon={<Upload className="w-4 h-4 text-blue-600" />}
+            icon={<Upload className="w-4 h-4 text-[#078653]" />}
             onClick={() => {
               setActiveTab('UPLOAD');
               setShowModal(true);
@@ -491,14 +491,14 @@ export const DocumentsPage: React.FC = () => {
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">Transcripts & Marksheets</span>
-          <p className="text-2xl font-black text-blue-600 mt-1">{transcriptsCount} Academic Records</p>
-          <span className="text-[11px] font-semibold text-blue-600 mt-0.5 block">Controller authenticated</span>
+          <p className="text-2xl font-black text-[#078653] mt-1">{transcriptsCount} Academic Records</p>
+          <span className="text-[11px] font-semibold text-[#078653] mt-0.5 block">Controller authenticated</span>
         </ElevatedCard>
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">Uploaded from PC</span>
-          <p className="text-2xl font-black text-indigo-600 mt-1">{uploadedCount} Files</p>
-          <span className="text-[11px] font-semibold text-indigo-600 mt-0.5 block">
+          <p className="text-2xl font-black text-[#292D32] mt-1">{uploadedCount} Files</p>
+          <span className="text-[11px] font-semibold text-[#292D32] mt-0.5 block">
             Stored in Institutional Vault
           </span>
         </ElevatedCard>
@@ -535,7 +535,7 @@ export const DocumentsPage: React.FC = () => {
               <PillButton
                 variant="outline"
                 size="sm"
-                icon={<Upload className="w-3.5 h-3.5 text-blue-600" />}
+                icon={<Upload className="w-3.5 h-3.5 text-[#078653]" />}
                 onClick={() => {
                   setActiveTab('UPLOAD');
                   setShowModal(true);
@@ -580,7 +580,7 @@ export const DocumentsPage: React.FC = () => {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
                         {doc.isUploaded ? (
-                          <Upload className="w-4 h-4 text-blue-600 shrink-0" />
+                          <Upload className="w-4 h-4 text-[#078653] shrink-0" />
                         ) : (
                           <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
                         )}
@@ -673,7 +673,7 @@ export const DocumentsPage: React.FC = () => {
                   type="button"
                   onClick={() => setActiveTab('UPLOAD')}
                   className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 ${
-                    activeTab === 'UPLOAD' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500 hover:text-slate-900'
+                    activeTab === 'UPLOAD' ? 'bg-white text-[#078653] shadow-xs' : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
                   <Upload className="w-3.5 h-3.5" />
@@ -681,8 +681,8 @@ export const DocumentsPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <div className="p-2.5 bg-blue-50/70 border border-blue-200/60 rounded-2xl flex items-center gap-2 text-xs font-bold text-blue-800">
-                <Upload className="w-4 h-4 text-blue-600" />
+              <div className="p-2.5 bg-[#ECFDF5] border border-[#A7F3D0] rounded-2xl flex items-center gap-2 text-xs font-bold text-[#292D32]">
+                <Upload className="w-4 h-4 text-[#078653]" />
                 <span>Upload Document from PC</span>
               </div>
             )}
@@ -774,7 +774,7 @@ export const DocumentsPage: React.FC = () => {
                   className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
                     selectedFile
                       ? 'border-emerald-400 bg-emerald-50/50'
-                      : 'border-slate-300 hover:border-blue-400 hover:bg-blue-50/40 bg-slate-50/50'
+                      : 'border-slate-300 hover:border-[#078653] hover:bg-[#ECFDF5] bg-slate-50/50'
                   }`}
                 >
                   {selectedFile ? (
@@ -794,8 +794,8 @@ export const DocumentsPage: React.FC = () => {
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 mx-auto flex items-center justify-center shadow-xs">
-                        <FolderOpen className="w-6 h-6 text-blue-600" />
+                      <div className="w-12 h-12 rounded-2xl bg-[#D1FAE5] text-[#078653] mx-auto flex items-center justify-center shadow-xs">
+                        <FolderOpen className="w-6 h-6 text-[#078653]" />
                       </div>
                       <div>
                         <p className="font-black text-slate-800 text-sm">Choose Document from PC File Explorer</p>
@@ -809,7 +809,7 @@ export const DocumentsPage: React.FC = () => {
                           e.stopPropagation();
                           fileInputRef.current?.click();
                         }}
-                        className="px-4 py-1.5 rounded-full bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 shadow-xs inline-flex items-center gap-1.5"
+                        className="px-4 py-1.5 rounded-full bg-[#078653] text-white font-bold text-xs hover:bg-[#066d43] shadow-xs inline-flex items-center gap-1.5"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         Browse PC Files

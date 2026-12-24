@@ -267,7 +267,7 @@ export const NoticeBoardPage: React.FC = () => {
                         ? 'bg-rose-100 text-rose-700'
                         : n.priority === 'Important'
                         ? 'bg-amber-100 text-amber-800'
-                        : 'bg-blue-100 text-blue-700'
+                        : 'bg-[#D1FAE5] text-[#078653]'
                     }`}
                   >
                     <Bell className="w-5 h-5" />

@@ -204,7 +204,7 @@ export const FeeCollectionPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-xs">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+          <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] text-[#292D32] flex items-center justify-center font-bold">
             <CreditCard className="w-6 h-6" />
           </div>
           <div>
@@ -228,7 +228,7 @@ export const FeeCollectionPage: React.FC = () => {
                     value={searchRoll}
                     onChange={(e) => handleRollInputChange(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && void handleSearchStudent()}
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-mono focus:outline-none focus:border-[#292D32]"
                   />
                 </div>
                 <PillButton

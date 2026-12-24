@@ -15,6 +15,8 @@ const buildInstitutionBranding = (institution, setting, plan = null) => {
     type: institution?.type || 'SCHOOL',
     gradeRange,
     logo: setting?.logo || institution?.logo || '',
+    campusImage: setting?.campusImage || institution?.campusImage || '',
+    campusImageMeta: setting?.campusImageMeta || institution?.campusImageMeta || null,
     affiliation: setting?.affiliation || institution?.affiliation || '',
     principalName: setting?.principalName || institution?.principalName || '',
     principalEmail: setting?.principalEmail || institution?.principalEmail || '',

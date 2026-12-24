@@ -292,7 +292,7 @@ export const TimetableSchedulePage: React.FC = () => {
                     {slot.day}
                   </span>
                   <span className="flex items-center gap-1 text-xs font-bold text-slate-500">
-                    <Clock className="w-3.5 h-3.5 text-blue-500" /> {slot.timeSlot}
+                    <Clock className="w-3.5 h-3.5 text-[#078653]" /> {slot.timeSlot}
                   </span>
                 </div>
 

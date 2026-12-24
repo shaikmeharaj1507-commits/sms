@@ -118,6 +118,7 @@ import {
   SuperAdminClassesPage,
   SuperAdminAdmissionsPage,
 } from './pages/superadmin/SuperAdminDirectoryPages';
+import { SuperAdminCampusImagesPage } from './pages/superadmin/SuperAdminCampusImagesPage';
 import { PlatformNoticeBoardPage } from './pages/superadmin/PlatformNoticeBoardPage';
 import { PtmSchedulerPage } from './pages/operations/PtmSchedulerPage';
 import { SmartIdPage } from './pages/operations/SmartIdPage';
@@ -349,6 +350,7 @@ export const AppContent: React.FC = () => {
       <Route path="/super-admin/faculty" element={<ProtectedRoute><SuperAdminFacultyPage /></ProtectedRoute>} />
       <Route path="/super-admin/classes" element={<ProtectedRoute><SuperAdminClassesPage /></ProtectedRoute>} />
       <Route path="/super-admin/admissions" element={<ProtectedRoute><SuperAdminAdmissionsPage /></ProtectedRoute>} />
+      <Route path="/super-admin/campus-images" element={<ProtectedRoute><SuperAdminCampusImagesPage /></ProtectedRoute>} />
       <Route path="/super-admin/notices" element={<ProtectedRoute><PlatformNoticeBoardPage /></ProtectedRoute>} />
 
       {/* Module 10: Communication, Admissions, Leaves */}

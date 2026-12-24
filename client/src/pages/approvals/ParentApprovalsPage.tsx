@@ -451,7 +451,7 @@ export const ParentApprovalsPage: React.FC = () => {
                         onChange={(e) =>
                           setRemarksMap((prev) => ({ ...prev, [parent._id]: e.target.value }))
                         }
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-[#078653]"
                       />
                     </div>
 

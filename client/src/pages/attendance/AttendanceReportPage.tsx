@@ -260,7 +260,7 @@ export const AttendanceReportPage: React.FC = () => {
         <ElevatedCard hoverable={false} className="p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase">Total Sessions</span>
-            <Calendar className="w-4 h-4 text-blue-600" />
+            <Calendar className="w-4 h-4 text-[#078653]" />
           </div>
           <p className="text-2xl font-black text-slate-900 mt-2">{totalDays} Sessions</p>
           <p className="text-[11px] font-semibold text-slate-400 mt-1">Recorded by faculty</p>

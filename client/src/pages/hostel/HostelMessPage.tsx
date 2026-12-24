@@ -250,9 +250,9 @@ export const HostelMessPage: React.FC = () => {
           </ElevatedCard>
 
           {/* Evening Snacks */}
-          <ElevatedCard hoverable={false} className="p-5 space-y-3 border-t-4 border-t-blue-500">
+          <ElevatedCard hoverable={false} className="p-5 space-y-3 border-t-4 border-t-[#078653]">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-full">
+              <span className="text-[11px] font-black uppercase text-[#292D32] bg-[#ECFDF5] px-2.5 py-0.5 rounded-full">
                 Snacks
               </span>
                 <span className="text-[10px] text-slate-400 font-mono">{messMenu?.timings?.snacks || 'Time to be announced'}</span>
@@ -264,9 +264,9 @@ export const HostelMessPage: React.FC = () => {
           </ElevatedCard>
 
           {/* Dinner */}
-          <ElevatedCard hoverable={false} className="p-5 space-y-3 border-t-4 border-t-indigo-600">
+          <ElevatedCard hoverable={false} className="p-5 space-y-3 border-t-4 border-t-[#292D32]">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase text-indigo-800 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+              <span className="text-[11px] font-black uppercase text-[#292D32] bg-[#F1F5F9] px-2.5 py-0.5 rounded-full">
                 Dinner
               </span>
                 <span className="text-[10px] text-slate-400 font-mono">{messMenu?.timings?.dinner || 'Time to be announced'}</span>

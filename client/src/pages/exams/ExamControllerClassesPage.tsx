@@ -426,10 +426,10 @@ export const ExamControllerClassesPage: React.FC = () => {
                     <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-colors" />
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70 text-[11px] font-bold">
-                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#ECFDF5] text-[#078653] border border-[#A7F3D0]">
                       {cls.examCount} Examinations
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#F1F5F9] text-[#292D32] border border-[#E2E8F0]">
                       {cls.resultCount} Results
                     </span>
                   </div>
@@ -465,8 +465,8 @@ export const ExamControllerClassesPage: React.FC = () => {
               onClick={() => setActiveOption('RESULTS')}
               className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
                 activeOption === 'RESULTS'
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-md'
-                  : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300'
+                  ? 'bg-[#292D32] text-white border-[#292D32] shadow-md'
+                  : 'bg-white text-slate-800 border-slate-200 hover:border-[#078653]/40'
               }`}
             >
               <div>

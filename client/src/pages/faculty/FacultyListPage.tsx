@@ -116,7 +116,7 @@ export const FacultyListPage: React.FC = () => {
             <ElevatedCard key={tch._id} hoverable className="space-y-4">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black text-lg flex items-center justify-center shadow-md">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#292D32] to-[#078653] text-white font-black text-lg flex items-center justify-center shadow-md">
                     {(tch.name || 'F').charAt(0)}
                   </div>
                   <div>
@@ -150,7 +150,7 @@ export const FacultyListPage: React.FC = () => {
           <div className="bg-white rounded-3xl p-6 w-full max-w-lg shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black text-base flex items-center justify-center">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#292D32] to-[#078653] text-white font-black text-base flex items-center justify-center">
                   {selectedTeacher.name?.charAt(0)}
                 </div>
                 <div>

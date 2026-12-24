@@ -218,9 +218,9 @@ export const AdminFinanceOverviewPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Expenses</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">₹{summary.totalExpenses.toLocaleString()}</h3>
-              <span className="text-[11px] font-semibold text-blue-600 mt-0.5 inline-block">Approved Outflows</span>
+              <span className="text-[11px] font-semibold text-[#078653] mt-0.5 inline-block">Approved Outflows</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] flex items-center justify-center text-[#078653]">
               <TrendingUp className="w-6 h-6" />
             </div>
           </div>
@@ -262,18 +262,18 @@ export const AdminFinanceOverviewPage: React.FC = () => {
 
         <button
           onClick={() => navigate('/finance/expenses')}
-          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-blue-500/50 hover:shadow-md transition-all text-left group"
+          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#078653]/50 hover:shadow-md transition-all text-left group"
         >
-          <TrendingUp className="w-5 h-5 text-blue-600 mb-2 group-hover:scale-110 transition-transform" />
+          <TrendingUp className="w-5 h-5 text-[#078653] mb-2 group-hover:scale-110 transition-transform" />
           <h4 className="text-xs font-bold text-slate-900">Disbursements</h4>
           <p className="text-[11px] text-slate-500 mt-0.5">Campus vendor vouchers</p>
         </button>
 
         <button
           onClick={() => navigate('/finance/receipts')}
-          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-indigo-500/50 hover:shadow-md transition-all text-left group"
+          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#292D32]/50 hover:shadow-md transition-all text-left group"
         >
-          <Receipt className="w-5 h-5 text-indigo-600 mb-2 group-hover:scale-110 transition-transform" />
+          <Receipt className="w-5 h-5 text-[#292D32] mb-2 group-hover:scale-110 transition-transform" />
           <h4 className="text-xs font-bold text-slate-900">Payment Receipts</h4>
           <p className="text-[11px] text-slate-500 mt-0.5">Tax invoices & audits</p>
         </button>

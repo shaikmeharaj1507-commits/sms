@@ -484,7 +484,7 @@ export const TimetablePage: React.FC = () => {
           </div>
 
           {isTeacher && (
-            <span className="px-3 py-1.5 text-[11px] font-bold rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+            <span className="px-3 py-1.5 text-[11px] font-bold rounded-full bg-[#ECFDF5] text-[#078653] border border-[#A7F3D0]">
               Assigned Faculty View
             </span>
           )}
@@ -808,7 +808,7 @@ export const TimetablePage: React.FC = () => {
                                           <button
                                             type="button"
                                             onClick={() => openEditModal(slot)}
-                                            className="p-1 rounded-lg bg-white text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-200 transition-colors"
+                                            className="p-1 rounded-lg bg-white text-[#078653] hover:bg-[#078653] hover:text-white border border-[#D1FAE5] transition-colors"
                                             title="Edit Subject / Faculty / Time"
                                           >
                                             <Edit3 className="w-3 h-3" />
@@ -886,7 +886,7 @@ export const TimetablePage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openEditModal(slot)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-bold"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#ECFDF5] text-[#078653] hover:bg-[#D1FAE5] text-[10px] font-bold"
                             >
                               <Edit3 className="w-3 h-3" /> Edit
                             </button>

@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface PillButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'green' | 'blue' | 'outline' | 'ghost' | 'danger';
+  variant?: 'green' | 'blue' | 'charcoal' | 'outline' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   icon?: React.ReactNode;
   children: React.ReactNode;
@@ -24,8 +24,9 @@ export const PillButton: React.FC<PillButtonProps> = ({
   const variantClasses = {
     green: 'pill-button-primary',
     blue: 'pill-button-blue',
-    outline: 'rounded-full border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 shadow-xs transition-all duration-200',
-    ghost: 'rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all duration-200',
+    charcoal: 'pill-button-blue',
+    outline: 'rounded-full border border-[#E2E8F0] text-[#292D32] bg-white hover:bg-[#F8FAFC] shadow-xs transition-all duration-200',
+    ghost: 'rounded-full text-[#64748B] hover:bg-slate-100 hover:text-[#292D32] transition-all duration-200',
     danger: 'rounded-full bg-gradient-to-r from-red-500 to-rose-600 text-white shadow-md hover:shadow-rose-500/30 hover:scale-[1.02] transition-all duration-200',
   };
 

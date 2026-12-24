@@ -433,7 +433,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
           <span className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">
             Due Alerts: <strong>{summary.paymentDue}</strong>
           </span>
-          <span className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800">
+          <span className="px-3 py-1.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#292D32]">
             From Schools: <strong>{summary.fromSchools}</strong>
           </span>
           <button
@@ -825,7 +825,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                         )}
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            fromSA ? 'bg-slate-900 text-white' : 'bg-blue-100 text-blue-800'
+                            fromSA ? 'bg-slate-900 text-white' : 'bg-[#D1FAE5] text-[#292D32]'
                           }`}
                         >
                           {fromSA ? <ShieldCheck className="w-3 h-3 text-emerald-400" /> : <Building2 className="w-3 h-3" />}
@@ -902,7 +902,7 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                             onClick={() =>
                               setOpenReplyNoticeId(openReplyNoticeId === n._id ? null : n._id)
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#292D32] font-bold cursor-pointer"
                           >
                             <MessageSquareReply className="w-3.5 h-3.5" />
                             <span>Reply ({replies.length})</span>
@@ -947,14 +947,14 @@ export const PlatformNoticeBoardPage: React.FC = () => {
                                 className={`p-2.5 rounded-xl border text-xs ${
                                   replyFromSA
                                     ? 'bg-slate-50 border-slate-200'
-                                    : 'bg-blue-50/50 border-blue-200/80'
+                                    : 'bg-[#ECFDF5]/80 border-[#A7F3D0]'
                                 }`}
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                                   <div className="flex items-center gap-1.5">
                                     <span
                                       className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
-                                        replyFromSA ? 'bg-slate-900 text-white' : 'bg-blue-100 text-blue-800'
+                                        replyFromSA ? 'bg-slate-900 text-white' : 'bg-[#D1FAE5] text-[#292D32]'
                                       }`}
                                     >
                                       {replyFromSA

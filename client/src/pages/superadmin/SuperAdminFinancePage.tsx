@@ -230,7 +230,7 @@ export const SuperAdminFinancePage: React.FC = () => {
           <button
             type="button"
             onClick={() => exportRowsToCsv('school_wise_finance_pl', summaryHeaders, rawCsvExcelRows, summaryTotalsRow)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#078653] text-xs font-bold cursor-pointer"
           >
             <FileDown className="w-3.5 h-3.5" /> CSV
           </button>
@@ -300,9 +300,9 @@ export const SuperAdminFinancePage: React.FC = () => {
                 <YAxis tick={{ fontSize: 11, fill: '#475569' }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: '11px' }} />
-                <Bar dataKey="Collected" fill="#10B981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Collected" fill="#078653" radius={[6, 6, 0, 0]} />
                 <Bar dataKey="Pending Dues" fill="#F59E0B" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Expenses" fill="#3B82F6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Expenses" fill="#292D32" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -347,7 +347,7 @@ export const SuperAdminFinancePage: React.FC = () => {
                   </td>
                   <td className="py-3.5 px-2 font-bold text-emerald-700">₹{s.totalCollected.toLocaleString('en-IN')}</td>
                   <td className="py-3.5 px-2 font-bold text-amber-700">₹{s.totalDue.toLocaleString('en-IN')}</td>
-                  <td className="py-3.5 px-2 font-semibold text-blue-700">₹{s.totalExpenses.toLocaleString('en-IN')}</td>
+                  <td className="py-3.5 px-2 font-semibold text-[#078653]">₹{s.totalExpenses.toLocaleString('en-IN')}</td>
                   <td className="py-3.5 px-2">
                     <div className="flex items-center gap-2">
                       <span className={`font-black ${s.netProfitLoss >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
@@ -491,7 +491,7 @@ export const SuperAdminFinancePage: React.FC = () => {
                     ]);
                     exportRowsToCsv(`${inspectSchool.code}_payments`, headers, rows);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#078653] text-xs font-bold cursor-pointer"
                 >
                   CSV
                 </button>
@@ -536,7 +536,7 @@ export const SuperAdminFinancePage: React.FC = () => {
                           {e.voucherNumber} • {e.category} • {e.status}
                         </p>
                       </div>
-                      <span className="font-black text-blue-700">₹{Number(e.amount || 0).toLocaleString('en-IN')}</span>
+                      <span className="font-black text-[#078653]">₹{Number(e.amount || 0).toLocaleString('en-IN')}</span>
                     </div>
                   ))
                 ) : (

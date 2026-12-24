@@ -9,6 +9,34 @@ const FeeInvoice = require('../models/FeeInvoice');
 const FeePayment = require('../models/FeePayment');
 const Expense = require('../models/Expense');
 const PlatformSetting = require('../models/PlatformSetting');
+const InstitutionSetting = require('../models/InstitutionSetting');
+const { realtimeEmitter } = require('../utils/realtimeEvents');
+const { logAudit } = require('../utils/auditLogger');
+
+const OVERVIEW_IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+const OVERVIEW_IMAGE_HTTPS_RE = /^https:\/\/[^\s]+$/i;
+const MAX_OVERVIEW_IMAGE_CHARS = 3500000;
+
+const ensurePlatformSettingsDoc = async () => {
+  let settings = await PlatformSetting.findOne();
+  if (!settings) {
+    settings = await PlatformSetting.create({});
+  }
+  return settings;
+};
+
+const syncLinkedInstitutionCampusImage = async (institutionId, imageUrl, meta) => {
+  if (!institutionId || !mongoose.Types.ObjectId.isValid(String(institutionId))) return;
+  const tid = new mongoose.Types.ObjectId(String(institutionId));
+  await Promise.all([
+    Institution.findByIdAndUpdate(tid, { $set: { campusImage: imageUrl, campusImageMeta: meta } }),
+    InstitutionSetting.findOneAndUpdate(
+      { institutionId: tid },
+      { $set: { campusImage: imageUrl, campusImageMeta: meta } },
+      { upsert: true }
+    ),
+  ]);
+};
 
 const buildInstitutionLookup = async (institutionId) => {
   const query =
@@ -316,6 +344,302 @@ exports.updatePlatformSettings = async (req, res, next) => {
       success: true,
       message: 'Platform Super Admin settings saved successfully!',
       data: settings,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 7. Super Admin-Only Main Overview School Campus Images Management
+exports.getOverviewCampusImages = async (req, res, next) => {
+  try {
+    const [settings, institutions] = await Promise.all([
+      ensurePlatformSettingsDoc(),
+      Institution.find({ isActive: { $ne: false } }).select('_id name code').sort({ name: 1 }).lean(),
+    ]);
+    const images = [...(settings.overviewCampusImages || [])].sort(
+      (a, b) => new Date(b.meta?.uploadedAt || 0).getTime() - new Date(a.meta?.uploadedAt || 0).getTime()
+    );
+    const activeImage = images.find((img) => img.isActiveOnOverview) || null;
+    res.status(200).json({
+      success: true,
+      images,
+      activeImage,
+      institutions,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.uploadOverviewCampusImage = async (req, res, next) => {
+  try {
+    const { imageUrl, schoolName, schoolCode, institutionId, meta, setActive = true } = req.body || {};
+    const raw = String(imageUrl || '').trim();
+    if (!raw) {
+      return res.status(400).json({ success: false, message: 'School image payload is required.' });
+    }
+    if (raw.length > MAX_OVERVIEW_IMAGE_CHARS) {
+      return res.status(400).json({
+        success: false,
+        message: 'Image is too large. Please upload a PNG, JPG, JPEG, or WEBP file under 2.5 MB.',
+      });
+    }
+    if (!OVERVIEW_IMAGE_DATA_URL_RE.test(raw) && !OVERVIEW_IMAGE_HTTPS_RE.test(raw)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Unsupported image format. Only PNG, JPG, JPEG, and WEBP images are allowed.',
+      });
+    }
+
+    let linkedInst = null;
+    if (institutionId && mongoose.Types.ObjectId.isValid(String(institutionId))) {
+      linkedInst = await Institution.findById(institutionId).select('_id name code').lean();
+    }
+
+    const cleanSchoolName = String(schoolName || linkedInst?.name || 'Edu Sync AI Showcase Campus').trim().slice(0, 140);
+    const cleanSchoolCode = String(schoolCode || linkedInst?.code || '').trim().toUpperCase().slice(0, 40);
+
+    const sanitizedMeta = {
+      fileName: String(meta?.fileName || 'campus-photo').slice(0, 180),
+      mimeType: String(meta?.mimeType || 'image/jpeg').slice(0, 64),
+      sizeBytes: Number(meta?.sizeBytes) || raw.length,
+      width: Number(meta?.width) || 0,
+      height: Number(meta?.height) || 0,
+      uploadedAt: new Date(),
+      uploadedBy: req.user?.name || req.user?.email || 'Super Admin',
+    };
+
+    const settings = await ensurePlatformSettingsDoc();
+    if (setActive) {
+      settings.overviewCampusImages.forEach((entry) => {
+        entry.isActiveOnOverview = false;
+      });
+    }
+
+    settings.overviewCampusImages.push({
+      schoolName: cleanSchoolName,
+      schoolCode: cleanSchoolCode,
+      institutionId: linkedInst?._id || null,
+      imageUrl: raw,
+      meta: sanitizedMeta,
+      isActiveOnOverview: Boolean(setActive),
+    });
+
+    await settings.save();
+
+    if (linkedInst?._id) {
+      await syncLinkedInstitutionCampusImage(linkedInst._id, raw, sanitizedMeta);
+    }
+
+    await logAudit({
+      actor: req.user?.name || 'Super Admin',
+      actorEmail: req.user?.email,
+      actorRole: 'SUPER_ADMIN',
+      action: 'UPLOAD_OVERVIEW_CAMPUS_IMAGE',
+      resource: `${cleanSchoolName}${cleanSchoolCode ? ` (${cleanSchoolCode})` : ''} • ${sanitizedMeta.fileName}`,
+      institutionId: linkedInst?._id || null,
+      req,
+    }).catch(() => {});
+
+    realtimeEmitter.emit('overview_campus_updated', {
+      event: 'overview_campus_updated',
+      action: 'UPLOADED',
+      timestamp: Date.now(),
+    });
+
+    const images = [...settings.overviewCampusImages].sort(
+      (a, b) => new Date(b.meta?.uploadedAt || 0).getTime() - new Date(a.meta?.uploadedAt || 0).getTime()
+    );
+    res.status(201).json({
+      success: true,
+      message: setActive
+        ? 'School image uploaded and displayed on the Main Overview Page!'
+        : 'School image uploaded to Super Admin library.',
+      images,
+      activeImage: images.find((img) => img.isActiveOnOverview) || null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateOverviewCampusImage = async (req, res, next) => {
+  try {
+    const { imageId } = req.params;
+    const { imageUrl, schoolName, schoolCode, institutionId, meta, setActive } = req.body || {};
+    const settings = await ensurePlatformSettingsDoc();
+    const target = settings.overviewCampusImages.id(imageId);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Overview campus image entry not found.' });
+    }
+
+    if (imageUrl !== undefined && String(imageUrl).trim() !== '') {
+      const raw = String(imageUrl).trim();
+      if (raw.length > MAX_OVERVIEW_IMAGE_CHARS) {
+        return res.status(400).json({
+          success: false,
+          message: 'Image is too large. Please upload an image under 2.5 MB.',
+        });
+      }
+      if (!OVERVIEW_IMAGE_DATA_URL_RE.test(raw) && !OVERVIEW_IMAGE_HTTPS_RE.test(raw)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Unsupported image format. Only PNG, JPG, JPEG, and WEBP images are allowed.',
+        });
+      }
+      target.imageUrl = raw;
+      target.meta = {
+        fileName: String(meta?.fileName || target.meta?.fileName || 'campus-photo').slice(0, 180),
+        mimeType: String(meta?.mimeType || target.meta?.mimeType || 'image/jpeg').slice(0, 64),
+        sizeBytes: Number(meta?.sizeBytes) || raw.length,
+        width: Number(meta?.width) || 0,
+        height: Number(meta?.height) || 0,
+        uploadedAt: new Date(),
+        uploadedBy: req.user?.name || req.user?.email || 'Super Admin',
+      };
+    }
+
+    if (institutionId !== undefined) {
+      if (institutionId && mongoose.Types.ObjectId.isValid(String(institutionId))) {
+        const linkedInst = await Institution.findById(institutionId).select('_id name code').lean();
+        target.institutionId = linkedInst?._id || null;
+        if (!schoolName && linkedInst?.name) target.schoolName = linkedInst.name;
+        if (!schoolCode && linkedInst?.code) target.schoolCode = linkedInst.code;
+      } else {
+        target.institutionId = null;
+      }
+    }
+
+    if (schoolName !== undefined) {
+      target.schoolName = String(schoolName).trim().slice(0, 140) || target.schoolName;
+    }
+    if (schoolCode !== undefined) {
+      target.schoolCode = String(schoolCode).trim().toUpperCase().slice(0, 40);
+    }
+    if (setActive === true) {
+      settings.overviewCampusImages.forEach((entry) => {
+        entry.isActiveOnOverview = String(entry._id) === String(target._id);
+      });
+    } else if (setActive === false) {
+      target.isActiveOnOverview = false;
+    }
+
+    await settings.save();
+
+    if (target.institutionId) {
+      await syncLinkedInstitutionCampusImage(target.institutionId, target.imageUrl, target.meta);
+    }
+
+    await logAudit({
+      actor: req.user?.name || 'Super Admin',
+      actorEmail: req.user?.email,
+      actorRole: 'SUPER_ADMIN',
+      action: 'EDIT_OVERVIEW_CAMPUS_IMAGE',
+      resource: `${target.schoolName}${target.schoolCode ? ` (${target.schoolCode})` : ''}`,
+      institutionId: target.institutionId || null,
+      req,
+    }).catch(() => {});
+
+    realtimeEmitter.emit('overview_campus_updated', {
+      event: 'overview_campus_updated',
+      action: 'UPDATED',
+      timestamp: Date.now(),
+    });
+
+    const images = [...settings.overviewCampusImages].sort(
+      (a, b) => new Date(b.meta?.uploadedAt || 0).getTime() - new Date(a.meta?.uploadedAt || 0).getTime()
+    );
+    res.status(200).json({
+      success: true,
+      message: 'Overview campus image updated successfully!',
+      images,
+      activeImage: images.find((img) => img.isActiveOnOverview) || null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.selectOverviewCampusImage = async (req, res, next) => {
+  try {
+    const { imageId } = req.params;
+    const settings = await ensurePlatformSettingsDoc();
+    const target = settings.overviewCampusImages.id(imageId);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Overview campus image entry not found.' });
+    }
+
+    settings.overviewCampusImages.forEach((entry) => {
+      entry.isActiveOnOverview = String(entry._id) === String(target._id);
+    });
+    await settings.save();
+
+    realtimeEmitter.emit('overview_campus_updated', {
+      event: 'overview_campus_updated',
+      action: 'SELECTED',
+      timestamp: Date.now(),
+    });
+
+    const images = [...settings.overviewCampusImages].sort(
+      (a, b) => new Date(b.meta?.uploadedAt || 0).getTime() - new Date(a.meta?.uploadedAt || 0).getTime()
+    );
+    res.status(200).json({
+      success: true,
+      message: `Selected "${target.schoolName}" image for Main Overview Page!`,
+      images,
+      activeImage: target,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.deleteOverviewCampusImage = async (req, res, next) => {
+  try {
+    const { imageId } = req.params;
+    const settings = await ensurePlatformSettingsDoc();
+    const target = settings.overviewCampusImages.id(imageId);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Overview campus image entry not found.' });
+    }
+
+    const linkedId = target.institutionId;
+    const wasActive = Boolean(target.isActiveOnOverview);
+    settings.overviewCampusImages.pull({ _id: target._id });
+
+    if (wasActive && settings.overviewCampusImages.length > 0) {
+      // Keep overview non-empty if another image exists, or leave default cleanly if removed
+      settings.overviewCampusImages[0].isActiveOnOverview = false;
+    }
+    await settings.save();
+
+    if (linkedId) {
+      await syncLinkedInstitutionCampusImage(linkedId, '', {
+        fileName: '',
+        mimeType: '',
+        sizeBytes: 0,
+        width: 0,
+        height: 0,
+        uploadedAt: null,
+        uploadedBy: '',
+      });
+    }
+
+    realtimeEmitter.emit('overview_campus_updated', {
+      event: 'overview_campus_updated',
+      action: 'DELETED',
+      timestamp: Date.now(),
+    });
+
+    const images = [...settings.overviewCampusImages].sort(
+      (a, b) => new Date(b.meta?.uploadedAt || 0).getTime() - new Date(a.meta?.uploadedAt || 0).getTime()
+    );
+    res.status(200).json({
+      success: true,
+      message: 'School overview image removed.',
+      images,
+      activeImage: images.find((img) => img.isActiveOnOverview) || null,
     });
   } catch (err) {
     next(err);

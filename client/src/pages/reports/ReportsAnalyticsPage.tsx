@@ -266,10 +266,10 @@ export const ReportsAnalyticsPage: React.FC = () => {
             <ElevatedCard hoverable={false} className="p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-500 uppercase">Students, Parents & Faculty</span>
-                <Users className="w-4 h-4 text-blue-600" />
+                <Users className="w-4 h-4 text-[#078653]" />
               </div>
               <p className="text-2xl font-black text-slate-900 mt-2">{analytics.totalStudents} Students</p>
-              <p className="text-[11px] font-semibold text-blue-600 mt-1">
+              <p className="text-[11px] font-semibold text-[#078653] mt-1">
                 {analytics.totalFaculty} Faculty · {analytics.approvedParentsCount} Linked Parents
               </p>
             </ElevatedCard>
@@ -288,7 +288,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
             <ElevatedCard hoverable={false} className="p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-500 uppercase">Campus Attendance</span>
-                <TrendingUp className="w-4 h-4 text-blue-600" />
+                <TrendingUp className="w-4 h-4 text-[#078653]" />
               </div>
               <p className="text-2xl font-black text-slate-900 mt-2">
                 {analytics.attendanceBreakdown?.totalSessions > 0 ? `${analytics.attendanceRate}% Overall` : 'No Sessions Yet'}
@@ -342,7 +342,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
 
             <ElevatedCard hoverable={false} className="p-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#078653] flex items-center justify-center shrink-0">
                   <UserPlus className="w-5 h-5" />
                 </div>
                 <div>
@@ -384,7 +384,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
                     <XAxis dataKey="module" stroke="#94A3B8" fontSize={11} />
                     <YAxis allowDecimals={false} stroke="#94A3B8" fontSize={11} />
                     <Tooltip />
-                    <Bar dataKey="count" fill="#3B82F6" radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="count" fill="#078653" radius={[8, 8, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -445,7 +445,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
                         <span className="text-slate-900">{item.count} Students ({item.percentage}%)</span>
                       </div>
                       <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                        <div className="bg-gradient-to-r from-emerald-500 to-blue-600 h-2.5 rounded-full" style={{ width: `${item.percentage}%` }}></div>
+                        <div className="bg-gradient-to-r from-emerald-500 to-[#292D32] h-2.5 rounded-full" style={{ width: `${item.percentage}%` }}></div>
                       </div>
                     </div>
                   ))

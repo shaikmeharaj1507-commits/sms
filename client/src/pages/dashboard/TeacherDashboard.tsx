@@ -194,7 +194,7 @@ export const TeacherDashboard: React.FC = () => {
               {displaySlots.map((slot, idx) => (
                 <div key={slot._id || idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs">
+                    <div className="w-10 h-10 rounded-xl bg-[#D1FAE5] text-[#078653] font-bold flex items-center justify-center text-xs">
                       P{slot.periodNumber || idx + 1}
                     </div>
                     <div>
@@ -232,11 +232,11 @@ export const TeacherDashboard: React.FC = () => {
               </p>
             </div>
 
-            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
-              <h4 className="font-bold text-blue-900 flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-blue-600" /> Class Timetable Editor
+            <div className="p-3 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0]">
+              <h4 className="font-bold text-[#292D32] flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-[#078653]" /> Class Timetable Editor
               </h4>
-              <p className="text-[11px] text-blue-700 mt-1">
+              <p className="text-[11px] text-[#078653] mt-1">
                 Add, modify, or remove periods. Synchronized directly with enrolled students' daily schedule view.
               </p>
             </div>
@@ -273,10 +273,10 @@ export const TeacherDashboard: React.FC = () => {
           ) : (
             <div className="space-y-3">
               {assignedStudentLeavesCount > 0 && (
-                <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between text-xs">
+                <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-blue-600 shrink-0" />
-                    <span className="font-bold text-blue-900">
+                    <UserCheck className="w-4 h-4 text-[#078653] shrink-0" />
+                    <span className="font-bold text-[#292D32]">
                       {assignedStudentLeavesCount} Day Scholar Student Leave(s) Assigned to You
                     </span>
                   </div>

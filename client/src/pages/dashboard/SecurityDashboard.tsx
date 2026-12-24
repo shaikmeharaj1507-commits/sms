@@ -175,7 +175,7 @@ export const SecurityDashboard: React.FC = () => {
                       </div>
                     ))}
                     {verifyMatches.visitors.map((v: any) => (
-                      <div key={v._id} className="p-3 rounded-xl border border-slate-200 bg-blue-50/50 space-y-1.5">
+                      <div key={v._id} className="p-3 rounded-xl border border-slate-200 bg-[#ECFDF5]/80 space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-slate-900">{v.visitorName} • {v.badgeNumber}</span>
                           <Badge variant={v.status === 'CHECKED_IN' ? 'green' : 'blue'}>{v.status}</Badge>

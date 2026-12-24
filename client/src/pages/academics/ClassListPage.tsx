@@ -338,7 +338,7 @@ export const ClassListPage: React.FC = () => {
       {canManageSections && showBuilder && (
         <ElevatedCard
           hoverable={false}
-          className="border-emerald-200 bg-gradient-to-br from-emerald-50/50 via-white to-blue-50/40"
+          className="border-emerald-200 bg-gradient-to-br from-emerald-50/50 via-white to-[#D1FAE5]/40"
         >
           <form onSubmit={handleCreateSectionsSubmit} className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
@@ -578,7 +578,7 @@ export const ClassListPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(cls)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] transition-colors"
                             title="Edit Section Alphabet / Room"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -620,7 +620,7 @@ export const ClassListPage: React.FC = () => {
                       <span className="font-bold text-slate-800">{cls.classTeacher || 'Unassigned'}</span>
                     </p>
                     <p className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-blue-600 shrink-0" />
+                      <Users className="w-4 h-4 text-[#078653] shrink-0" />
                       <span>{enrolled} Enrolled Students (Cap: {capacity})</span>
                     </p>
                   </div>

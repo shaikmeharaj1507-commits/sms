@@ -211,12 +211,12 @@ export const AdminDashboard: React.FC = () => {
                   key={alertItem.id}
                   type="button"
                   onClick={() => alertItem.route && navigate(alertItem.route)}
-                  className="w-full text-left p-3.5 rounded-xl bg-blue-50 hover:bg-blue-100/70 border border-blue-200/80 flex items-start gap-3 transition-colors cursor-pointer"
+                  className="w-full text-left p-3.5 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] border border-[#A7F3D0] flex items-start gap-3 transition-colors cursor-pointer"
                 >
-                  <Calendar className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                  <Calendar className="w-5 h-5 text-[#078653] shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-xs font-bold text-blue-900">{alertItem.title}</p>
-                    <p className="text-[11px] text-blue-700 mt-0.5">{alertItem.description}</p>
+                    <p className="text-xs font-bold text-[#292D32]">{alertItem.title}</p>
+                    <p className="text-[11px] text-[#078653] mt-0.5">{alertItem.description}</p>
                   </div>
                 </button>
               ))

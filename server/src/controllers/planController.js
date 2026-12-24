@@ -124,8 +124,12 @@ exports.streamPlanUpdates = async (req, res) => {
   const onPlansUpdated = (payload) => {
     res.write(`event: plans_updated\ndata: ${JSON.stringify(payload)}\n\n`);
   };
+  const onOverviewCampusUpdated = (payload) => {
+    res.write(`event: overview_campus_updated\ndata: ${JSON.stringify(payload)}\n\n`);
+  };
 
   realtimeEmitter.on('plans_updated', onPlansUpdated);
+  realtimeEmitter.on('overview_campus_updated', onOverviewCampusUpdated);
   const keepAlive = setInterval(() => {
     res.write(': ping\n\n');
   }, 25000);
@@ -133,6 +137,7 @@ exports.streamPlanUpdates = async (req, res) => {
   req.on('close', () => {
     clearInterval(keepAlive);
     realtimeEmitter.off('plans_updated', onPlansUpdated);
+    realtimeEmitter.off('overview_campus_updated', onOverviewCampusUpdated);
   });
 };
 

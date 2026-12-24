@@ -127,7 +127,7 @@ export const HostelAnnouncementsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-xs">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+          <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] text-[#292D32] flex items-center justify-center font-bold">
             <Bell className="w-6 h-6" />
           </div>
           <div>
@@ -252,7 +252,7 @@ export const HostelAnnouncementsPage: React.FC = () => {
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-2xl bg-[#F1F5F9] text-[#292D32] flex items-center justify-center font-bold">
                   <Bell className="w-5 h-5" />
                 </div>
                 <div>

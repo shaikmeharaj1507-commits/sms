@@ -927,7 +927,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
         >
           <Users className="w-4 h-4" />
           <span>Hostel Students</span>
-          <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
+          <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-[#D1FAE5] text-[#292D32]">
             {residents.length}
           </span>
         </button>
@@ -1099,7 +1099,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               onClick={() => handleTabChange('students')}
               className="p-4 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-xl bg-[#ECFDF5] text-[#078653] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
                 <Users className="w-4 h-4" />
               </div>
               <h4 className="text-xs font-bold text-slate-800">Residents</h4>
@@ -1110,7 +1110,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               onClick={() => handleTabChange('rooms')}
               className="p-4 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-xl bg-[#F1F5F9] text-[#292D32] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
                 <Home className="w-4 h-4" />
               </div>
               <h4 className="text-xs font-bold text-slate-800">Rooms & Beds</h4>
@@ -1666,7 +1666,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                                         ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
                                         : st === 'ON_LEAVE'
                                         ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                                        : 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                        : 'bg-[#292D32] text-white border-[#292D32] shadow-xs'
                                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                                   }`}
                                 >
@@ -2217,9 +2217,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               </ElevatedCard>
 
               {/* Evening Snacks */}
-              <ElevatedCard hoverable={false} className="p-5 space-y-3 border-t-4 border-t-blue-500">
+              <ElevatedCard hoverable={false} className="p-5 space-y-3 border-t-4 border-t-[#078653]">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-black uppercase text-[#292D32] bg-[#ECFDF5] px-2.5 py-0.5 rounded-full">
                     Snacks
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">05:00 PM - 06:00 PM</span>
@@ -2231,9 +2231,9 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               </ElevatedCard>
 
               {/* Dinner */}
-              <ElevatedCard hoverable={false} className="p-5 space-y-3 border-t-4 border-t-indigo-600">
+              <ElevatedCard hoverable={false} className="p-5 space-y-3 border-t-4 border-t-[#292D32]">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase text-indigo-800 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-black uppercase text-[#292D32] bg-[#F1F5F9] px-2.5 py-0.5 rounded-full">
                     Dinner
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">08:00 PM - 09:30 PM</span>
@@ -2400,7 +2400,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               <PillButton
                 variant="outline"
                 size="sm"
-                icon={<FileDown className="w-4 h-4 text-blue-600" />}
+                icon={<FileDown className="w-4 h-4 text-[#078653]" />}
                 onClick={exportAttendanceAudit}
               >
                 Export Attendance CSV
@@ -2408,7 +2408,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
               <PillButton
                 variant="outline"
                 size="sm"
-                icon={<FileDown className="w-4 h-4 text-indigo-600" />}
+                icon={<FileDown className="w-4 h-4 text-[#292D32]" />}
                 onClick={exportOutpassRegister}
               >
                 Export Outpass CSV
@@ -2502,7 +2502,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
                           <td className="py-3 px-3 font-semibold text-slate-800">{blkRooms.length}</td>
                           <td className="py-3 px-3 font-bold text-slate-900">{totalB}</td>
                           <td className="py-3 px-3 text-emerald-700 font-bold">{occB}</td>
-                          <td className="py-3 px-3 text-blue-700 font-bold">{vacB}</td>
+                          <td className="py-3 px-3 text-[#078653] font-bold">{vacB}</td>
                           <td className="py-3 px-3 font-mono text-slate-600">{curfew}</td>
                         </tr>
                       );
@@ -2721,7 +2721,7 @@ export const HostelWardenPortal: React.FC<Props> = ({ initialTab = 'dashboard' }
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-2xl bg-[#F1F5F9] text-[#292D32] flex items-center justify-center font-bold">
                   <Home className="w-5 h-5" />
                 </div>
                 <div>

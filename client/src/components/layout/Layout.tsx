@@ -68,7 +68,7 @@ interface LayoutProps {
 
 export const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
   return (
-    <div className="flex min-h-screen bg-[#F7FAF8]">
+    <div className="flex min-h-screen bg-[#F8FAFC] text-[#292D32]">
       <Sidebar role={user?.role} />
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar user={user} onLogout={onLogout} />

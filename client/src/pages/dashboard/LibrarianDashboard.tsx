@@ -146,7 +146,7 @@ export const LibrarianDashboard: React.FC = () => {
           onClick={() => navigate('/library/issue-return')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
-          <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+          <div className="w-8 h-8 rounded-xl bg-[#ECFDF5] text-[#078653] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
             <RotateCcw className="w-4 h-4" />
           </div>
           <h4 className="text-xs font-bold text-slate-800">Issue & Return</h4>
@@ -157,7 +157,7 @@ export const LibrarianDashboard: React.FC = () => {
           onClick={() => navigate('/library/issued')}
           className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-xs transition-all text-left group cursor-pointer"
         >
-          <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+          <div className="w-8 h-8 rounded-xl bg-[#F1F5F9] text-[#292D32] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
             <BookOpen className="w-4 h-4" />
           </div>
           <h4 className="text-xs font-bold text-slate-800">Issued Books</h4>

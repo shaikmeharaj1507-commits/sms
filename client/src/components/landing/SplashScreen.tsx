@@ -71,7 +71,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       initial={{ opacity: 0 }}
       animate={{ opacity: fadingOut ? 0 : 1 }}
       transition={{ duration: 0.3 }}
-      className={`fixed inset-0 z-50 overflow-y-auto bg-gradient-to-br from-[#F7FAF8] via-[#EFF6FF] to-[#DCFCE7] flex flex-col items-center justify-center p-4 sm:p-6 ${
+      className={`fixed inset-0 z-50 overflow-y-auto bg-gradient-to-br from-[#F8FAFC] via-white to-[#D1FAE5]/55 flex flex-col items-center justify-center p-4 sm:p-6 ${
         fadingOut ? 'pointer-events-none' : ''
       }`}
     >
@@ -84,7 +84,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       <motion.div
         animate={{ scale: [1.08, 0.96, 1.08], opacity: [0.3, 0.5, 0.3] }}
         transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-        className="fixed -bottom-28 -right-28 w-96 h-96 bg-blue-300/40 rounded-full blur-3xl pointer-events-none"
+        className="fixed -bottom-28 -right-28 w-96 h-96 bg-[#D1FAE5]/55 rounded-full blur-3xl pointer-events-none"
       />
 
       <div className="relative z-10 w-full max-w-2xl text-center space-y-3 sm:space-y-4 my-auto py-2">
@@ -161,7 +161,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
             <motion.div
               animate={{ width: `${progress}%` }}
               transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-              className="relative h-full rounded-full bg-gradient-to-r from-[#166534] via-[#22C55E] to-[#3B82F6] overflow-hidden"
+              className="relative h-full rounded-full bg-gradient-to-r from-[#292D32] via-[#078653] to-[#10B981] overflow-hidden"
             >
               <motion.div
                 animate={{ x: ['-100%', '220%'] }}

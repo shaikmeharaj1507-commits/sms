@@ -25,19 +25,19 @@ export const StatCard: React.FC<StatCardProps> = ({
 }) => {
   const schemeStyles = {
     green: {
-      bgIcon: 'bg-emerald-50 text-emerald-600 border border-emerald-100',
-      badgeBg: 'bg-emerald-100 text-emerald-800',
+      bgIcon: 'bg-[#D1FAE5]/70 text-[#078653] border border-[#078653]/15',
+      badgeBg: 'bg-[#D1FAE5] text-[#078653]',
     },
     blue: {
-      bgIcon: 'bg-blue-50 text-blue-600 border border-blue-100',
-      badgeBg: 'bg-blue-100 text-blue-800',
+      bgIcon: 'bg-slate-100 text-[#292D32] border border-[#E2E8F0]',
+      badgeBg: 'bg-slate-100 text-[#292D32]',
     },
     indigo: {
-      bgIcon: 'bg-indigo-50 text-indigo-600 border border-indigo-100',
-      badgeBg: 'bg-indigo-100 text-indigo-800',
+      bgIcon: 'bg-[#F8FAFC] text-[#292D32] border border-[#E2E8F0]',
+      badgeBg: 'bg-[#D1FAE5]/60 text-[#078653]',
     },
     amber: {
-      bgIcon: 'bg-amber-50 text-amber-600 border border-amber-100',
+      bgIcon: 'bg-amber-50 text-amber-700 border border-amber-200/70',
       badgeBg: 'bg-amber-100 text-amber-800',
     },
   };
@@ -46,8 +46,8 @@ export const StatCard: React.FC<StatCardProps> = ({
     <ElevatedCard hoverable className="relative overflow-hidden">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">{title}</p>
-          <h4 className="text-3xl font-extrabold text-slate-900 tracking-tight">{value}</h4>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1">{title}</p>
+          <h4 className="text-3xl font-extrabold text-[#292D32] tracking-tight">{value}</h4>
           
           {change && (
             <div className="flex items-center gap-1 mt-3">

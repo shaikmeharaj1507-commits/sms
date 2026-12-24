@@ -38,6 +38,16 @@ export interface InstitutionBranding {
   type?: 'SCHOOL' | 'COLLEGE';
   gradeRange?: '1-10' | '1-5' | '5-10';
   logo?: string;
+  campusImage?: string;
+  campusImageMeta?: {
+    fileName?: string;
+    mimeType?: string;
+    sizeBytes?: number;
+    width?: number;
+    height?: number;
+    uploadedAt?: string;
+    uploadedBy?: string;
+  } | null;
   affiliation?: string;
   principalName?: string;
   principalEmail?: string;

@@ -207,9 +207,9 @@ export const AdminLibraryOverviewPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Currently Issued</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">{stats.issuedBooks}</h3>
-              <span className="text-[11px] font-semibold text-blue-600 mt-0.5 inline-block">Borrowed by Students/Staff</span>
+              <span className="text-[11px] font-semibold text-[#078653] mt-0.5 inline-block">Borrowed by Students/Staff</span>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] flex items-center justify-center text-[#078653]">
               <CheckSquare className="w-6 h-6" />
             </div>
           </div>

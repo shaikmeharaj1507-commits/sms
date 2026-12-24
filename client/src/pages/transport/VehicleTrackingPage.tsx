@@ -151,7 +151,7 @@ export const VehicleTrackingPage: React.FC = () => {
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">At Campus Depot</span>
-          <p className="text-2xl font-black text-blue-600 mt-1">{depotCount} Vehicles</p>
+          <p className="text-2xl font-black text-[#078653] mt-1">{depotCount} Vehicles</p>
           <span className="text-[11px] font-semibold text-slate-500 mt-0.5 block">Standby / parked</span>
         </ElevatedCard>
 
@@ -180,7 +180,7 @@ export const VehicleTrackingPage: React.FC = () => {
               <div>
                 <div className="flex items-start justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-blue-600 text-white flex items-center justify-center font-black shadow-sm">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-[#292D32] text-white flex items-center justify-center font-black shadow-sm">
                       <Bus className="w-6 h-6" />
                     </div>
                     <div>
@@ -210,7 +210,7 @@ export const VehicleTrackingPage: React.FC = () => {
 
                   <div className="flex items-center justify-between text-slate-600">
                     <span className="flex items-center gap-1.5 font-medium">
-                      <Clock className="w-4 h-4 text-blue-600" /> Current Location:
+                      <Clock className="w-4 h-4 text-[#078653]" /> Current Location:
                     </span>
                     <span className="font-bold text-slate-800">{v.location} ({v.currentSpeed})</span>
                   </div>

@@ -337,7 +337,7 @@ export const StudentProfilePage: React.FC = () => {
       <ElevatedCard hoverable={false} className="p-6">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-600 to-blue-600 text-white font-black text-2xl flex items-center justify-center shadow-md shrink-0">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-600 to-[#292D32] text-white font-black text-2xl flex items-center justify-center shadow-md shrink-0">
               {studentDisplay.name.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -352,7 +352,7 @@ export const StudentProfilePage: React.FC = () => {
                   <Mail className="w-3.5 h-3.5 text-emerald-600" /> {studentDisplay.email}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-blue-600" /> {studentDisplay.phone}
+                  <Phone className="w-3.5 h-3.5 text-[#078653]" /> {studentDisplay.phone}
                 </span>
               </p>
             </div>
@@ -363,9 +363,9 @@ export const StudentProfilePage: React.FC = () => {
               <p className="text-[10px] uppercase font-bold text-emerald-700">Attendance</p>
               <p className="text-lg font-black text-emerald-800">{studentDisplay.attendancePercent}</p>
             </div>
-            <div className="px-4 py-2.5 rounded-2xl bg-blue-50/80 border border-blue-200/70">
-              <p className="text-[10px] uppercase font-bold text-blue-700">Exam Average</p>
-              <p className="text-lg font-black text-blue-800">{studentDisplay.gpa}</p>
+            <div className="px-4 py-2.5 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0]">
+              <p className="text-[10px] uppercase font-bold text-[#078653]">Exam Average</p>
+              <p className="text-lg font-black text-[#292D32]">{studentDisplay.gpa}</p>
             </div>
           </div>
         </div>

@@ -304,11 +304,11 @@ export const ReceptionistDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => goToSection('inquiries')}
-                className="text-left p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/60 hover:border-blue-300 transition-colors cursor-pointer space-y-1.5"
+                className="text-left p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-[#ECFDF5] hover:border-[#078653]/50 transition-colors cursor-pointer space-y-1.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-black text-slate-900 text-sm">Walk-In Inquiry Leads</span>
-                  <UserPlus className="w-4 h-4 text-blue-600" />
+                  <UserPlus className="w-4 h-4 text-[#078653]" />
                 </div>
                 <p className="text-[11px] text-slate-500">
                   Capture prospective student/parent leads, follow-ups &amp; convert into admissions ({(data.inquiries || []).length} inquiry leads).
@@ -575,7 +575,7 @@ export const ReceptionistDashboard: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-blue-50 border-2 border-emerald-200 space-y-3 text-xs">
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-[#D1FAE5]/50 border-2 border-emerald-200 space-y-3 text-xs">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">

@@ -678,7 +678,7 @@ export const ExamResultsPage: React.FC = () => {
 
         <ElevatedCard hoverable={false} className="p-5">
           <span className="text-xs font-bold text-slate-500 uppercase">Highest Score</span>
-          <p className="text-2xl font-black text-blue-600 mt-1">
+          <p className="text-2xl font-black text-[#078653] mt-1">
             {topScorer ? `${topScorer.percentage}% (${topScorer.total}/${topScorer.max || 500})` : 'N/A'}
           </p>
           <span className="text-[11px] font-bold text-slate-600 mt-0.5 block">

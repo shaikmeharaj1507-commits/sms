@@ -63,13 +63,13 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F7FAF8] via-[#EFF6FF] to-[#DCFCE7] flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-300/30 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-blue-300/30 rounded-full blur-3xl pointer-events-none"></div>
+    <div className="min-h-screen bg-gradient-to-br from-[#F8FAFC] via-white to-[#D1FAE5]/55 flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#D1FAE5]/70 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#D1FAE5]/50 rounded-full blur-3xl pointer-events-none"></div>
 
       <div className="w-full max-w-md relative z-10">
         <div className="mb-3">
-          <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-emerald-700">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-[#64748B] hover:text-[#078653]">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Platform Showcase &amp; Pricing
           </Link>
         </div>
@@ -77,10 +77,10 @@ export const LoginPage: React.FC = () => {
           <img
             src="/logo.png"
             alt="Edu Sync AI Logo"
-            className="w-16 h-16 rounded-3xl object-cover shadow-xl shadow-emerald-600/20 mx-auto mb-4 border border-white"
+            className="w-16 h-16 rounded-3xl object-cover shadow-xl shadow-[#078653]/15 mx-auto mb-4 border border-white"
           />
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Edu Sync AI</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">School &amp; College Management System</p>
+          <h1 className="text-2xl font-black text-[#292D32] tracking-tight">Edu Sync AI</h1>
+          <p className="text-xs font-semibold text-[#64748B] mt-1">School &amp; College Management System</p>
         </div>
 
         <div className="card-3d p-8 bg-white/90 backdrop-blur-xl">
@@ -143,7 +143,7 @@ export const LoginPage: React.FC = () => {
                 />
                 <span>Remember session</span>
               </label>
-              <a href="/forgot-password" className="font-bold text-blue-600 hover:text-blue-700">Forgot Password?</a>
+              <a href="/forgot-password" className="font-bold text-[#078653] hover:text-[#066d43]">Forgot Password?</a>
             </div>
 
             <PillButton

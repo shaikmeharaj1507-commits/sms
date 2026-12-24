@@ -41,6 +41,24 @@ const platformSettingSchema = new mongoose.Schema(
       default: 'Schools must maintain an active Monthly or Yearly SaaS subscription for uninterrupted portal access.',
       trim: true,
     },
+    overviewCampusImages: [
+      {
+        schoolName: { type: String, trim: true, default: 'Edu Sync AI Showcase Campus' },
+        schoolCode: { type: String, trim: true, uppercase: true, default: '' },
+        institutionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Institution', default: null },
+        imageUrl: { type: String, required: true },
+        meta: {
+          fileName: { type: String, default: '' },
+          mimeType: { type: String, default: '' },
+          sizeBytes: { type: Number, default: 0 },
+          width: { type: Number, default: 0 },
+          height: { type: Number, default: 0 },
+          uploadedAt: { type: Date, default: Date.now },
+          uploadedBy: { type: String, default: 'Super Admin' },
+        },
+        isActiveOnOverview: { type: Boolean, default: false },
+      },
+    ],
   },
   { timestamps: true }
 );

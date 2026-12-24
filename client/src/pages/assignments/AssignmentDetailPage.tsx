@@ -157,7 +157,7 @@ export const AssignmentDetailPage: React.FC = () => {
                     <td className="px-6 py-4 font-bold text-slate-900">{sub.studentName}</td>
                     <td className="px-6 py-4 text-slate-500">{sub.submittedAt}</td>
                     <td className="px-6 py-4">
-                      <span className="inline-flex items-center gap-1.5 text-blue-600 font-bold">
+                      <span className="inline-flex items-center gap-1.5 text-[#078653] font-bold">
                         <FileText className="w-3.5 h-3.5" /> {sub.fileName}
                       </span>
                     </td>

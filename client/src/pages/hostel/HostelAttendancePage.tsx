@@ -227,7 +227,7 @@ export const HostelAttendancePage: React.FC = () => {
                                 ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
                                 : st === 'ON_LEAVE'
                                 ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                                : 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                : 'bg-[#292D32] text-white border-[#292D32] shadow-xs'
                                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                             }`}
                           >

@@ -526,13 +526,13 @@ export const TeacherAllocationPage: React.FC = () => {
 
                 {/* Section count banner */}
                 {!isCustomClass && (
-                  <div className="p-3 rounded-2xl bg-blue-50/80 border border-blue-200/80 flex items-center justify-between text-xs">
-                    <span className="font-bold text-blue-900 flex items-center gap-2">
-                      <Info className="w-4 h-4 text-blue-600" />
+                  <div className="p-3 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#292D32] flex items-center gap-2">
+                      <Info className="w-4 h-4 text-[#078653]" />
                       Class <span className="underline">{selectedClass}</span> has{' '}
-                      <span className="font-extrabold text-blue-700">{availableSections.length} sections</span>:
+                      <span className="font-extrabold text-[#078653]">{availableSections.length} sections</span>:
                     </span>
-                    <span className="font-bold text-blue-700 text-[11px]">
+                    <span className="font-bold text-[#078653] text-[11px]">
                       {availableSections.join(', ')}
                     </span>
                   </div>
@@ -549,7 +549,7 @@ export const TeacherAllocationPage: React.FC = () => {
                           onClick={() => setSelectedSection(sec)}
                           className={`py-2 px-3 rounded-2xl text-xs font-bold border transition-all text-center ${
                             isSelected
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/20 scale-[1.02]'
+                              ? 'bg-[#078653] text-white border-[#078653] shadow-md shadow-[#078653]/20 scale-[1.02]'
                               : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                           }`}
                         >
@@ -766,7 +766,7 @@ export const TeacherAllocationPage: React.FC = () => {
               <div
                 className={`p-5 rounded-2xl border space-y-4 ${
                   isAllocatedToMe
-                    ? 'bg-blue-50/80 border-blue-300'
+                    ? 'bg-[#ECFDF5] border-[#A7F3D0]'
                     : 'bg-rose-50/90 border-rose-300 shadow-md shadow-rose-900/5'
                 }`}
               >
@@ -774,7 +774,7 @@ export const TeacherAllocationPage: React.FC = () => {
                   <div
                     className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                       isAllocatedToMe
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-[#078653] text-white'
                         : 'bg-rose-600 text-white'
                     }`}
                   >
@@ -787,7 +787,7 @@ export const TeacherAllocationPage: React.FC = () => {
                   <div>
                     <h4
                       className={`text-sm font-black ${
-                        isAllocatedToMe ? 'text-blue-950' : 'text-rose-950'
+                        isAllocatedToMe ? 'text-[#292D32]' : 'text-rose-950'
                       }`}
                     >
                       {isAllocatedToMe
@@ -796,7 +796,7 @@ export const TeacherAllocationPage: React.FC = () => {
                     </h4>
                     <p
                       className={`text-xs mt-0.5 font-medium ${
-                        isAllocatedToMe ? 'text-blue-700' : 'text-rose-700'
+                        isAllocatedToMe ? 'text-[#078653]' : 'text-rose-700'
                       }`}
                     >
                       {isAllocatedToMe

@@ -41,6 +41,16 @@ const institutionSchema = new mongoose.Schema({
   establishedYear: { type: String, default: '' },
   about: { type: String, default: '' },
   logo: { type: String, default: '' },
+  campusImage: { type: String, default: '' },
+  campusImageMeta: {
+    fileName: { type: String, default: '' },
+    mimeType: { type: String, default: '' },
+    sizeBytes: { type: Number, default: 0 },
+    width: { type: Number, default: 0 },
+    height: { type: Number, default: 0 },
+    uploadedAt: { type: Date, default: null },
+    uploadedBy: { type: String, default: '' },
+  },
   isActive: {
     type: Boolean,
     default: true,

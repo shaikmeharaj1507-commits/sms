@@ -365,7 +365,7 @@ export const StudentListPage: React.FC = () => {
               {gradeRangeMeta.shortLabel}
             </span>
             {assignedClassLabel && (
-              <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+              <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-[#D1FAE5] text-[#292D32] border border-[#A7F3D0]">
                 Assigned: {assignedClassLabel}
               </span>
             )}
@@ -714,7 +714,7 @@ export const StudentListPage: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => navigate(`/students/${stu.studentId}`)}
-                                    className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-all cursor-pointer"
+                                    className="p-1.5 rounded-lg text-slate-500 hover:text-[#078653] hover:bg-[#ECFDF5] transition-all cursor-pointer"
                                     title="View Full Profile"
                                   >
                                     <Eye className="w-4 h-4" />

@@ -104,7 +104,7 @@ export const DepartmentListPage: React.FC = () => {
             <ElevatedCard key={dept._id || dept.id} hoverable className="flex flex-col justify-between relative group">
               <div>
                 <div className="flex items-start justify-between mb-3">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 to-blue-600 text-white font-extrabold flex items-center justify-center text-xs shadow-sm">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 to-[#292D32] text-white font-extrabold flex items-center justify-center text-xs shadow-sm">
                     {dept.code}
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -128,7 +128,7 @@ export const DepartmentListPage: React.FC = () => {
                   <span>HOD: <strong className="text-slate-800">{dept.hodName || dept.head || 'To be appointed'}</strong></span>
                 </div>
                 <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                  <Mail className="w-4 h-4 text-blue-500 shrink-0" />
+                  <Mail className="w-4 h-4 text-[#078653] shrink-0" />
                   <span className="truncate">{dept.email || `${dept.code?.toLowerCase()}@institution.edu`}</span>
                 </div>
               </div>

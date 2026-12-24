@@ -1371,7 +1371,7 @@ export const LibraryPage: React.FC = () => {
                               <div className="flex flex-col gap-1">
                                 <Badge variant="blue">Active Loan</Badge>
                                 {item.renewCount > 0 && (
-                                  <span className="text-[10px] font-bold text-indigo-700">
+                                  <span className="text-[10px] font-bold text-[#292D32]">
                                     Renewed {item.renewCount}x
                                   </span>
                                 )}

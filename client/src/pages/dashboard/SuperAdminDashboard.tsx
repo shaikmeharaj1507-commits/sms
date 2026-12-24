@@ -629,7 +629,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-black text-slate-900">{inst.name}</p>
-                    <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-black uppercase text-indigo-700">{inst.demoStatus?.replace('_', ' ')}</span>
+                    <span className="rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[10px] font-black uppercase text-[#292D32]">{inst.demoStatus?.replace('_', ' ')}</span>
                     <span className="font-mono text-[10px] font-bold text-slate-500">{inst.code}</span>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">{inst.email || inst.admins?.[0]?.email || 'Administrator email unavailable'} · {inst.phone || 'No phone provided'}</p>
@@ -637,7 +637,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   {inst.demoStatus === 'PENDING_REVIEW' && <p className="mt-1 text-[11px] text-slate-500">Terms accepted: {inst.demoPolicyVersion || 'version unavailable'} · {inst.demoPolicyAcceptedAt ? new Date(inst.demoPolicyAcceptedAt).toLocaleString() : 'acceptance date unavailable'}</p>}
                   {['ACTIVE', 'GRACE'].includes(inst.demoStatus || '') && <p className="mt-1 text-[11px] text-slate-500">Trial ends {inst.demoEndsAt ? new Date(inst.demoEndsAt).toLocaleString() : 'date unavailable'} · Grace ends {inst.demoGraceEndsAt ? new Date(inst.demoGraceEndsAt).toLocaleString() : 'date unavailable'}</p>}
                   {inst.demoStatus === 'LOCKED' && <p className="mt-1 text-[11px] text-rose-700">Institution data is preserved. A subscription or audited temporary unlock is required to restore access.</p>}
-                  {inst.subscriptionRequestedAt && <p className="mt-1 text-[11px] font-bold text-blue-700">Plan request: {inst.subscriptionRequestedPlanCode} · {inst.subscriptionRequestedBillingCycle} · {new Date(inst.subscriptionRequestedAt).toLocaleString()}</p>}
+                  {inst.subscriptionRequestedAt && <p className="mt-1 text-[11px] font-bold text-[#078653]">Plan request: {inst.subscriptionRequestedPlanCode} · {inst.subscriptionRequestedBillingCycle} · {new Date(inst.subscriptionRequestedAt).toLocaleString()}</p>}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
                   {inst.demoStatus === 'PENDING_REVIEW' && <>
@@ -708,7 +708,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           <div className="space-y-0.5">
                             <p className="font-bold text-slate-900">
                               {inst.planName || inst.planCode || 'Custom'}{' '}
-                              <span className="text-[10px] font-semibold text-blue-700">
+                              <span className="text-[10px] font-semibold text-[#078653]">
                                 ({inst.billingCycle || 'MONTHLY'})
                               </span>
                             </p>
@@ -748,7 +748,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openEntitlementModal(inst)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#078653] font-bold text-[11px] cursor-pointer"
                             >
                               <SlidersHorizontal className="w-3.5 h-3.5" /> Limits
                             </button>
@@ -1173,7 +1173,7 @@ export const SuperAdminDashboard: React.FC = () => {
               </div>
 
               {!editingInst && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/70">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0]">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Subscription Plan</label>
                     <select
@@ -1187,7 +1187,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           : '';
                         setInstForm({ ...instForm, planCode: e.target.value, amountPaid: String(amt) });
                       }}
-                      className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white"
+                      className="w-full px-3 py-2 rounded-xl border border-[#A7F3D0] bg-white"
                     >
                       {plans.map((p) => (
                         <option key={p._id} value={p.code}>
@@ -1206,7 +1206,7 @@ export const SuperAdminDashboard: React.FC = () => {
                         const amt = chosen ? (cycle === 'YEARLY' ? chosen.yearlyPrice : chosen.monthlyPrice) : '';
                         setInstForm({ ...instForm, billingCycle: cycle, amountPaid: String(amt) });
                       }}
-                      className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white"
+                      className="w-full px-3 py-2 rounded-xl border border-[#A7F3D0] bg-white"
                     >
                       <option value="MONTHLY">Monthly</option>
                       <option value="YEARLY">Yearly</option>
@@ -1219,7 +1219,7 @@ export const SuperAdminDashboard: React.FC = () => {
                       min={0}
                       value={instForm.amountPaid}
                       onChange={(e) => setInstForm({ ...instForm, amountPaid: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white"
+                      className="w-full px-3 py-2 rounded-xl border border-[#A7F3D0] bg-white"
                     />
                   </div>
                 </div>

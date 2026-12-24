@@ -82,7 +82,7 @@ export const DemoRequestPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F7FAF8] via-[#EFF6FF] to-[#DCFCE7] px-4 py-10">
+    <div className="min-h-screen bg-gradient-to-br from-[#F8FAFC] via-[#FFFFFF] to-[#D1FAE5]/45 px-4 py-10">
       <div className="mx-auto max-w-3xl">
         <Link to="/" className="mb-5 inline-flex items-center gap-2 text-xs font-bold text-slate-600"><ArrowLeft className="h-4 w-4" /> Back to home</Link>
         <div className="rounded-3xl border border-white bg-white/95 p-6 shadow-2xl shadow-emerald-900/10 sm:p-9">

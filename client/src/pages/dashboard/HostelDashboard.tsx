@@ -175,7 +175,7 @@ export const HostelDashboard: React.FC = () => {
             onClick={() => navigate('/hostel/students')}
             className="p-4 rounded-2xl border border-slate-200 bg-white hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-xl bg-[#ECFDF5] text-[#078653] flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
               <Users className="w-5 h-5" />
             </div>
             <h4 className="text-xs font-bold text-slate-900">Hostel Students</h4>
@@ -186,7 +186,7 @@ export const HostelDashboard: React.FC = () => {
             onClick={() => navigate('/hostel/rooms')}
             className="p-4 rounded-2xl border border-slate-200 bg-white hover:border-emerald-500 hover:shadow-md transition-all text-left group cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-xl bg-[#F1F5F9] text-[#292D32] flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
               <Home className="w-5 h-5" />
             </div>
             <h4 className="text-xs font-bold text-slate-900">Rooms & Blocks</h4>

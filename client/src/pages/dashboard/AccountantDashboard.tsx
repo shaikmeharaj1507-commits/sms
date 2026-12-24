@@ -71,7 +71,7 @@ export const AccountantDashboard: React.FC = () => {
       desc: 'Student rosters, fee plans, invoices & ledgers',
       icon: Users,
       path: '/finance/student-fees',
-      color: 'bg-blue-50 text-blue-600',
+      color: 'bg-[#ECFDF5] text-[#078653]',
     },
     {
       title: 'Fee Structure',
@@ -85,7 +85,7 @@ export const AccountantDashboard: React.FC = () => {
       desc: 'Cashier desk, payment counter & receipts',
       icon: CreditCard,
       path: '/finance/collect',
-      color: 'bg-indigo-50 text-indigo-600',
+      color: 'bg-[#F1F5F9] text-[#292D32]',
     },
     {
       title: 'Fee Receipts',

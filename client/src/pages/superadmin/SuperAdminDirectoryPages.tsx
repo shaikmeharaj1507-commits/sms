@@ -85,7 +85,7 @@ const ExportToolbar: React.FC<{
     <button
       type="button"
       onClick={onExportCsv}
-      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
+      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#078653] text-xs font-bold cursor-pointer"
     >
       <FileDown className="w-3.5 h-3.5" /> CSV
     </button>
@@ -276,7 +276,7 @@ export const SuperAdminFacultyPage: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <GraduationCap className="w-6 h-6 text-blue-600" />
+            <GraduationCap className="w-6 h-6 text-[#078653]" />
             <h1 className="text-2xl font-black text-slate-900">School-Wise Faculty Directory</h1>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-bold">
               <Lock className="w-3 h-3 text-emerald-400" /> Read-Only

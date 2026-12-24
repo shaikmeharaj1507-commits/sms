@@ -134,6 +134,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: detail.institutionName || detail.name || institution?.name || 'Campus Institution',
         code: detail.institutionCode || detail.code || institution?.code || '',
         logo: detail.logo !== undefined ? detail.logo : institution?.logo,
+        campusImage: detail.campusImage !== undefined ? detail.campusImage : institution?.campusImage,
+        campusImageMeta: detail.campusImageMeta !== undefined ? detail.campusImageMeta : institution?.campusImageMeta,
         affiliation: detail.affiliation !== undefined ? detail.affiliation : institution?.affiliation,
         principalName: detail.principalName !== undefined ? detail.principalName : institution?.principalName,
         address: detail.address !== undefined ? detail.address : institution?.address,
@@ -173,7 +175,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     es.onmessage = (evt) => {
       try {
         const parsed = JSON.parse(evt.data);
-        if (parsed?.event === 'entitlements_updated') {
+        if (parsed?.event === 'entitlements_updated' || parsed?.event === 'branding_updated') {
           if (!parsed.institutionId || String(parsed.institutionId) === String(user.institutionId || '')) {
             void refreshInstitutionProfile();
           }

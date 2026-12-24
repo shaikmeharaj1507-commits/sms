@@ -259,7 +259,7 @@ export const SmartIdPage: React.FC = () => {
                       <p className="text-emerald-700 font-semibold">Approved Leave: {verifyResult.liveContext.approvedLeave.leaveId} ({verifyResult.liveContext.approvedLeave.fromDate} → {verifyResult.liveContext.approvedLeave.toDate})</p>
                     )}
                     {verifyResult.liveContext.activeOutpass && (
-                      <p className="text-blue-700 font-semibold">Hostel Outpass: {verifyResult.liveContext.activeOutpass.status} ({verifyResult.liveContext.activeOutpass.destination})</p>
+                      <p className="text-[#078653] font-semibold">Hostel Outpass: {verifyResult.liveContext.activeOutpass.status} ({verifyResult.liveContext.activeOutpass.destination})</p>
                     )}
                     <p>Active Library Books Issued: {verifyResult.liveContext.activeBooksCount ?? 0}</p>
                   </div>
@@ -302,7 +302,7 @@ export const SmartIdPage: React.FC = () => {
                       <td className="py-2.5 text-right space-x-2">
                         <button
                           onClick={() => handleRegenerate(c._id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ECFDF5] text-[#078653] font-bold"
                         >
                           <RefreshCw size={12} /> Re-Issue
                         </button>

@@ -214,7 +214,7 @@ API.interceptors.response.use(
       return API(originalRequest);
     }
 
-    // Never intercept auth endpoints (login, register, forgot-password, reset-password)
+    // Never intercept auth or public showcase endpoints (login, register, public plans/campus-image, etc.)
     const isAuthRoute =
       url.includes('/auth/login') ||
       url.includes('/auth/register') ||
@@ -222,7 +222,21 @@ API.interceptors.response.use(
       url.includes('/auth/reset-password') ||
       url.includes('/auth/refresh-token');
 
-    if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
+    const isPublicEndpoint =
+      url.includes('/plans/public') ||
+      url.includes('/institutions/public') ||
+      url.includes('/institutions/verify-code') ||
+      url.includes('/institutions/demo-terms') ||
+      url.includes('/institutions/demo-requests') ||
+      url.includes('/health');
+
+    const isAlreadyOnPublicPage =
+      typeof window !== 'undefined' &&
+      ['/', '/explore', '/login', '/register', '/demo-request', '/forgot-password', '/reset-password'].includes(
+        window.location.pathname
+      );
+
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute && !isPublicEndpoint) {
       originalRequest._retry = true;
       try {
         const nextToken = await refreshWebSession();
@@ -233,13 +247,17 @@ API.interceptors.response.use(
         const status = refreshError?.response?.status;
         if (isAuthInvalidStatus(status)) {
           clearWebSessionStorage();
-          window.location.href = '/login';
+          if (!isAlreadyOnPublicPage) {
+            window.location.href = '/login';
+          }
         }
       }
     }
-    if (error.response?.status === 403 && error.response?.data?.code === 'INSTITUTION_SUSPENDED' && !isAuthRoute) {
+    if (error.response?.status === 403 && error.response?.data?.code === 'INSTITUTION_SUSPENDED' && !isAuthRoute && !isPublicEndpoint) {
       clearWebSessionStorage();
-      window.location.href = '/login';
+      if (!isAlreadyOnPublicPage) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }

@@ -1,16 +1,20 @@
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
 const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
+const PlatformSetting = require('../models/PlatformSetting');
 const SubscriptionPlan = require('../models/SubscriptionPlan');
+const RefreshSession = require('../models/RefreshSession');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
-const { buildInstitutionBranding, getTenantId } = require('../utils/tenantScope');
+const { getAccessSecret } = require('../config/jwt');
+const { buildInstitutionBranding, getTenantId, requireTenantId } = require('../utils/tenantScope');
 const { normalizeGradeRange } = require('../utils/gradeScope');
 const { resolveInstitutionEntitlements, ALL_FEATURE_KEYS } = require('../utils/planEntitlements');
 const { checkStudentQuota, checkStaffQuota, loadPlanForInstitution } = require('../middleware/featureMiddleware');
 const { logAudit } = require('../utils/auditLogger');
-const { realtimeEmitter } = require('../utils/realtimeEvents');
+const { realtimeEmitter, emitRealtimeEvent } = require('../utils/realtimeEvents');
 const { demoStateAt, refreshDemoState } = require('../utils/demoTrial');
 const { DEMO_POLICY_VERSION, DEMO_POLICY } = require('../utils/demoTerms');
 
@@ -65,6 +69,7 @@ exports.verifyInstitutionCode = async (req, res, next) => {
         code: branding.code,
         type: branding.type,
         logo: branding.logo,
+        campusImage: branding.campusImage,
         address: branding.address,
       },
     });
@@ -723,5 +728,257 @@ exports.updateInstitutionEntitlements = async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+};
+
+const CAMPUS_IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+const CAMPUS_IMAGE_HTTPS_RE = /^https:\/\/[^\s]+$/i;
+const MAX_CAMPUS_IMAGE_CHARS = 3500000;
+
+exports.getPublicCampusImage = async (req, res, next) => {
+  try {
+    let targetInst = null;
+    let isAuthenticatedTenant = false;
+    let isSuperAdmin = false;
+
+    // 1. Prefer authenticated session's own tenant strictly (School A never sees School B)
+    const authHeader = String(req.headers.authorization || '');
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const token = authHeader.split(' ')[1];
+        const decoded = jwt.verify(token, getAccessSecret());
+        const user = await User.findById(decoded.id).select('institutionId isActive role');
+        const hasValidSession =
+          user &&
+          user.isActive !== false &&
+          decoded.sid &&
+          (await RefreshSession.exists({
+            sessionId: decoded.sid,
+            userId: user._id,
+            revokedAt: null,
+            expiresAt: { $gt: new Date() },
+          }));
+        if (hasValidSession) {
+          isSuperAdmin = String(user.role || '').toUpperCase() === 'SUPER_ADMIN';
+          if (user.institutionId && !isSuperAdmin) {
+            isAuthenticatedTenant = true;
+            targetInst = await Institution.findById(user.institutionId);
+          }
+        }
+      } catch {
+        // Invalid/expired public token cleanly falls back
+      }
+    }
+
+    // 2. Or explicit ?school=CODE parameter on a school-specific landing link (only when not locked to another tenant)
+    if (!targetInst && !isAuthenticatedTenant && req.query.school) {
+      const code = String(req.query.school || '').trim().toUpperCase();
+      if (code) {
+        const candidate = await Institution.findOne({ code, isActive: { $ne: false } });
+        if (candidate) {
+          const refreshed = await refreshDemoState(candidate);
+          if (!['PENDING_REVIEW', 'REJECTED', 'LOCKED'].includes(demoStateAt(refreshed))) {
+            targetInst = refreshed;
+          }
+        }
+      }
+    }
+
+    if (targetInst) {
+      const setting = await InstitutionSetting.findOne({ institutionId: targetInst._id });
+      const campusImage = setting?.campusImage || targetInst.campusImage || '';
+      const campusImageMeta = setting?.campusImageMeta || targetInst.campusImageMeta || null;
+
+      return res.status(200).json({
+        success: true,
+        campusImage,
+        campusImageMeta: campusImage ? campusImageMeta : null,
+        isDefault: !campusImage,
+        institutionCode: targetInst.code || '',
+        institutionName: setting?.institutionName || targetInst.name || '',
+      });
+    }
+
+    // 3. Main platform Overview page (unauthenticated / without ?school=CODE, or Super Admin):
+    // return the Super Admin's selected overview school photograph if configured.
+    if (!isAuthenticatedTenant && !req.query.school) {
+      const platform = await PlatformSetting.findOne().select('overviewCampusImages').lean();
+      const activeOverview = (platform?.overviewCampusImages || []).find((item) => item.isActiveOnOverview && item.imageUrl);
+      if (activeOverview) {
+        return res.status(200).json({
+          success: true,
+          campusImage: activeOverview.imageUrl,
+          campusImageMeta: activeOverview.meta || null,
+          isDefault: false,
+          institutionCode: activeOverview.schoolCode || '',
+          institutionName: activeOverview.schoolName || '',
+        });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      campusImage: '',
+      campusImageMeta: null,
+      isDefault: true,
+      institutionCode: '',
+      institutionName: '',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateCampusImage = async (req, res, next) => {
+  try {
+    const requestedId = req.body?.institutionId || req.query?.institutionId || getTenantId(req);
+    const tenantId = requestedId && mongoose.Types.ObjectId.isValid(String(requestedId)) ? String(requestedId) : null;
+    if (!tenantId) {
+      return res.status(400).json({ success: false, message: 'Target institutionId is required.' });
+    }
+
+    const { campusImage, meta } = req.body || {};
+    const raw = String(campusImage || '').trim();
+    if (!raw) {
+      return res.status(400).json({ success: false, message: 'Campus image payload is required.' });
+    }
+    if (raw.length > MAX_CAMPUS_IMAGE_CHARS) {
+      return res.status(400).json({
+        success: false,
+        message: 'Campus image is too large. Please select an image under 2.5 MB.',
+      });
+    }
+    if (!CAMPUS_IMAGE_DATA_URL_RE.test(raw) && !CAMPUS_IMAGE_HTTPS_RE.test(raw)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Unsupported image format. Only PNG, JPG, JPEG, and WEBP images are allowed.',
+      });
+    }
+
+    const sanitizedMeta = {
+      fileName: String(meta?.fileName || 'campus-photo').slice(0, 180),
+      mimeType: String(meta?.mimeType || 'image/jpeg').slice(0, 64),
+      sizeBytes: Number(meta?.sizeBytes) || raw.length,
+      width: Number(meta?.width) || 0,
+      height: Number(meta?.height) || 0,
+      uploadedAt: new Date(),
+      uploadedBy: req.user?.name || req.user?.email || 'Institution Admin',
+    };
+
+    const inst = await Institution.findById(tenantId);
+    if (!inst) {
+      return res.status(404).json({ success: false, message: 'Institution not found.' });
+    }
+    await ensureInstitutionSettings(inst);
+
+    const [updatedInst, updatedSetting] = await Promise.all([
+      Institution.findByIdAndUpdate(
+        tenantId,
+        { $set: { campusImage: raw, campusImageMeta: sanitizedMeta } },
+        { new: true }
+      ),
+      InstitutionSetting.findOneAndUpdate(
+        { institutionId: tenantId },
+        { $set: { campusImage: raw, campusImageMeta: sanitizedMeta } },
+        { new: true, upsert: true }
+      ),
+    ]);
+
+    const plan = await loadPlanForInstitution(updatedInst);
+    const branding = buildInstitutionBranding(updatedInst, updatedSetting, plan);
+
+    await logAudit({
+      actor: req.user?.name || 'Institution Admin',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'INSTITUTION_ADMIN',
+      action: 'UPDATE_CAMPUS_IMAGE',
+      resource: `${updatedInst.name} (${updatedInst.code}) • ${sanitizedMeta.fileName}`,
+      institutionId: tenantId,
+      req,
+    }).catch(() => {});
+
+    emitRealtimeEvent({
+      event: 'branding_updated',
+      institutionId: tenantId,
+      roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      data: { action: 'CAMPUS_IMAGE_UPDATED', institutionCode: updatedInst.code },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Landing Page Campus Image updated successfully!',
+      campusImage: raw,
+      campusImageMeta: sanitizedMeta,
+      branding,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.removeCampusImage = async (req, res, next) => {
+  try {
+    const requestedId = req.body?.institutionId || req.query?.institutionId || getTenantId(req);
+    const tenantId = requestedId && mongoose.Types.ObjectId.isValid(String(requestedId)) ? String(requestedId) : null;
+    if (!tenantId) {
+      return res.status(400).json({ success: false, message: 'Target institutionId is required.' });
+    }
+
+    const emptyMeta = {
+      fileName: '',
+      mimeType: '',
+      sizeBytes: 0,
+      width: 0,
+      height: 0,
+      uploadedAt: null,
+      uploadedBy: '',
+    };
+
+    const [updatedInst, updatedSetting] = await Promise.all([
+      Institution.findByIdAndUpdate(
+        tenantId,
+        { $set: { campusImage: '', campusImageMeta: emptyMeta } },
+        { new: true }
+      ),
+      InstitutionSetting.findOneAndUpdate(
+        { institutionId: tenantId },
+        { $set: { campusImage: '', campusImageMeta: emptyMeta } },
+        { new: true }
+      ),
+    ]);
+
+    if (!updatedInst) {
+      return res.status(404).json({ success: false, message: 'Institution not found.' });
+    }
+
+    const plan = await loadPlanForInstitution(updatedInst);
+    const branding = buildInstitutionBranding(updatedInst, updatedSetting, plan);
+
+    await logAudit({
+      actor: req.user?.name || 'Institution Admin',
+      actorEmail: req.user?.email,
+      actorRole: req.user?.role || 'INSTITUTION_ADMIN',
+      action: 'REMOVE_CAMPUS_IMAGE',
+      resource: `${updatedInst.name} (${updatedInst.code})`,
+      institutionId: tenantId,
+      req,
+    }).catch(() => {});
+
+    emitRealtimeEvent({
+      event: 'branding_updated',
+      institutionId: tenantId,
+      roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
+      data: { action: 'CAMPUS_IMAGE_REMOVED', institutionCode: updatedInst.code },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Custom campus image removed. Default campus image restored.',
+      campusImage: '',
+      campusImageMeta: null,
+      branding,
+    });
+  } catch (err) {
+    next(err);
   }
 };

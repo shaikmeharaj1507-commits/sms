@@ -234,9 +234,9 @@ export const RegisterPage: React.FC = () => {
   const isCampusRole = role !== 'SUPER_ADMIN' && role !== 'INSTITUTION_ADMIN';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F7FAF8] via-[#EFF6FF] to-[#DCFCE7] flex items-center justify-center p-4 relative overflow-hidden py-10">
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-300/30 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-blue-300/30 rounded-full blur-3xl pointer-events-none"></div>
+    <div className="min-h-screen bg-gradient-to-br from-[#F8FAFC] via-[#FFFFFF] to-[#D1FAE5]/45 flex items-center justify-center p-4 relative overflow-hidden py-10">
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#D1FAE5]/55 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#078653]/10 rounded-full blur-3xl pointer-events-none"></div>
 
       <div className="w-full max-w-lg relative z-10">
         <div className="mb-3">
@@ -274,13 +274,13 @@ export const RegisterPage: React.FC = () => {
               <h2 className="text-base font-bold text-slate-800">Account Registration</h2>
               <p className="text-xs text-slate-500">Choose a role and select the institution you are joining</p>
             </div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">
-              <UserPlus className="w-3 h-3 text-blue-600" /> 9 Roles
+            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-[#D1FAE5] text-[#078653]">
+              <UserPlus className="w-3 h-3 text-[#078653]" /> 9 Roles
             </span>
           </div>
 
           {isCampusRole && (
-            <div className="mb-5 p-3 rounded-xl bg-blue-50 border border-blue-100 text-[11px] leading-relaxed text-blue-900">
+            <div className="mb-5 p-3 rounded-xl bg-[#ECFDF5] border border-[#D1FAE5] text-[11px] leading-relaxed text-[#292D32]">
               Request an account here for review by your selected institution, or ask your Institution Administrator to create it directly.
             </div>
           )}
@@ -558,7 +558,7 @@ export const RegisterPage: React.FC = () => {
 
           <div className="mt-6 text-center text-xs text-slate-600 border-t border-slate-100 pt-4">
             <span>Already have an account? </span>
-            <Link to="/login" className="font-bold text-blue-600 hover:text-blue-700">
+            <Link to="/login" className="font-bold text-[#078653] hover:text-[#066d43]">
               Sign In Here
             </Link>
           </div>

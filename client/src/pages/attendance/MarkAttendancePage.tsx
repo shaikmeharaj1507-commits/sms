@@ -254,11 +254,11 @@ export const MarkAttendancePage: React.FC = () => {
       {feedback && (
         <div className={`p-4 rounded-xl text-xs font-bold flex items-center gap-2.5 ${
           feedback.type === 'success' ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' :
-          feedback.type === 'info' ? 'bg-blue-50 border border-blue-200 text-blue-900' :
+          feedback.type === 'info' ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#292D32]' :
           'bg-rose-50 border border-rose-200 text-rose-800'
         }`}>
           {feedback.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> :
-           feedback.type === 'info' ? <Info className="w-5 h-5 text-blue-600 shrink-0" /> :
+           feedback.type === 'info' ? <Info className="w-5 h-5 text-[#078653] shrink-0" /> :
            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />}
           <span>{feedback.message}</span>
         </div>

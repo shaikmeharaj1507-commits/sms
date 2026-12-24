@@ -530,15 +530,15 @@ export const MessagesPage: React.FC = () => {
                       onClick={() => handleSelectThread(thread)}
                       className={`w-full text-left p-3 rounded-2xl transition-all flex items-start gap-3 cursor-pointer ${
                         isSelected
-                          ? 'bg-gradient-to-r from-emerald-50 to-blue-50 border border-emerald-300 shadow-xs'
+                          ? 'bg-[#ECFDF5] border border-[#078653]/40 shadow-xs'
                           : 'hover:bg-slate-50 border border-transparent'
                       }`}
                     >
                       <div
                         className={`w-10 h-10 rounded-full font-bold flex items-center justify-center text-xs shrink-0 ${
                           isParent
-                            ? 'bg-gradient-to-tr from-blue-600 to-indigo-600 text-white'
-                            : 'bg-gradient-to-tr from-emerald-600 to-blue-600 text-white'
+                            ? 'bg-gradient-to-tr from-[#292D32] to-[#475569] text-white'
+                            : 'bg-gradient-to-tr from-[#078653] to-[#10B981] text-white'
                         }`}
                       >
                         {initials}
@@ -554,7 +554,7 @@ export const MessagesPage: React.FC = () => {
                         </div>
 
                         {isParent ? (
-                          <p className="text-[10px] font-semibold text-blue-700 mt-0.5 truncate">
+                          <p className="text-[10px] font-semibold text-[#078653] mt-0.5 truncate">
                             {thread.designation || 'Faculty'} • {thread.teacherEmail}
                           </p>
                         ) : (
@@ -581,7 +581,7 @@ export const MessagesPage: React.FC = () => {
           <div className="p-4 border-b border-slate-100 bg-slate-50/70 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-800 font-bold flex items-center justify-center text-xs">
+                <div className="w-10 h-10 rounded-full bg-[#D1FAE5] text-[#292D32] font-bold flex items-center justify-center text-xs">
                   {isParent ? <GraduationCap className="w-5 h-5" /> : <User className="w-5 h-5" />}
                 </div>
                 <div>
@@ -708,7 +708,7 @@ export const MessagesPage: React.FC = () => {
                       <span className="text-slate-800">{msg.senderName}</span>
                       <span
                         className={`px-1.5 py-0.2 rounded-full text-[9px] uppercase font-black ${
-                          isMsgFromTeacher ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
+                          isMsgFromTeacher ? 'bg-[#D1FAE5] text-[#292D32]' : 'bg-emerald-100 text-emerald-800'
                         }`}
                       >
                         {isMsgFromTeacher ? 'Staff' : 'Parent'}

@@ -272,7 +272,7 @@ export const RefundManagementPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleProcessRefund(ref._id, 'APPROVED')}
-                            className="px-2.5 py-1 rounded-xl bg-blue-600 text-white font-bold text-[10px] hover:bg-blue-700"
+                            className="px-2.5 py-1 rounded-xl bg-[#078653] text-white font-bold text-[10px] hover:bg-[#066d43]"
                           >
                             Approve
                           </button>

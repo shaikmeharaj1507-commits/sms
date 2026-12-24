@@ -154,7 +154,7 @@ export const ProfilePage: React.FC = () => {
         {/* Left Column: Profile Card */}
         <div className="lg:col-span-1 space-y-6">
           <ElevatedCard hoverable={false} className="text-center p-6">
-            <div className="w-24 h-24 rounded-3xl bg-gradient-to-tr from-emerald-600 to-blue-600 text-white font-black text-3xl flex items-center justify-center mx-auto shadow-xl shadow-emerald-500/20 mb-4">
+            <div className="w-24 h-24 rounded-3xl bg-gradient-to-tr from-emerald-600 to-[#292D32] text-white font-black text-3xl flex items-center justify-center mx-auto shadow-xl shadow-emerald-500/20 mb-4">
               {name ? name.charAt(0).toUpperCase() : user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
             </div>
 
@@ -176,7 +176,7 @@ export const ProfilePage: React.FC = () => {
               </div>
               <div className="flex items-center justify-between text-slate-600">
                 <span className="flex items-center gap-2 font-medium">
-                  <Shield className="w-4 h-4 text-blue-600" /> Account:
+                  <Shield className="w-4 h-4 text-[#078653]" /> Account:
                 </span>
                 <span className="font-bold text-emerald-700">Verified Active</span>
               </div>
@@ -341,7 +341,7 @@ export const ProfilePage: React.FC = () => {
           {/* Security & Password */}
           <ElevatedCard hoverable={false}>
             <div className="flex items-center gap-2.5 pb-4 mb-4 border-b border-slate-100">
-              <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+              <div className="p-2 rounded-xl bg-[#ECFDF5] text-[#078653]">
                 <Key className="w-4 h-4" />
               </div>
               <div>
@@ -371,7 +371,7 @@ export const ProfilePage: React.FC = () => {
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 bg-white"
+                  className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-[#078653] bg-white"
                 />
               </div>
 
@@ -385,7 +385,7 @@ export const ProfilePage: React.FC = () => {
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Min 6 characters"
                     required
-                    className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 bg-white"
+                    className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-[#078653] bg-white"
                   />
                 </div>
 
@@ -398,7 +398,7 @@ export const ProfilePage: React.FC = () => {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-type new password"
                     required
-                    className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 bg-white"
+                    className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-[#078653] bg-white"
                   />
                 </div>
               </div>
