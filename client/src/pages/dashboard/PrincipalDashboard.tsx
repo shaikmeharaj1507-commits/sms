@@ -23,14 +23,12 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
-import { useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const PrincipalDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const prefersReducedMotion = useReducedMotion();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [processingLeaveId, setProcessingLeaveId] = useState<string | null>(null);
@@ -178,7 +176,7 @@ export const PrincipalDashboard: React.FC = () => {
             badgeText={`${stats.dayScholars || 0} Day · ${stats.hostelStudents || 0} Hostel`}
             colorScheme="green"
             loading={loading}
-            delayIndex={0}
+            disableAnimation
           />
         </div>
         <div className="cursor-pointer" onClick={() => navigate('/faculty')}>
@@ -189,7 +187,7 @@ export const PrincipalDashboard: React.FC = () => {
             badgeText="Educators"
             colorScheme="blue"
             loading={loading}
-            delayIndex={1}
+            disableAnimation
           />
         </div>
         <div className="cursor-pointer" onClick={() => navigate('/attendance/report')}>
@@ -202,7 +200,7 @@ export const PrincipalDashboard: React.FC = () => {
             badgeText="Live DB"
             colorScheme="indigo"
             loading={loading}
-            delayIndex={2}
+            disableAnimation
           />
         </div>
         <div
@@ -216,7 +214,7 @@ export const PrincipalDashboard: React.FC = () => {
             badgeText={`${stats.pendingLeavesCount || 0} Leaves · ${stats.pendingParentsCount || 0} Parents`}
             colorScheme="amber"
             loading={loading}
-            delayIndex={3}
+            disableAnimation
           />
         </div>
       </div>
@@ -230,7 +228,7 @@ export const PrincipalDashboard: React.FC = () => {
           badgeText="Collections"
           colorScheme="green"
           loading={loading}
-          delayIndex={0}
+          disableAnimation
         />
         <StatCard
           title="Pending Fee Dues"
@@ -239,7 +237,7 @@ export const PrincipalDashboard: React.FC = () => {
           badgeText="Receivables"
           colorScheme="amber"
           loading={loading}
-          delayIndex={1}
+          disableAnimation
         />
         <StatCard
           title="Exam Pass Rate"
@@ -248,7 +246,7 @@ export const PrincipalDashboard: React.FC = () => {
           badgeText={`${stats.averageExamPercentage || 0}% Avg`}
           colorScheme="blue"
           loading={loading}
-          delayIndex={2}
+          disableAnimation
         />
         <StatCard
           title="Hostel Residents"
@@ -257,7 +255,7 @@ export const PrincipalDashboard: React.FC = () => {
           badgeText="Hostel"
           colorScheme="indigo"
           loading={loading}
-          delayIndex={3}
+          disableAnimation
         />
       </div>
       {/* Charts & Pending Leave Approvals */}
@@ -313,9 +311,7 @@ export const PrincipalDashboard: React.FC = () => {
                     strokeWidth={2.75}
                     fillOpacity={1}
                     fill="url(#principalAttGrad)"
-                    isAnimationActive={!prefersReducedMotion}
-                    animationDuration={1100}
-                    animationEasing="ease-out"
+                    isAnimationActive={false}
                     activeDot={{ r: 5, fill: '#078653', stroke: '#FFFFFF', strokeWidth: 2 }}
                   />
                 </AreaChart>

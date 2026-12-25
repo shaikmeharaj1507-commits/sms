@@ -18,6 +18,7 @@ interface StatCardProps {
   icon: React.ReactNode;
   badgeText?: string;
   colorScheme?: 'green' | 'blue' | 'indigo' | 'amber';
+  disableAnimation?: boolean;
 }
 
 const parseNumericDisplay = (
@@ -61,22 +62,31 @@ export const StatCard: React.FC<StatCardProps> = ({
   icon,
   badgeText,
   colorScheme = 'green',
+  disableAnimation = false,
 }) => {
   const schemeStyles = {
     green: {
-      bgIcon: 'bg-[#D1FAE5]/75 text-[#078653] border border-[#078653]/15 group-hover:bg-[#078653] group-hover:text-white group-hover:border-[#078653]',
+      bgIcon: disableAnimation
+        ? 'bg-[#D1FAE5]/75 text-[#078653] border border-[#078653]/15'
+        : 'bg-[#D1FAE5]/75 text-[#078653] border border-[#078653]/15 group-hover:bg-[#078653] group-hover:text-white group-hover:border-[#078653]',
       badgeBg: 'bg-[#D1FAE5] text-[#078653]',
     },
     blue: {
-      bgIcon: 'bg-slate-100 text-[#292D32] border border-[#E2E8F0] group-hover:bg-[#292D32] group-hover:text-white group-hover:border-[#292D32]',
+      bgIcon: disableAnimation
+        ? 'bg-slate-100 text-[#292D32] border border-[#E2E8F0]'
+        : 'bg-slate-100 text-[#292D32] border border-[#E2E8F0] group-hover:bg-[#292D32] group-hover:text-white group-hover:border-[#292D32]',
       badgeBg: 'bg-slate-100 text-[#292D32]',
     },
     indigo: {
-      bgIcon: 'bg-[#F8FAFC] text-[#292D32] border border-[#E2E8F0] group-hover:bg-[#078653] group-hover:text-white group-hover:border-[#078653]',
+      bgIcon: disableAnimation
+        ? 'bg-[#F8FAFC] text-[#292D32] border border-[#E2E8F0]'
+        : 'bg-[#F8FAFC] text-[#292D32] border border-[#E2E8F0] group-hover:bg-[#078653] group-hover:text-white group-hover:border-[#078653]',
       badgeBg: 'bg-[#D1FAE5]/60 text-[#078653]',
     },
     amber: {
-      bgIcon: 'bg-amber-50 text-amber-700 border border-amber-200/70 group-hover:bg-amber-600 group-hover:text-white group-hover:border-amber-600',
+      bgIcon: disableAnimation
+        ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+        : 'bg-amber-50 text-amber-700 border border-amber-200/70 group-hover:bg-amber-600 group-hover:text-white group-hover:border-amber-600',
       badgeBg: 'bg-amber-100 text-amber-800',
     },
   };
@@ -87,18 +97,33 @@ export const StatCard: React.FC<StatCardProps> = ({
   }, [numericValue, value]);
 
   const isLoadingDisplay = loading || value === '...';
+  const staticFormattedNumeric =
+    numericValue !== undefined
+      ? `${prefix}${Number(numericValue).toLocaleString('en-IN', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        })}${suffix}`
+      : null;
 
   return (
     <div
-      style={delayIndex !== undefined ? { animationDelay: `${delayIndex * 80}ms` } : undefined}
-      className="dashboard-fade-up h-full"
+      style={!disableAnimation && delayIndex !== undefined ? { animationDelay: `${delayIndex * 80}ms` } : undefined}
+      className={disableAnimation ? 'h-full' : 'dashboard-fade-up h-full'}
     >
-      <ElevatedCard hoverable className="group relative overflow-hidden h-full">
+      <ElevatedCard hoverable={!disableAnimation} className="group relative overflow-hidden h-full">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">{title}</p>
             <h4 className="text-3xl font-extrabold text-[#292D32] tracking-tight tabular-nums">
-              {numericValue !== undefined ? (
+              {disableAnimation ? (
+                isLoadingDisplay ? (
+                  <span className="text-slate-400">...</span>
+                ) : staticFormattedNumeric !== null ? (
+                  staticFormattedNumeric
+                ) : (
+                  value
+                )
+              ) : numericValue !== undefined ? (
                 <AnimatedNumber
                   value={numericValue}
                   prefix={prefix}
@@ -143,7 +168,7 @@ export const StatCard: React.FC<StatCardProps> = ({
 
           <div className="flex flex-col items-end gap-2 shrink-0">
             <div
-              className={`p-3 rounded-2xl shadow-xs transition-all duration-300 group-hover:scale-105 ${schemeStyles[colorScheme].bgIcon}`}
+              className={`p-3 rounded-2xl shadow-xs ${disableAnimation ? '' : 'transition-all duration-300 group-hover:scale-105'} ${schemeStyles[colorScheme].bgIcon}`}
             >
               {icon}
             </div>
