@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { AnimatedKpiContainer } from '../../components/ui/AnimatedKpiContainer';
+import { StatCard } from '../../components/ui/StatCard';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
@@ -168,66 +168,97 @@ export const PrincipalDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Primary KPI Row (Animated Borders + Live Count-Up Counters) */}
+      {/* Primary KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <AnimatedKpiContainer
-          title="Enrolled Students"
-          numericValue={stats.totalStudents || 0}
-          icon={<Users className="w-6 h-6" />}
-          subtitle={`${stats.dayScholars || 0} Day · ${stats.hostelStudents || 0} Hostel`}
-          badgeText="Campus Strength"
-          theme="emerald"
-          loading={loading}
-          delayIndex={0}
-          progressPercent={stats.totalStudents ? 100 : 0}
-          onClick={() => navigate('/students')}
-        />
-        <AnimatedKpiContainer
-          title="Active Faculty"
-          numericValue={stats.activeFaculty || 0}
-          icon={<GraduationCap className="w-6 h-6" />}
-          subtitle="Verified Teaching Staff"
-          badgeText="Educators"
-          theme="blue"
-          loading={loading}
-          delayIndex={1}
-          progressPercent={stats.activeFaculty ? 100 : 0}
-          onClick={() => navigate('/faculty')}
-        />
-        <AnimatedKpiContainer
-          title="Attendance Average"
-          numericValue={stats.attendanceAverage || 0}
-          decimals={1}
-          suffix="%"
-          icon={<CheckCircle2 className="w-6 h-6" />}
-          subtitle="Daily Attendance Rate"
-          badgeText="Live DB"
-          theme="indigo"
-          loading={loading}
-          delayIndex={2}
-          progressPercent={stats.attendanceAverage || 0}
-          onClick={() => navigate('/attendance/report')}
-        />
-        <AnimatedKpiContainer
-          title="Pending Approvals"
-          numericValue={(stats.pendingLeavesCount || 0) + (stats.pendingAdmissionsCount || 0) + (stats.pendingParentsCount || 0)}
-          icon={<CalendarCheck className="w-6 h-6" />}
-          subtitle={`${stats.pendingLeavesCount || 0} Leaves · ${stats.pendingParentsCount || 0} Parents`}
-          badgeText={`${stats.pendingAdmissionsCount || 0} Adm Review`}
-          theme="amber"
-          loading={loading}
-          delayIndex={3}
-          progressPercent={Math.min(100, ((stats.pendingLeavesCount || 0) + (stats.pendingParentsCount || 0)) * 12)}
+        <div className="cursor-pointer" onClick={() => navigate('/students')}>
+          <StatCard
+            title="Enrolled Students"
+            numericValue={stats.totalStudents || 0}
+            icon={<Users className="w-6 h-6" />}
+            badgeText={`${stats.dayScholars || 0} Day · ${stats.hostelStudents || 0} Hostel`}
+            colorScheme="green"
+            loading={loading}
+            delayIndex={0}
+          />
+        </div>
+        <div className="cursor-pointer" onClick={() => navigate('/faculty')}>
+          <StatCard
+            title="Active Faculty"
+            numericValue={stats.activeFaculty || 0}
+            icon={<GraduationCap className="w-6 h-6" />}
+            badgeText="Educators"
+            colorScheme="blue"
+            loading={loading}
+            delayIndex={1}
+          />
+        </div>
+        <div className="cursor-pointer" onClick={() => navigate('/attendance/report')}>
+          <StatCard
+            title="Attendance Average"
+            numericValue={stats.attendanceAverage || 0}
+            decimals={1}
+            suffix="%"
+            icon={<CheckCircle2 className="w-6 h-6" />}
+            badgeText="Live DB"
+            colorScheme="indigo"
+            loading={loading}
+            delayIndex={2}
+          />
+        </div>
+        <div
+          className="cursor-pointer"
           onClick={() => navigate((stats.pendingParentsCount || 0) > 0 && (stats.pendingLeavesCount || 0) === 0 ? '/approvals/parents' : '/leave/requests')}
-        />
+        >
+          <StatCard
+            title="Pending Approvals"
+            numericValue={(stats.pendingLeavesCount || 0) + (stats.pendingAdmissionsCount || 0) + (stats.pendingParentsCount || 0)}
+            icon={<CalendarCheck className="w-6 h-6" />}
+            badgeText={`${stats.pendingLeavesCount || 0} Leaves · ${stats.pendingParentsCount || 0} Parents`}
+            colorScheme="amber"
+            loading={loading}
+            delayIndex={3}
+          />
+        </div>
       </div>
 
       {/* Executive Financial & Exam Summary Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <AnimatedKpiContainer title="Fee Collected" textValue={`INR ${(stats.totalFeeCollected || 0).toLocaleString('en-IN')}`} icon={<IndianRupee className="w-6 h-6" />} subtitle="Received this academic year" badgeText="Collections" theme="emerald" delayIndex={0} />
-        <AnimatedKpiContainer title="Pending Fee Dues" textValue={`INR ${(stats.pendingFeeDues || 0).toLocaleString('en-IN')}`} icon={<IndianRupee className="w-6 h-6" />} subtitle="Outstanding balance" badgeText="Receivables" theme="amber" delayIndex={1} />
-        <AnimatedKpiContainer title="Exam Pass Rate" textValue={`${stats.examPassRate || 0}%`} icon={<FileSearch className="w-6 h-6" />} subtitle={`${stats.averageExamPercentage || 0}% average score`} badgeText="Results" theme="blue" delayIndex={2} />
-        <AnimatedKpiContainer title="Hostel Residents" numericValue={stats.activeHostelResidents || 0} icon={<Home className="w-6 h-6" />} subtitle="Active residential students" badgeText="Hostel" theme="indigo" delayIndex={3} />
+        <StatCard
+          title="Fee Collected"
+          value={`₹${(stats.totalFeeCollected || 0).toLocaleString('en-IN')}`}
+          icon={<IndianRupee className="w-6 h-6" />}
+          badgeText="Collections"
+          colorScheme="green"
+          loading={loading}
+          delayIndex={0}
+        />
+        <StatCard
+          title="Pending Fee Dues"
+          value={`₹${(stats.pendingFeeDues || 0).toLocaleString('en-IN')}`}
+          icon={<IndianRupee className="w-6 h-6" />}
+          badgeText="Receivables"
+          colorScheme="amber"
+          loading={loading}
+          delayIndex={1}
+        />
+        <StatCard
+          title="Exam Pass Rate"
+          value={`${stats.examPassRate || 0}%`}
+          icon={<FileSearch className="w-6 h-6" />}
+          badgeText={`${stats.averageExamPercentage || 0}% Avg`}
+          colorScheme="blue"
+          loading={loading}
+          delayIndex={2}
+        />
+        <StatCard
+          title="Hostel Residents"
+          numericValue={stats.activeHostelResidents || 0}
+          icon={<Home className="w-6 h-6" />}
+          badgeText="Hostel"
+          colorScheme="indigo"
+          loading={loading}
+          delayIndex={3}
+        />
       </div>
       {/* Charts & Pending Leave Approvals */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
