@@ -5,8 +5,6 @@ const InstitutionSetting = require('../models/InstitutionSetting');
 const { getTenantId } = require('../utils/tenantScope');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 
-const DEFAULT_SOP = `1. Attendance and punctuality\nStudents and staff should follow the published school timetable. Attendance records must be entered accurately and reviewed by the responsible teacher. Report corrections through the school office.\n\n2. Student safety and safeguarding\nTreat every student with respect. Report safety, bullying, health, or safeguarding concerns promptly to the designated school leader. Visitors must follow the school's check-in rules and remain with their host.\n\n3. Academic integrity\nStudents must submit their own work and follow examination instructions. Staff must protect assessment materials and enter marks against the correct student and examination.\n\n4. Privacy and records\nUse student, family, staff, attendance, and results information only for school purposes. Share records only with authorized people and keep account credentials private.\n\n5. Communication and requests\nUse the school communication channels for notices and requests. Route leave, outpass, fee, library, transport, and hostel matters to the role responsible for that service. Keep communication respectful and factual.\n\n6. Staff responsibilities\nAdministrators maintain institution settings and accounts. Principals oversee academic and school operations. Teachers maintain class records. Support staff handle only the services assigned to their role.\n\n7. Emergencies and incidents\nFollow the school's emergency instructions, contact the appropriate school authority, and record incidents through the approved school process.`;
-
 const emitSopUpdated = (tenantId, action, data = {}) => {
   emitRealtimeEvent({
     event: 'sop_updated',
@@ -27,7 +25,7 @@ exports.getSop = async (req, res, next) => {
     ]);
     res.json({ success: true, data: {
       title: sop?.title || 'School Standard Operating Procedures',
-      content: sop?.content || DEFAULT_SOP,
+      content: sop?.content || '',
       rules: Array.isArray(sop?.rules) ? sop.rules : [],
       updatedAt: sop?.updatedAt || null,
       updatedBy: sop?.updatedBy || '',
@@ -67,7 +65,7 @@ exports.addSopRule = async (req, res, next) => {
       {
         $setOnInsert: {
           title: 'School Standard Operating Procedures',
-          content: DEFAULT_SOP,
+          content: '',
           institutionId: tenantId,
         },
         $set: {

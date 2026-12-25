@@ -88,7 +88,7 @@ export const AssessmentsPlusPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<any[]>([]);
   const [reportCardsMap, setReportCardsMap] = useState<Record<string, ReportCardRecord>>({});
-  const [subjectColumns, setSubjectColumns] = useState<string[]>(['Mathematics', 'Science', 'English']);
+  const [subjectColumns, setSubjectColumns] = useState<string[]>([]);
   const [awaitingApproval, setAwaitingApproval] = useState(false);
 
   // Step 1 -> Step 2 Class Selection
@@ -111,7 +111,7 @@ export const AssessmentsPlusPage: React.FC = () => {
   const [loadedReportCard, setLoadedReportCard] = useState<any>(null);
   const [loadingReportCardId, setLoadingReportCardId] = useState<string | null>(null);
   const [reviewDraft, setReviewDraft] = useState<string>('');
-  const [termDraft, setTermDraft] = useState<string>('Official Report Card 2026');
+  const [termDraft, setTermDraft] = useState<string>('');
   const [savingConfirmation, setSavingConfirmation] = useState(false);
 
   // Student/Parent own report card view state
@@ -140,10 +140,7 @@ export const AssessmentsPlusPage: React.FC = () => {
 
       const stuList: any[] = d.students || [];
       const cards: ReportCardRecord[] = d.reportCards || [];
-      const cols: string[] =
-        Array.isArray(d.subjectColumns) && d.subjectColumns.length > 0
-          ? d.subjectColumns
-          : ['Mathematics', 'Science', 'English'];
+      const cols: string[] = Array.isArray(d.subjectColumns) ? d.subjectColumns : [];
 
       const map: Record<string, ReportCardRecord> = {};
       cards.forEach((c) => {
@@ -502,7 +499,7 @@ export const AssessmentsPlusPage: React.FC = () => {
       };
       setLoadedReportCard(payload);
       setReviewDraft(cardData?.officialReportCard?.adminReview ?? rowData.adminReview ?? '');
-      setTermDraft(cardData?.officialReportCard?.examTerm || 'Official Report Card 2026');
+      setTermDraft(cardData?.officialReportCard?.examTerm || '');
       if (downloadImmediately) {
         downloadOfficialReportPdf(payload, cardData?.officialReportCard?.adminReview ?? rowData.adminReview ?? '');
       }
@@ -523,7 +520,7 @@ export const AssessmentsPlusPage: React.FC = () => {
       };
       setLoadedReportCard(fallbackPayload);
       setReviewDraft(rowData.adminReview || '');
-      setTermDraft(rowData.card?.examTerm || 'Official Report Card 2026');
+      setTermDraft(rowData.card?.examTerm || '');
       if (downloadImmediately) {
         downloadOfficialReportPdf(fallbackPayload, rowData.adminReview || '');
       }
@@ -613,8 +610,8 @@ export const AssessmentsPlusPage: React.FC = () => {
     return (
       <div className="space-y-6 pb-8">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Official Report Card</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Official Report Card</h1>
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             Verified subject marks and Institution Admin review published directly to your student portal
           </p>
         </div>
@@ -738,10 +735,10 @@ export const AssessmentsPlusPage: React.FC = () => {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">
             {selectedClass ? `Official Report Cards — ${selectedClass}` : 'Official Report Cards'}
           </h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             {selectedClass
               ? 'Enter/edit subject marks per student, add Subject columns, load report cards, and confirm Admin Review to sync to Student Portals'
               : `Select a class (${gradeRangeMeta.shortLabel}) below to open its tabular student report card sheet`}
@@ -795,7 +792,7 @@ export const AssessmentsPlusPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <StatCard title="Active Students" value={loading ? '...' : String(students.length)} delayIndex={0} icon={<Award className="w-5 h-5" />} colorScheme="blue" />
         <StatCard title="Subject Columns" value={loading ? '...' : String(subjectColumns.length)} delayIndex={1} icon={<Edit3 className="w-5 h-5" />} colorScheme="indigo" />
         <StatCard title="Confirmed Report Cards" value={loading ? '...' : String(confirmedCount)} delayIndex={2} icon={<CheckCircle2 className="w-5 h-5" />} badgeText="Synced to Students" colorScheme="green" />
@@ -907,13 +904,13 @@ export const AssessmentsPlusPage: React.FC = () => {
               </p>
             ) : (
               <div className="overflow-x-auto mt-2">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-black uppercase tracking-wider text-slate-700">
-                      <th rowSpan={2} className="py-3 px-4 border-r border-slate-200 align-middle">
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-black uppercase tracking-wider text-slate-700">
+                      <th rowSpan={2} className="py-3.5 px-4 border-r border-slate-200 align-middle">
                         Student
                       </th>
-                      <th rowSpan={2} className="py-3 px-4 border-r border-slate-200 align-middle">
+                      <th rowSpan={2} className="py-3.5 px-4 border-r border-slate-200 align-middle">
                         Roll Number
                       </th>
                       <th
@@ -925,42 +922,48 @@ export const AssessmentsPlusPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setShowAddSubjectModal(true)}
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[#A7F3D0] text-[#078653] hover:bg-[#D1FAE5] text-[10px] font-extrabold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[#A7F3D0] text-[#078653] hover:bg-[#D1FAE5] text-[11px] font-extrabold cursor-pointer"
                             title="Add Subject Sub-Column"
                           >
                             <Plus className="w-3 h-3" /> Add Subject
                           </button>
                         </div>
                       </th>
-                      <th rowSpan={2} className="py-3 px-4 border-r border-slate-200 align-middle text-right">
+                      <th rowSpan={2} className="py-3.5 px-4 border-r border-slate-200 align-middle text-right">
                         Total
                       </th>
-                      <th rowSpan={2} className="py-3 px-4 border-r border-slate-200 align-middle text-center">
+                      <th rowSpan={2} className="py-3.5 px-4 border-r border-slate-200 align-middle text-center">
                         Status
                       </th>
-                      <th rowSpan={2} className="py-3 px-4 align-middle text-right">
+                      <th rowSpan={2} className="py-3.5 px-4 align-middle text-right">
                         Load Report Card
                       </th>
                     </tr>
-                    <tr className="border-b border-slate-200 bg-white text-[11px] font-bold text-[#292D32]">
-                      {subjectColumns.map((subj) => (
-                        <th key={subj} className="py-2 px-3 border-r border-slate-200 whitespace-nowrap">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span>{subj}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRenamingSubject(subj);
-                                setRenameValue(subj);
-                              }}
-                              className="p-1 rounded-md text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] cursor-pointer"
-                              title={`Edit subject heading "${subj}"`}
-                            >
-                              <Edit3 className="w-3 h-3" />
-                            </button>
-                          </div>
+                    <tr className="border-b border-slate-200 bg-white text-xs font-bold text-[#292D32]">
+                      {subjectColumns.length === 0 ? (
+                        <th className="py-2.5 px-3 border-r border-slate-200 text-center text-slate-500 font-semibold whitespace-nowrap">
+                          Click + Add Subject to create columns
                         </th>
-                      ))}
+                      ) : (
+                        subjectColumns.map((subj) => (
+                          <th key={subj} className="py-2.5 px-3 border-r border-slate-200 whitespace-nowrap">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span>{subj}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRenamingSubject(subj);
+                                  setRenameValue(subj);
+                                }}
+                                className="p-1 rounded-md text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] cursor-pointer"
+                                title={`Edit subject heading "${subj}"`}
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </th>
+                        ))
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -968,78 +971,84 @@ export const AssessmentsPlusPage: React.FC = () => {
                       const row = getStudentRowData(stu);
                       return (
                         <tr key={stu._id} className="hover:bg-[#F8FAFC] transition-colors">
-                          <td className="py-3 px-4 border-r border-slate-100">
+                          <td className="py-3.5 px-4 border-r border-slate-100">
                             <p className="font-black text-[#292D32]">{stu.name}</p>
-                            <p className="text-[10px] font-semibold text-slate-500">
+                            <p className="text-xs font-semibold text-slate-500">
                               {stu.gradeClass || '—'} {stu.section ? `• Sec ${stu.section}` : ''}
                             </p>
                           </td>
-                          <td className="py-3 px-4 border-r border-slate-100 font-mono font-bold text-slate-800 tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 px-4 border-r border-slate-100 font-mono font-bold text-slate-800 tabular-nums whitespace-nowrap">
                             {stu.rollNo || stu.studentId || '—'}
                           </td>
-                          {row.subjectEntries.map((item) => {
-                            const isEditingThis =
-                              editingCell?.studentId === stu._id && editingCell?.subject === item.name;
-                            return (
-                              <td
-                                key={item.name}
-                                className="py-2.5 px-3 border-r border-slate-100 whitespace-nowrap"
-                              >
-                                {isEditingThis ? (
-                                  <div className="flex items-center gap-1">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={100}
-                                      autoFocus
-                                      value={cellMarkDraft}
-                                      onChange={(e) => setCellMarkDraft(e.target.value)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') void handleSaveInlineCell(stu, item.name);
-                                        if (e.key === 'Escape') setEditingCell(null);
-                                      }}
-                                      className="w-16 px-2 py-1 rounded-lg border border-[#078653] text-xs font-bold tabular-nums focus:outline-none"
-                                    />
-                                    <button
-                                      type="button"
-                                      disabled={savingCell}
-                                      onClick={() => void handleSaveInlineCell(stu, item.name)}
-                                      className="p-1 rounded-md bg-[#078653] text-white hover:bg-[#064E3B] cursor-pointer"
-                                      title="Save Marks"
-                                    >
-                                      <Check className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setEditingCell(null)}
-                                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
-                                      title="Cancel"
-                                    >
-                                      <X className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="font-bold tabular-nums text-[#292D32]">
-                                      {item.marks}
-                                      <span className="text-[10px] font-normal text-slate-400">/{item.maxMarks}</span>
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setEditingCell({ studentId: stu._id, subject: item.name });
-                                        setCellMarkDraft(String(item.marks ?? 0));
-                                      }}
-                                      className="p-1 rounded-md text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
-                                      title={`Edit ${item.name} marks`}
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                )}
-                              </td>
-                            );
-                          })}
+                          {subjectColumns.length === 0 ? (
+                            <td className="py-3.5 px-4 border-r border-slate-100 text-center text-slate-400 font-semibold">
+                              —
+                            </td>
+                          ) : (
+                            row.subjectEntries.map((item) => {
+                              const isEditingThis =
+                                editingCell?.studentId === stu._id && editingCell?.subject === item.name;
+                              return (
+                                <td
+                                  key={item.name}
+                                  className="py-3 px-3 border-r border-slate-100 whitespace-nowrap"
+                                >
+                                  {isEditingThis ? (
+                                    <div className="flex items-center gap-1">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        autoFocus
+                                        value={cellMarkDraft}
+                                        onChange={(e) => setCellMarkDraft(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') void handleSaveInlineCell(stu, item.name);
+                                          if (e.key === 'Escape') setEditingCell(null);
+                                        }}
+                                        className="w-16 px-2 py-1 rounded-lg border border-[#078653] text-sm font-bold tabular-nums focus:outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        disabled={savingCell}
+                                        onClick={() => void handleSaveInlineCell(stu, item.name)}
+                                        className="p-1 rounded-md bg-[#078653] text-white hover:bg-[#064E3B] cursor-pointer"
+                                        title="Save Marks"
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingCell(null)}
+                                        className="p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
+                                        title="Cancel"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-bold tabular-nums text-[#292D32]">
+                                        {item.marks}
+                                        <span className="text-xs font-normal text-slate-400">/{item.maxMarks}</span>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingCell({ studentId: stu._id, subject: item.name });
+                                          setCellMarkDraft(String(item.marks ?? 0));
+                                        }}
+                                        className="p-1 rounded-md text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
+                                        title={`Edit ${item.name} marks`}
+                                      >
+                                        <Edit3 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </td>
+                              );
+                            })
+                          )}
                           <td className="py-3 px-4 border-r border-slate-100 text-right whitespace-nowrap tabular-nums">
                             <p className="font-black text-[#292D32]">
                               {row.total} / {row.maxTotal}
@@ -1088,7 +1097,7 @@ export const AssessmentsPlusPage: React.FC = () => {
       {/* Loaded Report Card Modal — opens right on screen with PDF + Review + Confirm */}
       {loadedReportCard && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-3xl shadow-2xl border border-slate-200 my-8 space-y-5">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-4xl shadow-2xl border border-slate-200 my-8 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
               <div>
                 <h2 className="text-lg font-black text-[#0F172A]">

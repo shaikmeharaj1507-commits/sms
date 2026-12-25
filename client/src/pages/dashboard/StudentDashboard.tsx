@@ -314,15 +314,15 @@ export const StudentDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Student Portal</h1>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Active Student
+            <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Student Portal</h1>
+            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Active Student
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#D1FAE5] text-[#292D32] border border-[#A7F3D0]">
-              <CheckCircle2 className="w-3 h-3 text-[#078653]" /> Live Teacher Uploads
+            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#D1FAE5] text-[#292D32] border border-[#A7F3D0]">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#078653]" /> Live Teacher Uploads
             </span>
           </div>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             {studentName} • {gradeDisplay} • Roll No: {rollNo} • Student ID:{' '}
             {studentData?.studentId || '-'}
           </p>

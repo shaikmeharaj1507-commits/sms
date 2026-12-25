@@ -598,8 +598,8 @@ export const TransportManagerDashboard: React.FC = () => {
       {/* Header Bar & Quick Action Buttons */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Transport &amp; Fleet Ops</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Transport &amp; Fleet Ops</h1>
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             Register fleet buses, schedule multi-bus trips to locations &amp; manage fuel and maintenance costs per bus
           </p>
         </div>

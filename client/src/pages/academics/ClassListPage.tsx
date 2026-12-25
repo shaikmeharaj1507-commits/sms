@@ -532,15 +532,15 @@ export const ClassListPage: React.FC = () => {
 
   const renderSectionsTable = () => (
     <div className="overflow-x-auto mt-2">
-      <table className="w-full text-left border-collapse text-xs">
+      <table className="w-full text-left border-collapse text-sm">
         <thead>
-          <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
-            <th className="py-3 px-4 rounded-l-xl">Class</th>
-            <th className="py-3 px-4">Section</th>
-            <th className="py-3 px-4">Classroom</th>
-            <th className="py-3 px-4">Class Teacher</th>
-            <th className="py-3 px-4">Enrolled / Cap</th>
-            <th className="py-3 px-4 rounded-r-xl text-right">Actions</th>
+          <tr className="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
+            <th className="py-3.5 px-4 rounded-l-xl">Class</th>
+            <th className="py-3.5 px-4">Section</th>
+            <th className="py-3.5 px-4">Classroom</th>
+            <th className="py-3.5 px-4">Class Teacher</th>
+            <th className="py-3.5 px-4">Enrolled / Cap</th>
+            <th className="py-3.5 px-4 rounded-r-xl text-right">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -674,10 +674,10 @@ export const ClassListPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">
             Class Sections &amp; Academic Allocations
           </h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             Create alphabet-named sections by student strength (50 seats max per section for {gradeRangeMeta.shortLabel})
           </p>
         </div>

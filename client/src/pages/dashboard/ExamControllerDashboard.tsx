@@ -299,8 +299,8 @@ export const ExamControllerDashboard: React.FC = () => {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Examination Controller Desk</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Examination Controller Desk</h1>
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             Live exam hall scheduling, Class/Subject/Teacher assignments &amp; invigilator rosters for {gradeMeta.shortLabel}
           </p>
         </div>
@@ -528,29 +528,29 @@ export const ExamControllerDashboard: React.FC = () => {
           <div className="space-y-6 mt-2">
             {rosterView === 'TABLE' && (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
-                      <th className="py-3 px-4 rounded-l-xl">Class</th>
-                      <th className="py-3 px-4">Subject</th>
-                      <th className="py-3 px-4">Exam</th>
-                      <th className="py-3 px-4">Teacher</th>
-                      <th className="py-3 px-4">Schedule / Hall</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 rounded-r-xl text-right">Edit</th>
+                    <tr className="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
+                      <th className="py-3.5 px-4 rounded-l-xl">Class</th>
+                      <th className="py-3.5 px-4">Subject</th>
+                      <th className="py-3.5 px-4">Exam</th>
+                      <th className="py-3.5 px-4">Teacher</th>
+                      <th className="py-3.5 px-4">Schedule / Hall</th>
+                      <th className="py-3.5 px-4">Status</th>
+                      <th className="py-3.5 px-4 rounded-r-xl text-right">Edit</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                     {filteredRoster.map((row) => (
                       <tr key={`${row.sourceType}-${row._id}`} className="hover:bg-[#F8FAFC] transition-colors">
-                        <td className="py-3 px-4 font-black text-[#292D32] whitespace-nowrap">{row.gradeClass}</td>
-                        <td className="py-3 px-4 font-bold text-[#078653]">{row.subject}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-800">{row.term}</td>
-                        <td className="py-3 px-4 font-bold text-slate-800">{row.teacher}</td>
-                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-black text-[#292D32] whitespace-nowrap">{row.gradeClass}</td>
+                        <td className="py-3.5 px-4 font-bold text-[#078653]">{row.subject}</td>
+                        <td className="py-3.5 px-4 font-semibold text-slate-800">{row.term}</td>
+                        <td className="py-3.5 px-4 font-bold text-slate-800">{row.teacher}</td>
+                        <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
                           {row.examDate} • {row.room}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <Badge
                             variant={
                               row.status === 'COMPLETED' || row.status === 'Completed'

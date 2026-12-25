@@ -144,13 +144,13 @@ export const PrincipalDashboard: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Principal Executive Dashboard</h1>
+            <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Principal Executive Dashboard</h1>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
               <span>{data?.institution?.institutionName || 'Academic & Campus Governance'}</span>
             </span>
           </div>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             Real-time institutional oversight — Approvals, Academic Performance, Financial MIS & Circulars
           </p>
         </div>

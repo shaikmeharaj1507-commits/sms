@@ -286,8 +286,8 @@ export const ReceptionistDashboard: React.FC = () => {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Front Desk &amp; Admissions Reception</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Front Desk &amp; Admissions Reception</h1>
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             Live visitor pass badge issuance, student/visitor entry-exit register &amp; walk-in inquiry pipeline ({gradeMeta.shortLabel})
           </p>
         </div>
@@ -425,32 +425,32 @@ export const ReceptionistDashboard: React.FC = () => {
               </p>
             ) : (
               <div className="overflow-x-auto mt-2">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500 bg-slate-50/80">
-                      <th className="py-3 px-4 rounded-l-xl">Type</th>
-                      <th className="py-3 px-4">Student / Visitor</th>
-                      <th className="py-3 px-4">Pass / Roll No</th>
-                      <th className="py-3 px-4">Purpose / Class</th>
-                      <th className="py-3 px-4">Entry Time</th>
-                      <th className="py-3 px-4">Exit / Out Time</th>
-                      <th className="py-3 px-4 rounded-r-xl text-right">Status</th>
+                    <tr className="border-b border-slate-200 text-xs font-bold uppercase text-slate-500 bg-slate-50/80">
+                      <th className="py-3.5 px-4 rounded-l-xl">Type</th>
+                      <th className="py-3.5 px-4">Student / Visitor</th>
+                      <th className="py-3.5 px-4">Pass / Roll No</th>
+                      <th className="py-3.5 px-4">Purpose / Class</th>
+                      <th className="py-3.5 px-4">Entry Time</th>
+                      <th className="py-3.5 px-4">Exit / Out Time</th>
+                      <th className="py-3.5 px-4 rounded-r-xl text-right">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                     {combinedMovementRows.map((row) => (
                       <tr key={row.id} className="hover:bg-[#F8FAFC] transition-colors">
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <Badge variant={row.category === 'Visitor' ? 'green' : 'blue'} size="sm">
                             {row.category}
                           </Badge>
                         </td>
-                        <td className="py-3 px-4 font-bold text-[#292D32]">{row.personName}</td>
-                        <td className="py-3 px-4 font-mono font-semibold text-slate-700 whitespace-nowrap">{row.reference}</td>
-                        <td className="py-3 px-4 text-slate-600">{row.detail}</td>
-                        <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{row.entryTime}</td>
-                        <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{row.exitTime}</td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-bold text-[#292D32]">{row.personName}</td>
+                        <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 whitespace-nowrap">{row.reference}</td>
+                        <td className="py-3.5 px-4 text-slate-600">{row.detail}</td>
+                        <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">{row.entryTime}</td>
+                        <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">{row.exitTime}</td>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <Badge variant={row.status === 'CHECKED_IN' || row.status === 'VERIFIED' ? 'green' : 'amber'} size="sm">
                             {row.status}
                           </Badge>

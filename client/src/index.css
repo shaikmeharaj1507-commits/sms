@@ -16,10 +16,15 @@
     --charcoal-soft: #F1F5F9;
   }
 
+  html {
+    font-size: 16px;
+  }
+
   body {
     background-color: var(--bg-main);
     color: var(--text-primary);
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 1rem;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }

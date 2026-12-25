@@ -283,10 +283,10 @@ export const SopPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-8">
+    <div className="w-full space-y-6 pb-8">
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-[#0F172A] tracking-tight">School SOP &amp; Rules</h1>
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#0F172A] tracking-tight">School SOP &amp; Rules</h1>
           <p className="mt-1 text-sm font-semibold text-[#334155]">
             Live institution policies synced across every role at{' '}
             <span className="font-extrabold text-[#0F172A]">{sop.institution.name || 'your institution'}</span>.

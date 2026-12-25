@@ -410,11 +410,6 @@ exports.getReportCardsWorkspace = async (req, res, next) => {
     for (const s of configuredSubjects) {
       if (s?.name && String(s.name).trim()) colSet.add(String(s.name).trim());
     }
-    if (colSet.size === 0) {
-      colSet.add('Mathematics');
-      colSet.add('Science');
-      colSet.add('English');
-    }
 
     res.status(200).json({
       success: true,

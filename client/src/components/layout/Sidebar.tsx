@@ -604,7 +604,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
                             const isSectionActive = hasQuery
                               ? `${location.pathname}${location.search}` === item.path
                               : isActive && (!location.search || !item.path.startsWith('/dashboard'));
-                            return `group relative flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors ${
+                            return `group relative flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-[13px] transition-colors ${
                               isSectionActive
                                 ? 'bg-[#D1FAE5]/85 text-[#047857] font-bold'
                                 : isLocked

@@ -75,8 +75,8 @@ export const SecurityDashboard: React.FC = () => {
   return (
     <div className="space-y-6 pb-8">
       <div>
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Campus Gate Security &amp; Pass Verifier</h1>
-        <p className="text-xs font-semibold text-slate-500 mt-1">
+        <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Campus Gate Security &amp; Pass Verifier</h1>
+        <p className="text-sm font-semibold text-slate-500 mt-1">
           Verify approved Leave Requests, Hostel Outpasses &amp; Front-Desk Visitor Badges against live MongoDB records
         </p>
       </div>

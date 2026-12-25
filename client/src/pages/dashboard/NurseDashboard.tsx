@@ -1437,8 +1437,8 @@ export const NurseDashboard: React.FC = () => {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Campus Nurse Clinic</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Campus Nurse Clinic</h1>
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             Real-time student medical incident logging, clinical actions &amp; parent communication
           </p>
         </div>
