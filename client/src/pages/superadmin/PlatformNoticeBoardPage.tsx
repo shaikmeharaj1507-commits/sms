@@ -21,11 +21,13 @@ import {
   Pencil,
   MessageSquareReply,
   X,
+  FileDown,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { markAlertIdsSeen } from '../../utils/notificationState';
+import { exportInstitutionTablePdf } from '../../utils/exportUtils';
 
 interface PlatformAttachment {
   name: string;
@@ -158,6 +160,33 @@ export const PlatformNoticeBoardPage: React.FC = () => {
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ type, msg });
     setTimeout(() => setToast(null), 4000);
+  };
+
+  const handleExportAlertsPdf = () => {
+    exportInstitutionTablePdf({
+      filename: isSuperAdmin ? 'Platform_Admin_Notices' : 'Super_Admin_Alerts',
+      title: isSuperAdmin ? 'PLATFORM NOTICE BOARD REPORT' : 'SUPER ADMIN ALERTS & SUPPORT BOARD',
+      subtitle: `Alerts Logged: ${notices.length} | Open: ${summary.open} | Payment Alerts: ${summary.paymentDue}`,
+      orientation: 'landscape',
+      columns: [
+        { header: 'Direction', width: 34, align: 'left' },
+        { header: 'Category', width: 32, align: 'left', bold: true },
+        { header: 'Priority', width: 22, align: 'center' },
+        { header: 'Subject & Message', width: 108, align: 'left', bold: true },
+        { header: 'Status', width: 26, align: 'center' },
+        { header: 'Date', width: 47, align: 'right' },
+      ],
+      rows: notices.map((n) => [
+        n.direction === 'SUPER_ADMIN_TO_SCHOOL' ? 'Super Admin -> School' : 'School -> Super Admin',
+        n.category,
+        n.priority,
+        `${n.title}: ${n.message}`,
+        n.status,
+        n.createdAt ? new Date(n.createdAt).toLocaleString('en-IN') : '—',
+      ]),
+      emptyMessage: 'No platform notices or alerts recorded yet.',
+    });
+    showToast('Super Admin Alerts PDF downloaded!');
   };
 
   useEffect(() => {
@@ -447,6 +476,14 @@ export const PlatformNoticeBoardPage: React.FC = () => {
           >
             Drafts: <strong>{summary.drafts}</strong>
           </button>
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<FileDown className="w-4 h-4" />}
+            onClick={handleExportAlertsPdf}
+          >
+            Export PDF
+          </PillButton>
         </div>
       </div>
 

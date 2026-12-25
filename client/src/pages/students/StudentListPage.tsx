@@ -20,12 +20,15 @@ import {
   Users,
   Save,
   Loader2,
+  FileDown,
+  BookOpen,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
+import { exportInstitutionTablePdf, exportInstitutionalCurriculumPdf } from '../../utils/exportUtils';
 
 const isClass11 = (val: string) =>
   /^(grade|class)\s*-?\s*11\b|^11$/i.test(String(val || '').trim()) ||
@@ -407,6 +410,62 @@ export const StudentListPage: React.FC = () => {
           </PillButton>
           <PillButton variant="outline" size="sm" icon={<RefreshCw className="w-4 h-4" />} onClick={() => void fetchAllData()}>
             Refresh
+          </PillButton>
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<FileDown className="w-4 h-4" />}
+            onClick={() => {
+              const targetRows = showingClassPicker ? students : displayedStudents;
+              const scope =
+                showingClassPicker || viewMode === 'ALL'
+                  ? `All Enrolled Students (${gradeRangeMeta.shortLabel})`
+                  : `${selectedClass}${selectedSection !== 'ALL' ? ` - Sec ${selectedSection}` : ''}`;
+              exportInstitutionTablePdf({
+                filename: showingClassPicker ? 'Students_Roster' : `Students_${selectedClass || 'All'}`,
+                title: 'STUDENT ENROLLMENT ROSTER',
+                subtitle: `Scope: ${scope} | Total Students: ${targetRows.length}`,
+                orientation: 'landscape',
+                columns: [
+                  { header: 'Roll No', width: 28, align: 'left', bold: true },
+                  { header: 'Student Name', width: 52, align: 'left', bold: true },
+                  { header: 'Class', width: 28, align: 'left' },
+                  { header: 'Section', width: 22, align: 'center' },
+                  { header: 'Guardian', width: 46, align: 'left' },
+                  { header: 'Type', width: 32, align: 'left' },
+                  { header: 'Contact / Email', width: 41, align: 'left' },
+                  { header: 'Status', width: 20, align: 'center' },
+                ],
+                rows: targetRows.map((stu: any) => [
+                  stu.rollNo || stu.studentId || '—',
+                  stu.name || '—',
+                  stu.gradeClass || '—',
+                  stu.section || '—',
+                  stu.parentName || '—',
+                  stu.studentType || 'Day Scholar',
+                  stu.phone || stu.email || '—',
+                  stu.status || 'Active',
+                ]),
+                emptyMessage: 'No student records found for the selected filter.',
+              });
+              flash('Student roster PDF downloaded!');
+            }}
+          >
+            Export PDF
+          </PillButton>
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<BookOpen className="w-4 h-4" />}
+            onClick={() => {
+              void exportInstitutionalCurriculumPdf({
+                gradeFilter: selectedClass || undefined,
+                classesData: configuredClasses,
+              });
+              flash('Institutional curriculum PDF downloaded!');
+            }}
+          >
+            Export Curriculum
           </PillButton>
           {isAdmin && isLimitReached ? (
             <PillButton variant="outline" size="sm" icon={<Lock className="w-4 h-4 text-amber-600" />} onClick={() => setShowRequestModal(true)}>

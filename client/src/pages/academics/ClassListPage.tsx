@@ -12,13 +12,19 @@ import {
   Sparkles,
   X,
   Building2,
+  FileDown,
+  LayoutGrid,
+  Table2,
 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { Badge } from '../../components/ui/Badge';
 import { PillButton } from '../../components/ui/PillButton';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
 import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
+import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 
 const MAX_SECTION_CAPACITY = 50;
 
@@ -54,8 +60,10 @@ export const ClassListPage: React.FC = () => {
   const [classes, setClasses] = useState<any[]>([]);
   const [allocations, setAllocations] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [gradeFilter, setGradeFilter] = useState<string>('ALL');
+  const [viewMode, setViewMode] = useState<'CARDS' | 'TABLE'>('CARDS');
 
   // Strength-based Section Builder state (locked to institution grade range, max 50 seats/section)
   const [showBuilder, setShowBuilder] = useState(false);
@@ -66,6 +74,7 @@ export const ClassListPage: React.FC = () => {
 
   // Edit single section modal
   const [editingClass, setEditingClass] = useState<any | null>(null);
+  const [editFocusField, setEditFocusField] = useState<'section' | 'room' | 'classTeacher'>('section');
   const [editForm, setEditForm] = useState({ section: '', room: '', classTeacher: '' });
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -84,10 +93,11 @@ export const ClassListPage: React.FC = () => {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [clsRes, allocRes, tchRes] = await Promise.allSettled([
+      const [clsRes, allocRes, tchRes, subRes] = await Promise.allSettled([
         API.get('/academics/classes'),
         API.get('/allocations'),
         API.get('/teachers'),
+        API.get('/academics/subjects'),
       ]);
       if (clsRes.status === 'fulfilled') {
         const clsList = clsRes.value.data?.data || clsRes.value.data?.classes || [];
@@ -98,6 +108,9 @@ export const ClassListPage: React.FC = () => {
       }
       if (tchRes.status === 'fulfilled') {
         setTeachers(tchRes.value.data?.data || tchRes.value.data?.teachers || []);
+      }
+      if (subRes.status === 'fulfilled') {
+        setSubjects(subRes.value.data?.data || subRes.value.data?.subjects || []);
       }
     } catch (err) {
       console.error('Failed to load classes and allocations:', err);
@@ -240,8 +253,12 @@ export const ClassListPage: React.FC = () => {
     }
   };
 
-  const handleOpenEdit = (cls: any) => {
+  const handleOpenEdit = (
+    cls: any,
+    focusField: 'section' | 'room' | 'classTeacher' = 'section'
+  ) => {
     setEditingClass(cls);
+    setEditFocusField(focusField);
     setEditForm({
       section: cls.section || '',
       room: cls.room || '',
@@ -292,6 +309,349 @@ export const ClassListPage: React.FC = () => {
       ? classes
       : classes.filter((c) => extractGradeNumber(c.grade) === extractGradeNumber(gradeFilter));
 
+  const createBrandedAcademicPdf = (title: string, subtitle: string) => {
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const branding = getActiveInstitutionBranding();
+    const schoolTitle = String(branding.name || institution?.name || 'CAMPUS INSTITUTION').toUpperCase();
+
+    const drawBanner = () => {
+      pdf.setFillColor(6, 78, 59);
+      pdf.rect(0, 0, 210, 25, 'F');
+      pdf.setFillColor(7, 134, 83);
+      pdf.rect(0, 25, 210, 1.5, 'F');
+
+      const hasLogo = tryAddLogoToPdf(pdf, branding.logo || institution?.logo, 14, 3.5, 18, 18);
+      const centerX = hasLogo ? 114 : 105;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(12.5);
+      pdf.setTextColor(255, 255, 255);
+      pdf.text(`${schoolTitle} - ${title}`, centerX, 11, {
+        align: 'center',
+        maxWidth: hasLogo ? 142 : 180,
+      });
+      pdf.setFontSize(8.5);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(`${subtitle} | Generated: ${new Date().toLocaleDateString('en-IN')}`, centerX, 18.5, {
+        align: 'center',
+        maxWidth: hasLogo ? 142 : 180,
+      });
+      return 33;
+    };
+
+    const startY = drawBanner();
+    return { pdf, drawBanner, startY, schoolTitle };
+  };
+
+  const handleExportSectionsPdf = () => {
+    const scopeLabel = gradeFilter === 'ALL' ? `All Classes (${gradeRangeMeta.shortLabel})` : gradeFilter;
+    const { pdf, drawBanner, startY } = createBrandedAcademicPdf(
+      'CLASS SECTIONS & TEACHERS ROSTER',
+      `Scope: ${scopeLabel} - Total Sections: ${filteredClasses.length}`
+    );
+
+    const rows = filteredClasses.map((cls) => {
+      const cap = Number(cls.capacity) || 50;
+      const enr = Number(cls.enrolled) || 0;
+      return [
+        cls.grade || '-',
+        `Section ${cls.section || '-'}`,
+        cls.room ? `Room ${String(cls.room).replace(/^Room\s+/i, '')}` : 'General',
+        cls.classTeacher || 'Unassigned',
+        String(enr),
+        String(cap),
+        enr >= cap ? 'Full' : 'Available',
+      ];
+    });
+
+    drawPdfTable(pdf, {
+      startY,
+      marginX: 14,
+      tableWidth: 182,
+      columns: [
+        { header: 'Class', width: 26, align: 'left', bold: true },
+        { header: 'Section', width: 24, align: 'center', bold: true },
+        { header: 'Classroom', width: 28, align: 'left' },
+        { header: 'Class Teacher', width: 46, align: 'left', bold: true },
+        { header: 'Enrolled', width: 19, align: 'right' },
+        { header: 'Capacity', width: 19, align: 'right' },
+        { header: 'Status', width: 20, align: 'center' },
+      ],
+      rows,
+      headerFillColor: [15, 23, 42],
+      zebraFillColor: [248, 250, 252],
+      fontSize: 8.5,
+      headerFontSize: 8,
+      cellPaddingX: 2.5,
+      cellPaddingY: 2.8,
+      emptyMessage: 'No class sections found for the selected filter.',
+      onNewPage: () => drawBanner(),
+    });
+
+    stampPdfFooters(pdf, `Edu Sync AI - Class Sections Roster (${scopeLabel})`, 14);
+    pdf.save(`Class_Sections_Roster_${new Date().toISOString().slice(0, 10)}.pdf`);
+    notify('success', 'Class sections PDF downloaded cleanly!');
+  };
+
+  const handleExportCurriculumPdf = () => {
+    const scopeLabel = gradeFilter === 'ALL' ? `Complete School (${gradeRangeMeta.shortLabel})` : gradeFilter;
+    const { pdf, drawBanner, startY } = createBrandedAcademicPdf(
+      'ACADEMIC CURRICULUM & ALLOCATIONS',
+      `Scope: ${scopeLabel} - Subjects & Class Cohorts`
+    );
+
+    const filteredSubjects =
+      gradeFilter === 'ALL'
+        ? subjects
+        : subjects.filter(
+            (s) => !s.grade || extractGradeNumber(s.grade) === extractGradeNumber(gradeFilter)
+          );
+
+    const drawSectionLabel = (label: string, yPos: number) => {
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(10);
+      pdf.setTextColor(6, 78, 59);
+      pdf.text(label, 14, yPos);
+      return yPos + 3.5;
+    };
+
+    let cursorY = drawSectionLabel(`1. Curriculum Subjects (${filteredSubjects.length})`, startY);
+
+    cursorY = drawPdfTable(pdf, {
+      startY: cursorY,
+      marginX: 14,
+      tableWidth: 182,
+      columns: [
+        { header: 'Code', width: 26, align: 'left', bold: true },
+        { header: 'Subject Name', width: 62, align: 'left', bold: true },
+        { header: 'Target Grade', width: 34, align: 'left' },
+        { header: 'Periods / Wk', width: 28, align: 'right' },
+        { header: 'Category', width: 32, align: 'center' },
+      ],
+      rows: filteredSubjects.map((sub) => [
+        sub.code || '-',
+        sub.name || '-',
+        sub.grade || gradeRangeMeta.shortLabel,
+        String(sub.hoursPerWeek || 5),
+        sub.type || 'Core',
+      ]),
+      headerFillColor: [15, 23, 42],
+      zebraFillColor: [248, 250, 252],
+      fontSize: 8.5,
+      headerFontSize: 8,
+      cellPaddingX: 2.5,
+      cellPaddingY: 2.6,
+      emptyMessage: 'No subjects configured in Academic Management yet.',
+      onNewPage: () => drawBanner(),
+    });
+
+    cursorY += 9;
+    if (cursorY > 235) {
+      pdf.addPage();
+      cursorY = drawBanner();
+    }
+
+    cursorY = drawSectionLabel(`2. Class Sections & Assigned Teachers (${filteredClasses.length})`, cursorY);
+
+    cursorY = drawPdfTable(pdf, {
+      startY: cursorY,
+      marginX: 14,
+      tableWidth: 182,
+      columns: [
+        { header: 'Class', width: 30, align: 'left', bold: true },
+        { header: 'Section', width: 24, align: 'center', bold: true },
+        { header: 'Classroom', width: 32, align: 'left' },
+        { header: 'Class Teacher', width: 58, align: 'left', bold: true },
+        { header: 'Strength / Cap', width: 38, align: 'right' },
+      ],
+      rows: filteredClasses.map((cls) => [
+        cls.grade || '-',
+        `Section ${cls.section || '-'}`,
+        cls.room ? `Room ${String(cls.room).replace(/^Room\s+/i, '')}` : 'General',
+        cls.classTeacher || 'Unassigned',
+        `${Number(cls.enrolled) || 0} / ${Number(cls.capacity) || 50}`,
+      ]),
+      headerFillColor: [6, 78, 59],
+      zebraFillColor: [248, 250, 252],
+      fontSize: 8.5,
+      headerFontSize: 8,
+      cellPaddingX: 2.5,
+      cellPaddingY: 2.6,
+      emptyMessage: 'No class sections configured for this filter.',
+      onNewPage: () => drawBanner(),
+    });
+
+    if (allocations.length > 0) {
+      cursorY += 9;
+      if (cursorY > 235) {
+        pdf.addPage();
+        cursorY = drawBanner();
+      }
+      const filteredAllocations =
+        gradeFilter === 'ALL'
+          ? allocations
+          : allocations.filter((a) => extractGradeNumber(a.className) === extractGradeNumber(gradeFilter));
+
+      cursorY = drawSectionLabel(`3. Faculty Subject Allocations (${filteredAllocations.length})`, cursorY);
+
+      drawPdfTable(pdf, {
+        startY: cursorY,
+        marginX: 14,
+        tableWidth: 182,
+        columns: [
+          { header: 'Faculty Member', width: 58, align: 'left', bold: true },
+          { header: 'Class & Section', width: 46, align: 'left' },
+          { header: 'Subject', width: 52, align: 'left', bold: true },
+          { header: 'Status', width: 26, align: 'center' },
+        ],
+        rows: filteredAllocations.map((a) => [
+          a.facultyName || a.teacherName || '-',
+          `${a.className || '-'}${a.section ? ` - ${a.section}` : ''}`,
+          a.subject || '-',
+          a.status || 'Active',
+        ]),
+        headerFillColor: [15, 23, 42],
+        zebraFillColor: [248, 250, 252],
+        fontSize: 8.5,
+        headerFontSize: 8,
+        cellPaddingX: 2.5,
+        cellPaddingY: 2.6,
+        emptyMessage: 'No faculty allocations recorded.',
+        onNewPage: () => drawBanner(),
+      });
+    }
+
+    stampPdfFooters(pdf, `Edu Sync AI - Institutional Curriculum (${scopeLabel})`, 14);
+    pdf.save(`Institutional_Curriculum_${new Date().toISOString().slice(0, 10)}.pdf`);
+    notify('success', 'Institutional curriculum PDF exported!');
+  };
+
+  const formatRoomLabel = (room?: string) => {
+    const cleaned = String(room || '').trim().replace(/^room\s+/i, '');
+    return cleaned ? `Room ${cleaned}` : 'Room General';
+  };
+
+  const renderSectionsTable = () => (
+    <div className="overflow-x-auto mt-2">
+      <table className="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
+            <th className="py-3 px-4 rounded-l-xl">Class</th>
+            <th className="py-3 px-4">Section</th>
+            <th className="py-3 px-4">Classroom</th>
+            <th className="py-3 px-4">Class Teacher</th>
+            <th className="py-3 px-4">Enrolled / Cap</th>
+            <th className="py-3 px-4 rounded-r-xl text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+          {filteredClasses.map((cls) => {
+            const capacity = Number(cls.capacity) || 50;
+            const enrolled = Number(cls.enrolled) || 0;
+            const fillPct = Math.min(100, Math.round((enrolled / capacity) * 100));
+
+            return (
+              <tr key={cls._id || cls.id} className="group hover:bg-[#F8FAFC] transition-colors">
+                <td className="py-3.5 px-4 font-black text-[#292D32] whitespace-nowrap">
+                  {cls.grade}
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#078653] font-extrabold text-[11px]">
+                      Section {cls.section}
+                    </span>
+                    {canManageSections && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(cls, 'section')}
+                        className="p-1 rounded-md text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
+                        title="Edit Section"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1.5 text-slate-600">
+                    <span>{formatRoomLabel(cls.room)}</span>
+                    {canManageSections && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(cls, 'room')}
+                        className="p-1 rounded-md text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
+                        title="Edit Classroom"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+                <td className="py-3.5 px-4">
+                  <div className="inline-flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-[#078653] shrink-0" />
+                    <span className="font-bold text-[#292D32]">{cls.classTeacher || 'Unassigned'}</span>
+                    {canManageSections && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(cls, 'classTeacher')}
+                        className="p-1 rounded-md text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
+                        title="Edit Class Teacher"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-bold text-[#292D32] tabular-nums">
+                      {enrolled} / {capacity}
+                    </span>
+                    <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden hidden sm:block">
+                      <div
+                        className={`h-full rounded-full ${
+                          enrolled >= capacity ? 'bg-amber-500' : 'bg-[#078653]'
+                        }`}
+                        style={{ width: `${fillPct}%` }}
+                      />
+                    </div>
+                    <Badge variant={enrolled >= capacity ? 'amber' : 'green'} size="sm">
+                      {enrolled >= capacity ? 'Full' : 'Open'}
+                    </Badge>
+                  </div>
+                </td>
+                <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                  {canManageSections ? (
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(cls, 'section')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#078653] font-bold text-[11px] transition-colors cursor-pointer"
+                        title="Edit Class Section Details"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSection(cls)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        title="Delete Section"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-slate-400">View Only</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       {feedback && (
@@ -312,7 +672,7 @@ export const ClassListPage: React.FC = () => {
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
             Class Sections &amp; Academic Allocations
@@ -322,16 +682,34 @@ export const ClassListPage: React.FC = () => {
           </p>
         </div>
 
-        {canManageSections && (
+        <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
           <PillButton
-            variant="green"
+            variant="outline"
             size="sm"
-            icon={<Plus className="w-4 h-4" />}
-            onClick={() => setShowBuilder((v) => !v)}
+            icon={<FileDown className="w-4 h-4" />}
+            onClick={handleExportSectionsPdf}
           >
-            {showBuilder ? 'Close Section Builder' : 'Create Sections by Strength'}
+            Export PDF
           </PillButton>
-        )}
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<BookOpen className="w-4 h-4" />}
+            onClick={handleExportCurriculumPdf}
+          >
+            Export Curriculum PDF
+          </PillButton>
+          {canManageSections && (
+            <PillButton
+              variant="green"
+              size="sm"
+              icon={<Plus className="w-4 h-4" />}
+              onClick={() => setShowBuilder((v) => !v)}
+            >
+              {showBuilder ? 'Close Section Builder' : 'Create Sections by Strength'}
+            </PillButton>
+          )}
+        </div>
       </div>
 
       {/* Strength-Based Alphabet Section Builder */}
@@ -518,23 +896,49 @@ export const ClassListPage: React.FC = () => {
         </ElevatedCard>
       )}
 
-      {/* Institutional Classes & Sections Grid */}
+      {/* Institutional Classes & Sections Grid / Table */}
       <ElevatedCard
         title="Active Class Sections"
         subtitle={`Real-time seat utilization (maximum 50 students per section for ${gradeRangeMeta.shortLabel})`}
         action={
-          <select
-            value={gradeFilter}
-            onChange={(e) => setGradeFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:border-emerald-500"
-          >
-            <option value="ALL">All Classes ({classes.length})</option>
-            {allowedGrades.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center p-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setViewMode('CARDS')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                  viewMode === 'CARDS'
+                    ? 'bg-white text-[#078653] shadow-2xs'
+                    : 'text-slate-500 hover:text-[#292D32]'
+                }`}
+              >
+                <LayoutGrid className="w-3 h-3" /> Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('TABLE')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                  viewMode === 'TABLE'
+                    ? 'bg-white text-[#078653] shadow-2xs'
+                    : 'text-slate-500 hover:text-[#292D32]'
+                }`}
+              >
+                <Table2 className="w-3 h-3" /> Table
+              </button>
+            </div>
+            <select
+              value={gradeFilter}
+              onChange={(e) => setGradeFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:border-emerald-500"
+            >
+              <option value="ALL">All Classes ({classes.length})</option>
+              {allowedGrades.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
         }
       >
         {loading ? (
@@ -548,6 +952,8 @@ export const ClassListPage: React.FC = () => {
               No class sections found. Click &quot;Create Sections by Strength&quot; to set up sections for {gradeRangeMeta.shortLabel}.
             </p>
           </div>
+        ) : viewMode === 'TABLE' ? (
+          renderSectionsTable()
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-2">
             {filteredClasses.map((cls) => {
@@ -563,7 +969,7 @@ export const ClassListPage: React.FC = () => {
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-emerald-600 uppercase">
-                        Room {cls.room || 'General'}
+                        {formatRoomLabel(cls.room)}
                       </span>
                       <h3 className="text-lg font-black text-slate-900 mt-0.5">
                         {cls.grade} — Section {cls.section}
@@ -577,7 +983,7 @@ export const ClassListPage: React.FC = () => {
                         <>
                           <button
                             type="button"
-                            onClick={() => handleOpenEdit(cls)}
+                            onClick={() => handleOpenEdit(cls, 'section')}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-[#078653] hover:bg-[#ECFDF5] transition-colors"
                             title="Edit Section Alphabet / Room"
                           >
@@ -701,6 +1107,7 @@ export const ClassListPage: React.FC = () => {
                   type="text"
                   required
                   maxLength={6}
+                  autoFocus={editFocusField === 'section'}
                   value={editForm.section}
                   onChange={(e) =>
                     setEditForm({ ...editForm, section: e.target.value.replace(/[^A-Za-z]/g, '').toUpperCase() })
@@ -712,6 +1119,7 @@ export const ClassListPage: React.FC = () => {
                 <label className="block font-bold text-slate-700 mb-1">Classroom / Room</label>
                 <input
                   type="text"
+                  autoFocus={editFocusField === 'room'}
                   value={editForm.room}
                   onChange={(e) => setEditForm({ ...editForm, room: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
@@ -720,6 +1128,7 @@ export const ClassListPage: React.FC = () => {
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Class Teacher</label>
                 <select
+                  autoFocus={editFocusField === 'classTeacher'}
                   value={editForm.classTeacher}
                   onChange={(e) => setEditForm({ ...editForm, classTeacher: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"

@@ -204,7 +204,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     ['/ptm', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'RECEPTIONIST', 'PARENT']],
     ['/smart-id', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'SECURITY']],
     ['/substitutions', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT']],
-    ['/assessments', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT']],
+    ['/assessments', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER', 'STUDENT', 'PARENT']],
     ['/conduct', ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN', 'STUDENT', 'PARENT']],
   ];
   const pathRule = pathRoleRules.find(([prefix]) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));

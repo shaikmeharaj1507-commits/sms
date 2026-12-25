@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   X,
   FileSpreadsheet,
+  FileDown,
   Check,
   Ban
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { useAuth } from '../../context/AuthContext';
 import { lookupStudentByRoll } from '../../utils/studentLookup';
+import { exportInstitutionTablePdf } from '../../utils/exportUtils';
 
 const ALL_ROLES = [
   'SUPER_ADMIN',
@@ -269,6 +271,30 @@ export const RoleUserManagementPage: React.FC = () => {
     triggerToast('Users roster exported successfully!');
   };
 
+  const exportUsersPDF = () => {
+    exportInstitutionTablePdf({
+      filename: 'Role_User_Directory',
+      title: 'ROLE & USER MANAGEMENT DIRECTORY',
+      subtitle: `Role Filter: ${roleFilter === 'ALL' ? 'All Roles' : formatRoleLabel(roleFilter)} | Accounts: ${users.length}`,
+      columns: [
+        { header: 'Name', width: 38, align: 'left', bold: true },
+        { header: 'Email Address', width: 52, align: 'left' },
+        { header: 'Role', width: 40, align: 'left', bold: true },
+        { header: 'Phone', width: 28, align: 'left' },
+        { header: 'Status', width: 24, align: 'center' },
+      ],
+      rows: users.map((u) => [
+        u.name || '—',
+        u.email || '—',
+        formatRoleLabel(u.role),
+        u.phone || '—',
+        u.isActive !== false ? 'Active' : 'Suspended',
+      ]),
+      emptyMessage: 'No user accounts match the current filter.',
+    });
+    triggerToast('Role & User Management PDF downloaded!');
+  };
+
   const studentCount = users.filter((u) => u.role === 'STUDENT').length;
   const facultyCount = users.filter((u) => u.role === 'TEACHER').length;
   const adminOpsCount = users.filter((u) => ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'ACCOUNTANT', 'LIBRARIAN', 'WARDEN', 'TRANSPORT_MANAGER', 'EXAM_CONTROLLER', 'RECEPTIONIST', 'NURSE', 'SECURITY'].includes(u.role)).length;
@@ -293,8 +319,11 @@ export const RoleUserManagementPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4" />} onClick={exportUsersPDF}>
+            Export PDF
+          </PillButton>
           <PillButton variant="outline" size="sm" icon={<FileSpreadsheet className="w-4 h-4" />} onClick={exportUsersCSV}>
-            Export Users
+            Export CSV
           </PillButton>
           <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setShowCreateModal(true)}>
             Create New User

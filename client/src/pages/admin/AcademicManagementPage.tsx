@@ -10,12 +10,14 @@ import {
   CheckCircle2,
   X,
   FileSpreadsheet,
+  FileDown,
   Trash2,
   Loader2
 } from 'lucide-react';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
+import { exportInstitutionalCurriculumPdf } from '../../utils/exportUtils';
 
 export const AcademicManagementPage: React.FC = () => {
   const { institution } = useAuth();
@@ -191,6 +193,20 @@ export const AcademicManagementPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<FileDown className="w-4 h-4" />}
+            onClick={() => {
+              void exportInstitutionalCurriculumPdf({
+                classesData: classes,
+                subjectsData: subjects,
+              });
+              triggerToast('Academic management & curriculum PDF downloaded!');
+            }}
+          >
+            Export PDF
+          </PillButton>
           <PillButton variant="outline" size="sm" icon={<FileSpreadsheet className="w-4 h-4" />} onClick={exportCurriculumCSV}>
             Export Curriculum
           </PillButton>

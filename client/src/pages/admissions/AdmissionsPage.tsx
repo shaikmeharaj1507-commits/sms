@@ -11,10 +11,13 @@ import {
   Trash2,
   CheckCircle2,
   AlertCircle,
-  Lock
+  Lock,
+  FileDown,
+  BookOpen
 } from 'lucide-react';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { exportInstitutionTablePdf, exportInstitutionalCurriculumPdf } from '../../utils/exportUtils';
 
 export const AdmissionsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -115,7 +118,53 @@ export const AdmissionsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<FileDown className="w-4 h-4" />}
+            onClick={() => {
+              exportInstitutionTablePdf({
+                filename: 'Admissions_Intake_Report',
+                title: 'ADMISSIONS & INTAKE APPLICATIONS',
+                subtitle: `Applications: ${filtered.length} | Accepted: ${stats.accepted} | Under Review: ${stats.underReview}`,
+                orientation: 'landscape',
+                columns: [
+                  { header: 'App ID', width: 32, align: 'left', bold: true },
+                  { header: 'Applicant Name', width: 52, align: 'left', bold: true },
+                  { header: 'Class Applied', width: 34, align: 'left' },
+                  { header: 'Parent / Guardian', width: 48, align: 'left' },
+                  { header: 'Contact Phone', width: 36, align: 'left' },
+                  { header: 'Status', width: 34, align: 'center' },
+                  { header: 'Applied Date', width: 33, align: 'right' },
+                ],
+                rows: filtered.map((a) => [
+                  a.applicationId || '—',
+                  a.applicantName || '—',
+                  a.gradeApplied || a.gradeClass || '—',
+                  a.parentName || '—',
+                  a.phone || a.contactPhone || '—',
+                  a.status || 'UNDER_REVIEW',
+                  a.createdAt ? new Date(a.createdAt).toLocaleDateString('en-IN') : '—',
+                ]),
+                emptyMessage: 'No admission applications recorded yet.',
+              });
+              showToast('Admissions PDF downloaded!');
+            }}
+          >
+            Export PDF
+          </PillButton>
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<BookOpen className="w-4 h-4" />}
+            onClick={() => {
+              void exportInstitutionalCurriculumPdf();
+              showToast('Institutional curriculum PDF downloaded!');
+            }}
+          >
+            Export Curriculum
+          </PillButton>
           <PillButton
             variant="green"
             size="sm"

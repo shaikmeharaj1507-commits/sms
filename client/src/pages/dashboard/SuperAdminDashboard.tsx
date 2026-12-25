@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { StatCard } from '../../components/ui/StatCard';
+import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { Badge } from '../../components/ui/Badge';
 import { PillButton } from '../../components/ui/PillButton';
 import {
@@ -796,57 +797,91 @@ export const SuperAdminDashboard: React.FC = () => {
           subtitle="Editing any package price automatically updates the public Landing Page & real-time calculator instantaneously"
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-2">
-            {plans.map((plan) => (
+            {plans.map((plan, idx) => (
               <div
                 key={plan._id}
-                className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 ${
-                  plan.isPopular ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-200 bg-white'
-                }`}
+                className="dashboard-fade-up h-full"
+                style={{ animationDelay: `${idx * 80}ms` }}
               >
-                <div className="space-y-3 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-base font-black text-slate-900">{plan.name}</p>
-                      <p className="font-mono text-[10px] font-bold text-slate-500">{plan.code}</p>
-                    </div>
-                    <Badge variant={plan.isActive !== false ? 'green' : 'amber'}>
-                      {plan.isActive !== false ? 'Live' : 'Hidden'}
-                    </Badge>
-                  </div>
-                  <p className="text-slate-600">{plan.tagline}</p>
+                <div className="kpi-animated-border kpi-emerald h-full">
+                  <div className="exec-card-sheen h-full rounded-[1.35rem] bg-white p-5 flex flex-col justify-between gap-4">
+                    <div className="space-y-3 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-base font-black text-[#292D32] truncate">{plan.name}</p>
+                          <p className="font-mono text-[10px] font-bold text-[#64748B]">{plan.code}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {(plan.badgeText || plan.isPopular) && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#D1FAE5] text-[#078653]">
+                              {plan.badgeText || 'Popular'}
+                            </span>
+                          )}
+                          <Badge variant={plan.isActive !== false ? 'green' : 'amber'}>
+                            {plan.isActive !== false ? 'Live' : 'Hidden'}
+                          </Badge>
+                        </div>
+                      </div>
+                      <p className="text-[#64748B] leading-relaxed">{plan.tagline}</p>
 
-                  <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-white border border-slate-200/80">
-                    <div>
-                      <p className="text-[10px] text-slate-400 font-bold uppercase">Monthly</p>
-                      <p className="text-base font-black text-slate-900">
-                        {plan.currencySymbol}
-                        {plan.monthlyPrice.toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-emerald-700 font-bold uppercase">Yearly</p>
-                      <p className="text-base font-black text-emerald-700">
-                        {plan.currencySymbol}
-                        {plan.yearlyPrice.toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                  </div>
+                      <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                        <div className="rounded-lg bg-white p-2 border border-[#E2E8F0]/70">
+                          <p className="text-[10px] text-[#64748B] font-bold uppercase tracking-wider">Monthly</p>
+                          <p className="text-base font-black text-[#292D32] tabular-nums mt-0.5">
+                            <AnimatedNumber
+                              value={plan.monthlyPrice}
+                              prefix={plan.currencySymbol || '₹'}
+                            />
+                          </p>
+                        </div>
+                        <div className="rounded-lg bg-[#ECFDF5] p-2 border border-[#D1FAE5]">
+                          <p className="text-[10px] text-[#078653] font-bold uppercase tracking-wider">Yearly</p>
+                          <p className="text-base font-black text-[#078653] tabular-nums mt-0.5">
+                            <AnimatedNumber
+                              value={plan.yearlyPrice}
+                              prefix={plan.currencySymbol || '₹'}
+                            />
+                          </p>
+                        </div>
+                      </div>
 
-                  <p className="text-[11px] font-semibold text-slate-600">
-                    Includes {plan.includedStudents} students • +{plan.currencySymbol}
-                    {plan.extraPerStudentMonthly}/extra student
-                  </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#292D32] px-0.5">
+                        <span>
+                          Includes{' '}
+                          <span className="font-extrabold text-[#078653] tabular-nums">
+                            <AnimatedNumber value={plan.includedStudents} />
+                          </span>{' '}
+                          students
+                        </span>
+                        <span className="text-[#64748B] tabular-nums">
+                          +{plan.currencySymbol || '₹'}
+                          {plan.extraPerStudentMonthly}/extra student
+                        </span>
+                      </div>
+
+                      {plan.features && plan.features.length > 0 && (
+                        <ul className="space-y-1.5 pt-2 border-t border-[#E2E8F0]/80">
+                          {plan.features.slice(0, 3).map((feat) => (
+                            <li key={feat} className="flex items-start gap-1.5 text-[11px] text-[#64748B]">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#078653] shrink-0 mt-0.5" />
+                              <span className="line-clamp-1">{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <PillButton
+                      variant="outline"
+                      size="sm"
+                      className="w-full hover:border-[#078653] hover:text-[#078653]"
+                      icon={<Edit3 className="w-3.5 h-3.5" />}
+                      onClick={() => openEditPlanModal(plan)}
+                    >
+                      Edit Package Pricing
+                    </PillButton>
+                  </div>
                 </div>
-
-                <PillButton
-                  variant="outline"
-                  size="sm"
-                  className="w-full"
-                  icon={<Edit3 className="w-3.5 h-3.5" />}
-                  onClick={() => openEditPlanModal(plan)}
-                >
-                  Edit Package Pricing
-                </PillButton>
               </div>
             ))}
           </div>

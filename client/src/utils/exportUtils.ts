@@ -1,5 +1,7 @@
 import { jsPDF } from 'jspdf';
-import { drawPdfTable, stampPdfFooters } from './pdfTable';
+import { drawPdfTable, stampPdfFooters, type PdfTableColumn } from './pdfTable';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from './receiptPdf';
+import API from '../services/api';
 import * as XLSX from 'xlsx';
 
 export interface SuperAdminPdfMetric {
@@ -591,4 +593,265 @@ export const exportSuperAdminStatementPdf = async ({
   } else {
     doc.save(`${filename}_${safeFileTimestamp()}.pdf`);
   }
+};
+
+export interface InstitutionPdfOptions {
+  filename: string;
+  title: string;
+  subtitle: string;
+  columns: PdfTableColumn[];
+  rows: Array<Array<string | number | null | undefined>>;
+  emptyMessage?: string;
+  orientation?: 'portrait' | 'landscape';
+}
+
+const drawSchoolPdfHeader = (doc: jsPDF, title: string, subtitle: string): number => {
+  const branding = getActiveInstitutionBranding();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const schoolName = String(branding.name || 'CAMPUS INSTITUTION').toUpperCase();
+
+  doc.setFillColor(6, 78, 59);
+  doc.rect(0, 0, pageWidth, 25, 'F');
+  doc.setFillColor(7, 134, 83);
+  doc.rect(0, 25, pageWidth, 1.5, 'F');
+
+  const hasLogo = tryAddLogoToPdf(doc, branding.logo, 14, 3.5, 18, 18);
+  const centerX = hasLogo ? (pageWidth + 24) / 2 : pageWidth / 2;
+  const maxTitleW = pageWidth - (hasLogo ? 52 : 28);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12.5);
+  doc.setTextColor(255, 255, 255);
+  doc.text(`${schoolName} - ${title}`, centerX, 11, {
+    align: 'center',
+    maxWidth: maxTitleW,
+  });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.text(`${subtitle} | Generated: ${new Date().toLocaleDateString('en-IN')}`, centerX, 18.5, {
+    align: 'center',
+    maxWidth: maxTitleW,
+  });
+
+  return 33;
+};
+
+/**
+ * Shared Institution-Branded Table PDF Exporter with logo, green banner,
+ * strictly aligned vector columns, and paginated footer.
+ */
+export const exportInstitutionTablePdf = ({
+  filename,
+  title,
+  subtitle,
+  columns,
+  rows,
+  emptyMessage = 'No records available.',
+  orientation,
+}: InstitutionPdfOptions) => {
+  const resolvedOrientation = orientation || (columns.length > 6 ? 'landscape' : 'portrait');
+  const doc = new jsPDF({ orientation: resolvedOrientation, unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 14;
+  const startY = drawSchoolPdfHeader(doc, title, subtitle);
+
+  drawPdfTable(doc, {
+    startY,
+    marginX: margin,
+    tableWidth: pageWidth - margin * 2,
+    columns,
+    rows,
+    headerFillColor: [15, 23, 42],
+    zebraFillColor: [248, 250, 252],
+    fontSize: 8.4,
+    headerFontSize: 8,
+    cellPaddingX: 2.5,
+    cellPaddingY: 2.7,
+    bottomMargin: 18,
+    emptyMessage,
+    onNewPage: () => drawSchoolPdfHeader(doc, title, subtitle),
+  });
+
+  const branding = getActiveInstitutionBranding();
+  stampPdfFooters(doc, `${branding.name || 'Edu Sync AI'} - ${title}`, margin);
+  doc.save(`${filename}_${safeFileTimestamp()}.pdf`);
+};
+
+/**
+ * Shared Live Curriculum PDF Exporter: fetches Subjects, Class Sections, and Faculty Allocations
+ * from MongoDB (unless provided) and produces a clean multi-section institutional Curriculum PDF.
+ */
+export const exportInstitutionalCurriculumPdf = async (opts?: {
+  gradeFilter?: string;
+  classesData?: any[];
+  subjectsData?: any[];
+  allocationsData?: any[];
+}) => {
+  const gradeFilter = opts?.gradeFilter && opts.gradeFilter !== 'ALL' ? opts.gradeFilter : '';
+  const extractGradeNum = (v: string) => {
+    const m = String(v || '').match(/\b(\d{1,2})\b/);
+    return m ? Number(m[1]) : null;
+  };
+  const targetNum = gradeFilter ? extractGradeNum(gradeFilter) : null;
+
+  let classesList = opts?.classesData;
+  let subjectsList = opts?.subjectsData;
+  let allocationsList = opts?.allocationsData;
+
+  if (!classesList || !subjectsList || !allocationsList) {
+    const [clsRes, subRes, allocRes] = await Promise.allSettled([
+      !classesList ? API.get('/academics/classes') : Promise.resolve({ data: { data: classesList } }),
+      !subjectsList ? API.get('/academics/subjects') : Promise.resolve({ data: { data: subjectsList } }),
+      !allocationsList ? API.get('/allocations') : Promise.resolve({ data: { data: allocationsList } }),
+    ]);
+    if (!classesList) {
+      classesList =
+        clsRes.status === 'fulfilled'
+          ? (clsRes.value.data?.data || clsRes.value.data?.classes || [])
+          : [];
+    }
+    if (!subjectsList) {
+      subjectsList =
+        subRes.status === 'fulfilled'
+          ? (subRes.value.data?.data || subRes.value.data?.subjects || [])
+          : [];
+    }
+    if (!allocationsList) {
+      allocationsList =
+        allocRes.status === 'fulfilled'
+          ? (allocRes.value.data?.data || allocRes.value.data?.allocations || [])
+          : [];
+    }
+  }
+
+  const filteredSubjects = gradeFilter
+    ? (subjectsList || []).filter((s) => !s.grade || extractGradeNum(s.grade) === targetNum)
+    : subjectsList || [];
+  const filteredClasses = gradeFilter
+    ? (classesList || []).filter((c) => extractGradeNum(c.grade) === targetNum)
+    : classesList || [];
+  const filteredAllocations = gradeFilter
+    ? (allocationsList || []).filter((a) => extractGradeNum(a.className) === targetNum)
+    : allocationsList || [];
+
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const branding = getActiveInstitutionBranding();
+  const scopeLabel = gradeFilter || 'Complete Institutional Curriculum';
+  const startY = drawSchoolPdfHeader(
+    doc,
+    'ACADEMIC CURRICULUM & ALLOCATIONS',
+    `Scope: ${scopeLabel} | Subjects: ${filteredSubjects.length} | Sections: ${filteredClasses.length}`
+  );
+
+  const drawSectionTitle = (label: string, yPos: number) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(6, 78, 59);
+    doc.text(label, 14, yPos);
+    return yPos + 3.5;
+  };
+
+  let cursorY = drawSectionTitle(`1. Curriculum Subjects (${filteredSubjects.length})`, startY);
+  cursorY = drawPdfTable(doc, {
+    startY: cursorY,
+    marginX: 14,
+    tableWidth: 182,
+    columns: [
+      { header: 'Code', width: 26, align: 'left', bold: true },
+      { header: 'Subject Name', width: 62, align: 'left', bold: true },
+      { header: 'Target Grade', width: 34, align: 'left' },
+      { header: 'Periods / Wk', width: 28, align: 'right' },
+      { header: 'Category', width: 32, align: 'center' },
+    ],
+    rows: filteredSubjects.map((s: any) => [
+      s.code || '—',
+      s.name || '—',
+      s.grade || 'All Grades',
+      String(s.hoursPerWeek || 5),
+      s.type || 'Core',
+    ]),
+    headerFillColor: [15, 23, 42],
+    zebraFillColor: [248, 250, 252],
+    fontSize: 8.4,
+    headerFontSize: 8,
+    cellPaddingX: 2.5,
+    cellPaddingY: 2.6,
+    emptyMessage: 'No curriculum subjects added yet.',
+    onNewPage: () =>
+      drawSchoolPdfHeader(doc, 'ACADEMIC CURRICULUM & ALLOCATIONS', `Scope: ${scopeLabel}`),
+  });
+
+  cursorY += 9;
+  if (cursorY > 235) {
+    doc.addPage();
+    cursorY = drawSchoolPdfHeader(doc, 'ACADEMIC CURRICULUM & ALLOCATIONS', `Scope: ${scopeLabel}`);
+  }
+
+  cursorY = drawSectionTitle(`2. Class Sections & Teachers (${filteredClasses.length})`, cursorY);
+  cursorY = drawPdfTable(doc, {
+    startY: cursorY,
+    marginX: 14,
+    tableWidth: 182,
+    columns: [
+      { header: 'Class', width: 30, align: 'left', bold: true },
+      { header: 'Section', width: 24, align: 'center', bold: true },
+      { header: 'Classroom', width: 32, align: 'left' },
+      { header: 'Class Teacher', width: 58, align: 'left', bold: true },
+      { header: 'Strength / Cap', width: 38, align: 'right' },
+    ],
+    rows: filteredClasses.map((c: any) => [
+      c.grade || '—',
+      `Section ${c.section || '—'}`,
+      c.room ? `Room ${String(c.room).replace(/^Room\s+/i, '')}` : 'General',
+      c.classTeacher || 'Unassigned',
+      `${Number(c.enrolled) || 0} / ${Number(c.capacity) || 50}`,
+    ]),
+    headerFillColor: [6, 78, 59],
+    zebraFillColor: [248, 250, 252],
+    fontSize: 8.4,
+    headerFontSize: 8,
+    cellPaddingX: 2.5,
+    cellPaddingY: 2.6,
+    emptyMessage: 'No class sections configured yet.',
+    onNewPage: () =>
+      drawSchoolPdfHeader(doc, 'ACADEMIC CURRICULUM & ALLOCATIONS', `Scope: ${scopeLabel}`),
+  });
+
+  if (filteredAllocations.length > 0) {
+    cursorY += 9;
+    if (cursorY > 235) {
+      doc.addPage();
+      cursorY = drawSchoolPdfHeader(doc, 'ACADEMIC CURRICULUM & ALLOCATIONS', `Scope: ${scopeLabel}`);
+    }
+    cursorY = drawSectionTitle(`3. Faculty Subject Allocations (${filteredAllocations.length})`, cursorY);
+    drawPdfTable(doc, {
+      startY: cursorY,
+      marginX: 14,
+      tableWidth: 182,
+      columns: [
+        { header: 'Faculty Member', width: 58, align: 'left', bold: true },
+        { header: 'Class & Section', width: 46, align: 'left' },
+        { header: 'Subject', width: 52, align: 'left', bold: true },
+        { header: 'Status', width: 26, align: 'center' },
+      ],
+      rows: filteredAllocations.map((a: any) => [
+        a.facultyName || a.teacherName || '—',
+        `${a.className || '—'}${a.section ? ` - ${a.section}` : ''}`,
+        a.subject || '—',
+        a.status || 'Active',
+      ]),
+      headerFillColor: [15, 23, 42],
+      zebraFillColor: [248, 250, 252],
+      fontSize: 8.4,
+      headerFontSize: 8,
+      cellPaddingX: 2.5,
+      cellPaddingY: 2.6,
+      onNewPage: () =>
+        drawSchoolPdfHeader(doc, 'ACADEMIC CURRICULUM & ALLOCATIONS', `Scope: ${scopeLabel}`),
+    });
+  }
+
+  stampPdfFooters(doc, `${branding.name || 'Edu Sync AI'} - Institutional Curriculum`, 14);
+  doc.save(`Institutional_Curriculum_${safeFileTimestamp()}.pdf`);
 };

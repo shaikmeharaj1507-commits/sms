@@ -47,6 +47,7 @@ export const StudentDashboard: React.FC = () => {
   const [submittedAssignments, setSubmittedAssignments] = useState<Record<string, boolean>>({});
   const [hostelRooms, setHostelRooms] = useState<any[]>([]);
   const [transportRoutes, setTransportRoutes] = useState<any[]>([]);
+  const [officialReportCard, setOfficialReportCard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -95,14 +96,21 @@ export const StudentDashboard: React.FC = () => {
       const studentSection = s?.section || '';
 
       // Fetch live database collections in parallel
-      const [timeRes, asgRes, subRes, notRes, roomRes, routeRes] = await Promise.allSettled([
+      const [timeRes, asgRes, subRes, notRes, roomRes, routeRes, rcRes] = await Promise.allSettled([
         API.get('/timetable', { params: { gradeClass: studentClass, section: studentSection } }),
         API.get('/assignments'),
         API.get('/assignments/my-submissions'),
         API.get('/notices'),
         API.get('/hostel/rooms'),
         API.get('/transport/routes'),
+        API.get('/assessments/report-card'),
       ]);
+
+      if (rcRes.status === 'fulfilled') {
+        setOfficialReportCard(rcRes.value.data?.reportCard?.officialReportCard || null);
+      } else {
+        setOfficialReportCard(null);
+      }
 
       if (subRes.status === 'fulfilled') {
         const subs = subRes.value.data.submissions || [];
@@ -201,7 +209,7 @@ export const StudentDashboard: React.FC = () => {
   }, [user]);
 
   useRealtimeSync(
-    ['student_updated', 'notice_updated', 'event_updated', 'finance_updated', 'hostel_updated', 'allocation_updated', 'leave_updated'],
+    ['student_updated', 'notice_updated', 'event_updated', 'finance_updated', 'hostel_updated', 'allocation_updated', 'leave_updated', 'report_card_updated'],
     () => {
       fetchStudentData();
     }
@@ -728,8 +736,82 @@ export const StudentDashboard: React.FC = () => {
         />
       </div>
 
-      {/* Live Information Sections (Coursework, Timetable, Notices) */}
+      {/* Live Information Sections (Report Card, Coursework, Timetable, Notices) */}
       <div className="space-y-6">
+        {/* Section 0: Allocated Official Report Card & Admin Review */}
+        <ElevatedCard
+          title="Official Report Card & Admin Review"
+          subtitle="Verified subject marks and administrative review confirmed by your Institution Admin"
+          action={
+            <PillButton
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/assessments')}
+            >
+              Open Full Report Card →
+            </PillButton>
+          }
+        >
+          {officialReportCard ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Term</span>
+                  <span className="font-black text-[#292D32] mt-0.5 block">{officialReportCard.examTerm || 'Official Report Card'}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Total Score</span>
+                  <span className="font-black text-[#292D32] tabular-nums mt-0.5 block">
+                    {officialReportCard.totalMarks} / {officialReportCard.maxTotalMarks}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0]">
+                  <span className="text-[10px] font-bold uppercase text-[#078653] block">Percentage</span>
+                  <span className="font-black text-[#078653] tabular-nums mt-0.5 block">{officialReportCard.percentage}%</span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Overall Grade</span>
+                  <span className="font-black text-[#078653] mt-0.5 block">Grade {officialReportCard.grade}</span>
+                </div>
+              </div>
+
+              {Array.isArray(officialReportCard.subjects) && officialReportCard.subjects.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 text-xs">
+                  {officialReportCard.subjects.map((sub: any) => (
+                    <div key={sub.name} className="p-2.5 rounded-xl bg-white border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-500 block truncate">{sub.name}</span>
+                      <span className="text-sm font-black text-[#292D32] tabular-nums">
+                        {sub.marks} <span className="text-[10px] font-normal text-slate-400">/ {sub.maxMarks}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="p-3.5 rounded-2xl bg-[#ECFDF5]/60 border border-[#A7F3D0] space-y-1">
+                <h4 className="text-[11px] font-black uppercase tracking-wider text-[#078653]">Review</h4>
+                <p className="text-xs font-semibold text-[#0F172A] leading-relaxed">
+                  {officialReportCard.adminReview || 'Confirmed by Institution Admin.'}
+                </p>
+                {officialReportCard.reviewedBy && (
+                  <p className="text-[10px] font-semibold text-slate-500">
+                    Confirmed by {officialReportCard.reviewedBy}
+                    {officialReportCard.reviewedAt ? ` • ${new Date(officialReportCard.reviewedAt).toLocaleDateString('en-IN')}` : ''}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="py-6 text-center space-y-1.5 text-slate-500">
+              <Award className="w-8 h-8 text-slate-300 mx-auto" />
+              <p className="text-xs font-semibold text-slate-700">Your Official Report Card is awaiting admin confirmation.</p>
+              <p className="text-[11px] text-slate-400">
+                Once Institution Admin confirms your marks and adds their review, it will update here in real time.
+              </p>
+            </div>
+          )}
+        </ElevatedCard>
+
         {/* Section 1: Coursework & Assignments Posted by Teachers */}
         <ElevatedCard
           title="Active Assignments & Coursework"

@@ -4,12 +4,23 @@ const Student = require('../models/Student');
 const ExamResult = require('../models/ExamResult');
 const ResultPublicationBatch = require('../models/ResultPublicationBatch');
 const Attendance = require('../models/Attendance');
+const Subject = require('../models/Subject');
+const OfficialReportCard = require('../models/OfficialReportCard');
 const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
 const { isGradeWithinRange, normalizeGradeRange } = require('../utils/gradeScope');
 const { resolveStudentForUser } = require('../utils/resolveStudentForUser');
 const { logAudit } = require('../utils/auditLogger');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
+
+const computeGradeLetter = (pct) => {
+  if (pct >= 90) return 'A+';
+  if (pct >= 80) return 'A';
+  if (pct >= 70) return 'B';
+  if (pct >= 60) return 'C';
+  if (pct >= 40) return 'D';
+  return 'F';
+};
 
 const sanitizeQuizForStudent = (quizDoc) => {
   const obj = typeof quizDoc.toObject === 'function' ? quizDoc.toObject() : { ...quizDoc };
@@ -283,7 +294,7 @@ exports.getReportCardData = async (req, res, next) => {
       ],
     };
 
-    const [inst, setting, rawResults, batches, attendanceRecords, quizAttempts] = await Promise.all([
+    const [inst, setting, rawResults, batches, attendanceRecords, quizAttempts, officialCard] = await Promise.all([
       req.institution || (req.tenantId ? await Institution.findById(req.tenantId).lean() : null),
       InstitutionSetting.findOne().lean().catch(() => null),
       resultQuery.$or.length > 0 ? ExamResult.find(resultQuery).sort({ createdAt: -1 }).lean() : Promise.resolve([]),
@@ -295,6 +306,7 @@ exports.getReportCardData = async (req, res, next) => {
         ],
       }).lean().catch(() => []),
       QuizAttempt.find({ studentId: targetStudent._id, status: 'SUBMITTED' }).sort({ submittedAt: -1 }).limit(10).lean(),
+      OfficialReportCard.findOne({ studentId: targetStudent._id }).lean().catch(() => null),
     ]);
 
     // For students/parents, only expose ExamResults for published batches (or all if no batches configured yet)
@@ -310,6 +322,13 @@ exports.getReportCardData = async (req, res, next) => {
       totalAttendance > 0
         ? Number(((presentAttendance / totalAttendance) * 100).toFixed(1))
         : targetStudent.attendancePercent ?? null;
+
+    const visibleOfficialCard =
+      role === 'STUDENT' || role === 'PARENT'
+        ? officialCard && officialCard.confirmed
+          ? officialCard
+          : null
+        : officialCard;
 
     res.status(200).json({
       success: true,
@@ -340,9 +359,185 @@ exports.getReportCardData = async (req, res, next) => {
         },
         examResults: filteredResults,
         quizAttempts,
+        officialReportCard: visibleOfficialCard,
         generatedAt: new Date().toISOString(),
       },
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getReportCardsWorkspace = async (req, res, next) => {
+  try {
+    const role = String(req.user?.role || '').toUpperCase();
+    if (role === 'STUDENT' || role === 'PARENT') {
+      const { student, awaitingApproval } = await resolveStudentForUser(req.user);
+      if (!student || (role === 'PARENT' && awaitingApproval)) {
+        return res.status(200).json({
+          success: true,
+          awaitingApproval: Boolean(awaitingApproval),
+          student: null,
+          reportCard: null,
+          subjectColumns: [],
+        });
+      }
+      const card = await OfficialReportCard.findOne({ studentId: student._id, confirmed: true }).lean();
+      return res.status(200).json({
+        success: true,
+        awaitingApproval: false,
+        student,
+        reportCard: card || null,
+        subjectColumns: (card?.subjects || []).map((s) => s.name),
+      });
+    }
+
+    const [students, cards, configuredSubjects] = await Promise.all([
+      Student.find({ status: 'Active' })
+        .select('_id studentId name rollNo gradeClass section email parentName attendancePercent')
+        .sort({ gradeClass: 1, rollNo: 1, name: 1 })
+        .lean(),
+      OfficialReportCard.find().lean(),
+      Subject.find().select('name').sort({ createdAt: 1 }).lean().catch(() => []),
+    ]);
+
+    const colSet = new Set();
+    for (const c of cards) {
+      for (const s of c.subjects || []) {
+        if (s?.name && String(s.name).trim()) colSet.add(String(s.name).trim());
+      }
+    }
+    for (const s of configuredSubjects) {
+      if (s?.name && String(s.name).trim()) colSet.add(String(s.name).trim());
+    }
+    if (colSet.size === 0) {
+      colSet.add('Mathematics');
+      colSet.add('Science');
+      colSet.add('English');
+    }
+
+    res.status(200).json({
+      success: true,
+      students,
+      reportCards: cards,
+      subjectColumns: Array.from(colSet),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.upsertOfficialReportCard = async (req, res, next) => {
+  try {
+    const { studentId } = req.params;
+    const student = await Student.findById(studentId).lean();
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found.' });
+    }
+
+    const existing = await OfficialReportCard.findOne({ studentId: student._id });
+    const rawSubjects = Array.isArray(req.body?.subjects) ? req.body.subjects : existing?.subjects || [];
+    const cleanSubjects = [];
+    for (const item of rawSubjects) {
+      const name = String(item?.name || '').trim();
+      if (!name) continue;
+      const maxMarks = Math.max(1, Number(item?.maxMarks) || 100);
+      const rawMarks = Number(item?.marks ?? 0);
+      if (!Number.isFinite(rawMarks) || rawMarks < 0 || rawMarks > maxMarks) {
+        return res.status(400).json({
+          success: false,
+          message: `Marks for "${name}" must be between 0 and ${maxMarks}.`,
+        });
+      }
+      cleanSubjects.push({ name, marks: rawMarks, maxMarks });
+    }
+
+    const totalMarks = cleanSubjects.reduce((acc, s) => acc + s.marks, 0);
+    const maxTotalMarks = cleanSubjects.reduce((acc, s) => acc + s.maxMarks, 0);
+    const percentage = maxTotalMarks > 0 ? Number(((totalMarks / maxTotalMarks) * 100).toFixed(1)) : 0;
+    const grade = maxTotalMarks > 0 ? computeGradeLetter(percentage) : '—';
+
+    const examTerm = String(req.body?.examTerm || existing?.examTerm || 'Official Report Card').trim();
+    const adminReview =
+      req.body?.adminReview !== undefined
+        ? String(req.body.adminReview).trim()
+        : existing?.adminReview || '';
+
+    const nextConfirmed =
+      req.body?.confirm !== undefined ? Boolean(req.body.confirm) : Boolean(existing?.confirmed);
+
+    const updateDoc = {
+      studentId: student._id,
+      studentName: student.name,
+      studentEmail: String(student.email || '').toLowerCase().trim(),
+      rollNo: student.rollNo || student.studentId || '',
+      gradeClass: student.gradeClass || '',
+      section: student.section || '',
+      examTerm,
+      subjects: cleanSubjects,
+      totalMarks,
+      maxTotalMarks,
+      percentage,
+      grade,
+      adminReview,
+      confirmed: nextConfirmed,
+      reviewedBy: nextConfirmed ? req.user?.name || req.user?.email || 'Institution Admin' : existing?.reviewedBy || '',
+      reviewedAt: nextConfirmed ? new Date() : existing?.reviewedAt || null,
+      institutionId: req.tenantId || req.user?.institutionId || student.institutionId || null,
+    };
+
+    const saved = await OfficialReportCard.findOneAndUpdate(
+      { studentId: student._id },
+      { $set: updateDoc },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+    );
+
+    emitRealtimeEvent({
+      event: 'report_card_updated',
+      roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER', 'STUDENT', 'PARENT'],
+      emails: [student.email, student.parentEmail].filter(Boolean),
+      institutionId: req.tenantId || req.user?.institutionId,
+      data: { action: nextConfirmed ? 'REPORT_CARD_CONFIRMED' : 'REPORT_CARD_SAVED', studentId: student._id },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: nextConfirmed
+        ? `Official report card confirmed & synced to ${student.name}'s student portal!`
+        : `Report card marks saved for ${student.name}.`,
+      reportCard: saved,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.renameReportCardSubjectColumn = async (req, res, next) => {
+  try {
+    const oldName = String(req.body?.oldName || '').trim();
+    const newName = String(req.body?.newName || '').trim();
+    if (!oldName || !newName) {
+      return res.status(400).json({ success: false, message: 'Current and new subject names are required.' });
+    }
+    const cards = await OfficialReportCard.find({ 'subjects.name': oldName });
+    for (const card of cards) {
+      let changed = false;
+      card.subjects = card.subjects.map((s) => {
+        if (s.name === oldName) {
+          changed = true;
+          return { name: newName, marks: s.marks, maxMarks: s.maxMarks };
+        }
+        return s;
+      });
+      if (changed) await card.save();
+    }
+    emitRealtimeEvent({
+      event: 'report_card_updated',
+      roles: ['INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'EXAM_CONTROLLER', 'STUDENT', 'PARENT'],
+      institutionId: req.tenantId || req.user?.institutionId,
+      data: { action: 'SUBJECT_RENAMED', oldName, newName },
+    });
+    res.status(200).json({ success: true, message: `Subject column "${oldName}" updated to "${newName}".` });
   } catch (err) {
     next(err);
   }

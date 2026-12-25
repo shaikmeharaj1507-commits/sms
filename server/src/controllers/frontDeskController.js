@@ -1,6 +1,7 @@
 const CampusVisitor = require('../models/CampusVisitor');
 const AdmissionInquiry = require('../models/AdmissionInquiry');
 const Admission = require('../models/Admission');
+const GatePassLog = require('../models/GatePassLog');
 const Institution = require('../models/Institution');
 const InstitutionSetting = require('../models/InstitutionSetting');
 const { isGradeWithinRange, normalizeGradeRange } = require('../utils/gradeScope');
@@ -25,12 +26,14 @@ exports.getFrontDeskOverview = async (req, res, next) => {
       visitors,
       inquiries,
       pendingAdmissionsCount,
+      gateLogs,
     ] = await Promise.all([
       CampusVisitor.countDocuments({ status: 'CHECKED_IN' }),
       CampusVisitor.countDocuments({ checkInAt: { $gte: startOfToday } }),
-      CampusVisitor.find().sort({ checkInAt: -1 }).limit(30),
+      CampusVisitor.find().sort({ checkInAt: -1 }).limit(50),
       AdmissionInquiry.find().sort({ createdAt: -1 }).limit(30),
       Admission.countDocuments({ status: { $in: ['SUBMITTED', 'UNDER_REVIEW', 'Pending'] } }),
+      GatePassLog.find().sort({ verifiedAt: -1 }).limit(50).catch(() => []),
     ]);
 
     const openInquiries = inquiries.filter((i) => !['CONVERTED', 'CLOSED'].includes(i.status)).length;
@@ -48,6 +51,7 @@ exports.getFrontDeskOverview = async (req, res, next) => {
         },
         visitors,
         inquiries,
+        gateLogs,
       },
     });
   } catch (err) {

@@ -25,6 +25,7 @@ import API from '../../services/api';
 import { jsPDF } from 'jspdf';
 import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
 import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
+import { exportInstitutionalCurriculumPdf } from '../../utils/exportUtils';
 
 const normalizeSectionCode = (val: string) => {
   const raw = String(val || '').trim();
@@ -549,7 +550,21 @@ export const TimetablePage: React.FC = () => {
             </span>
           )}
 
-          {!isStudent && <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4" />} onClick={downloadTimetablePdf}>Download PDF</PillButton>}
+          {!isStudent && (
+            <>
+              <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4" />} onClick={downloadTimetablePdf}>
+                Download PDF
+              </PillButton>
+              <PillButton
+                variant="outline"
+                size="sm"
+                icon={<BookOpen className="w-4 h-4" />}
+                onClick={() => void exportInstitutionalCurriculumPdf({ gradeFilter: selectedClass || undefined, subjectsData: subjects })}
+              >
+                Export Curriculum
+              </PillButton>
+            </>
+          )}
 
           {isAdmin && (
             <>

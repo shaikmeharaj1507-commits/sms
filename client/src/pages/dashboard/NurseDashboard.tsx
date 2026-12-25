@@ -20,11 +20,16 @@ import {
   ShieldAlert,
   Stethoscope,
   Trash2,
+  FileDown,
 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { useAuth } from '../../context/AuthContext';
 import { findStudentInList } from '../../utils/studentLookup';
+import { drawPdfTable, stampPdfFooters } from '../../utils/pdfTable';
+import { getActiveInstitutionBranding, tryAddLogoToPdf } from '../../utils/receiptPdf';
+import { exportInstitutionTablePdf } from '../../utils/exportUtils';
 
 const LOCATIONS = ['Playground', 'Classroom', 'Lab', 'Cafeteria', 'School Bus', 'Washroom'] as const;
 const INCIDENT_CATEGORIES = [
@@ -201,6 +206,166 @@ export const NurseDashboard: React.FC = () => {
   useRealtimeSync(['health_updated', 'student_updated'], () => {
     void fetchHealth();
   });
+
+  const exportNurseIncidentFormPdf = (rec: any, sourceLabel = 'Filled Form Details') => {
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const branding = getActiveInstitutionBranding();
+    const schoolTitle = String(branding.name || 'CAMPUS INSTITUTION').toUpperCase();
+
+    const drawBanner = () => {
+      doc.setFillColor(6, 78, 59);
+      doc.rect(0, 0, 210, 26, 'F');
+      doc.setFillColor(7, 134, 83);
+      doc.rect(0, 26, 210, 1.5, 'F');
+      const hasLogo = tryAddLogoToPdf(doc, branding.logo, 14, 4, 18, 18);
+      const centerX = hasLogo ? 114 : 105;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text(`${schoolTitle} - CAMPUS NURSE CLINIC FORM`, centerX, 11.5, {
+        align: 'center',
+        maxWidth: hasLogo ? 142 : 180,
+      });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(`${sourceLabel} | Printed: ${new Date().toLocaleString('en-IN')}`, centerX, 19, {
+        align: 'center',
+        maxWidth: hasLogo ? 142 : 180,
+      });
+      return 34;
+    };
+
+    const drawSectionTable = (title: string, rows: Array<[string, string]>, startY: number) => {
+      let y = startY;
+      if (y > 240) {
+        doc.addPage();
+        y = drawBanner();
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(6, 78, 59);
+      doc.text(title, 14, y);
+      return (
+        drawPdfTable(doc, {
+          startY: y + 3,
+          marginX: 14,
+          tableWidth: 182,
+          columns: [
+            { header: 'Form Field', width: 64, align: 'left', bold: true },
+            { header: 'Recorded Value', width: 118, align: 'left' },
+          ],
+          rows,
+          headerFillColor: [15, 23, 42],
+          zebraFillColor: [248, 250, 252],
+          fontSize: 8.6,
+          headerFontSize: 8,
+          cellPaddingX: 3,
+          cellPaddingY: 2.7,
+          bottomMargin: 24,
+          onNewPage: () => drawBanner(),
+        }) + 8
+      );
+    };
+
+    const incidentTimeRaw = rec.incidentDateTime || rec.checkInAt;
+    const formattedDateTime = incidentTimeRaw
+      ? new Date(incidentTimeRaw).toLocaleString('en-IN')
+      : 'Not specified';
+    const firstAidStr = Array.isArray(rec.firstAidProvided) && rec.firstAidProvided.length > 0
+      ? rec.firstAidProvided.join(', ')
+      : 'None selected';
+
+    let y = drawBanner();
+
+    y = drawSectionTable(
+      '1. Student & Incident Details',
+      [
+        ['Student Name', rec.studentName || 'Not entered'],
+        ['Class / Section', rec.classSection || [rec.gradeClass, rec.section].filter(Boolean).join(' - ') || 'Not entered'],
+        ['Roll Number', rec.rollNumber || 'Not entered'],
+        ['Date & Time of Incident', formattedDateTime],
+        ['Location on Campus', rec.locationOnCampus || 'Not selected'],
+        ['Reported By', rec.reportedBy || defaultReporter],
+      ],
+      y
+    );
+
+    y = drawSectionTable(
+      '2. Issue Classification',
+      [
+        ['Incident Category', rec.incidentCategory || 'Not selected'],
+        ['Specific Condition', rec.specificCondition || rec.symptoms || 'Not selected'],
+        ['Severity Level', rec.severityLevel || 'Not selected'],
+        ['Incident Description', rec.incidentDescription || 'No notes recorded'],
+      ],
+      y
+    );
+
+    y = drawSectionTable(
+      '3. Medical Action & Status',
+      [
+        ['First Aid Provided', firstAidStr],
+        ['Medication Given (Name & Dosage)', rec.medicationGiven || 'None recorded'],
+        ['Current Status', rec.currentStatus || 'Not selected'],
+      ],
+      y
+    );
+
+    y = drawSectionTable(
+      '4. Parent Communication',
+      [
+        ['Parent Contacted', rec.parentContacted || 'Not selected'],
+        ['Time of Call', rec.timeOfCall || '—'],
+        ['Spoken To', rec.spokenTo || '—'],
+        ['Parent Acknowledgment', rec.parentAcknowledgment || 'Pending'],
+      ],
+      y
+    );
+
+    const sigY = Math.min(276, Math.max(y + 10, 256));
+    if (sigY <= 276) {
+      doc.setDrawColor(148, 163, 184);
+      doc.line(14, sigY, 74, sigY);
+      doc.line(136, sigY, 196, sigY);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.2);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Campus Nurse Signature', 14, sigY + 4.5);
+      doc.text('Parent / Admin Verification', 196, sigY + 4.5, { align: 'right' });
+    }
+
+    stampPdfFooters(doc, `${branding.name || 'Edu Sync AI'} - Campus Nurse Clinic Medical Form`, 14);
+    const safeName = String(rec.studentName || 'Student').replace(/\s+/g, '_');
+    doc.save(`Nurse_Incident_Form_${safeName}_${new Date().toISOString().slice(0, 10)}.pdf`);
+    flash(`Exported Nurse Incident Form PDF for ${rec.studentName || 'current entry'}!`);
+  };
+
+  const handleExportClinicLogPdf = () => {
+    exportInstitutionTablePdf({
+      filename: 'Campus_Nurse_Incident_Log',
+      title: 'CAMPUS NURSE CLINIC INCIDENT LOG',
+      subtitle: `Total Incidents: ${filteredVisits.length} | Resting: ${stats.restingCount} | Pending Parent Ack: ${stats.pendingAckCount}`,
+      orientation: 'landscape',
+      columns: [
+        { header: 'Student', width: 42, align: 'left', bold: true },
+        { header: 'Roll / Class', width: 34, align: 'left' },
+        { header: 'Date & Location', width: 48, align: 'left' },
+        { header: 'Condition & Severity', width: 48, align: 'left', bold: true },
+        { header: 'First Aid & Medication', width: 52, align: 'left' },
+        { header: 'Status / Parent Ack', width: 45, align: 'left' },
+      ],
+      rows: filteredVisits.map((v) => [
+        v.studentName || '—',
+        `${v.rollNumber || '—'} / ${v.classSection || '—'}`,
+        `${new Date(v.incidentDateTime || v.checkInAt).toLocaleString('en-IN')} • ${v.locationOnCampus || '—'}`,
+        `${v.specificCondition || v.symptoms || '—'} (${v.severityLevel || 'Minor'})`,
+        `${(v.firstAidProvided || []).join(', ') || 'None'}${v.medicationGiven ? ` • Med: ${v.medicationGiven}` : ''}`,
+        `${v.currentStatus || '—'} (${v.parentAcknowledgment || 'Pending'})`,
+      ]),
+      emptyMessage: 'No campus clinic incidents logged yet.',
+    });
+    flash('Clinic Incident Log PDF downloaded!');
+  };
 
   const applyStudentRecord = (stu: any, rollOverride?: string) => {
     const gClass = String(stu.gradeClass || '').trim();
@@ -1005,6 +1170,15 @@ export const NurseDashboard: React.FC = () => {
             type="button"
             variant="outline"
             size="md"
+            onClick={() => exportNurseIncidentFormPdf(form, 'Filled Incident Form Summary')}
+            icon={<FileDown className="w-4 h-4" />}
+          >
+            Export Form PDF
+          </PillButton>
+          <PillButton
+            type="button"
+            variant="outline"
+            size="md"
             onClick={handleReset}
             icon={<RotateCcw className="w-4 h-4" />}
           >
@@ -1020,20 +1194,31 @@ export const NurseDashboard: React.FC = () => {
       title="Live Clinic Incident Log"
       subtitle="Real-time medical logs synchronized across Campus Nurse Clinic, Administration & Verified Parents"
       action={
-        isNurseRole ? (
+        <div className="flex flex-wrap items-center gap-2">
           <PillButton
             type="button"
-            variant="green"
+            variant="outline"
             size="sm"
-            icon={<Plus className="w-3.5 h-3.5" />}
-            onClick={() => {
-              handleReset();
-              goToNurseSection('student-incident');
-            }}
+            icon={<FileDown className="w-3.5 h-3.5" />}
+            onClick={handleExportClinicLogPdf}
           >
-            Log New Incident
+            Export Log PDF
           </PillButton>
-        ) : undefined
+          {isNurseRole && (
+            <PillButton
+              type="button"
+              variant="green"
+              size="sm"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => {
+                handleReset();
+                goToNurseSection('student-incident');
+              }}
+            >
+              Log New Incident
+            </PillButton>
+          )}
+        </div>
       }
     >
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 my-3 text-xs">
@@ -1116,6 +1301,14 @@ export const NurseDashboard: React.FC = () => {
                       <option key={st} value={st}>{st}</option>
                     ))}
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => exportNurseIncidentFormPdf(v, 'Recorded Incident Form')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] hover:bg-[#D1FAE5] text-[#078653] font-bold cursor-pointer"
+                    title="Download Filled Incident Form as PDF"
+                  >
+                    <FileDown className="w-3 h-3" /> Form PDF
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleEditRecord(v)}
@@ -1250,6 +1443,15 @@ export const NurseDashboard: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start">
+          <PillButton
+            type="button"
+            variant="outline"
+            size="sm"
+            icon={<FileDown className="w-4 h-4" />}
+            onClick={() => exportNurseIncidentFormPdf(form, 'Filled Incident Form Summary')}
+          >
+            Export Form PDF
+          </PillButton>
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             Real-Time Sync Active

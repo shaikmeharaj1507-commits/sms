@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { PillButton } from '../../components/ui/PillButton';
 import { Badge } from '../../components/ui/Badge';
-import { Search, Plus, Filter, Eye, Phone, Mail, GraduationCap, X, Trash2 } from 'lucide-react';
+import { Search, Plus, Filter, Eye, Phone, Mail, GraduationCap, X, Trash2, FileDown, BookOpen } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { exportInstitutionTablePdf, exportInstitutionalCurriculumPdf } from '../../utils/exportUtils';
 
 export const FacultyListPage: React.FC = () => {
   const [teachers, setTeachers] = useState<any[]>([]);
@@ -62,17 +63,53 @@ export const FacultyListPage: React.FC = () => {
     (selectedDept === 'ALL' || (t.department || '').includes(selectedDept))
   );
 
+  const handleExportFacultyPdf = () => {
+    exportInstitutionTablePdf({
+      filename: 'Faculty_Directory',
+      title: 'FACULTY & STAFF DIRECTORY',
+      subtitle: `Subject Filter: ${selectedDept === 'ALL' ? 'All Subjects' : selectedDept} | Records: ${filteredTeachers.length}`,
+      orientation: 'landscape',
+      columns: [
+        { header: 'Teacher ID', width: 28, align: 'left', bold: true },
+        { header: 'Full Name', width: 44, align: 'left', bold: true },
+        { header: 'Subject / Role', width: 40, align: 'left' },
+        { header: 'Designation', width: 34, align: 'left' },
+        { header: 'Email Address', width: 54, align: 'left' },
+        { header: 'Phone', width: 32, align: 'left' },
+        { header: 'Status', width: 37, align: 'center' },
+      ],
+      rows: filteredTeachers.map((t) => [
+        t.teacherId || '—',
+        t.name || '—',
+        t.department || 'General',
+        t.designation || 'Faculty',
+        t.email || '—',
+        t.phone || '—',
+        t.status || 'Active',
+      ]),
+      emptyMessage: 'No faculty members match the current filter.',
+    });
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Faculty &amp; Teachers Directory</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">Manage school teachers, teaching subjects, and class allocations</p>
         </div>
 
-        <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => navigate('/faculty/new')}>
-          Add Faculty Member
-        </PillButton>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PillButton variant="outline" size="sm" icon={<FileDown className="w-4 h-4" />} onClick={handleExportFacultyPdf}>
+            Export PDF
+          </PillButton>
+          <PillButton variant="outline" size="sm" icon={<BookOpen className="w-4 h-4" />} onClick={() => void exportInstitutionalCurriculumPdf()}>
+            Export Curriculum
+          </PillButton>
+          <PillButton variant="green" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => navigate('/faculty/new')}>
+            Add Faculty Member
+          </PillButton>
+        </div>
       </div>
 
       <ElevatedCard hoverable={false} className="p-4">

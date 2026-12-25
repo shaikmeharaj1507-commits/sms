@@ -17,11 +17,14 @@ import {
   Printer,
   X,
   BadgeCheck,
+  FileDown,
+  BookOpen,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { useAuth } from '../../context/AuthContext';
 import { getAllowedGradesForRange, getGradeRangeMeta } from '../../utils/gradeConfig';
+import { exportInstitutionTablePdf, exportInstitutionalCurriculumPdf } from '../../utils/exportUtils';
 
 export const ReceptionistDashboard: React.FC = () => {
   const { institution } = useAuth();
@@ -38,6 +41,7 @@ export const ReceptionistDashboard: React.FC = () => {
     },
     visitors: [],
     inquiries: [],
+    gateLogs: [],
   });
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -116,9 +120,70 @@ export const ReceptionistDashboard: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [activeSection]);
 
-  useRealtimeSync(['visitor_updated', 'admission_updated'], () => {
+  useRealtimeSync(['visitor_updated', 'admission_updated', 'gate_updated'], () => {
     void fetchOverview();
   });
+
+  const combinedMovementRows = React.useMemo(() => {
+    const visitorEntries = (data.visitors || []).map((v: any) => ({
+      id: `VIS-${v._id}`,
+      category: 'Visitor',
+      personName: v.visitorName || '—',
+      reference: v.badgeNumber || '—',
+      detail: `Meeting: ${v.personToMeetName || 'Staff'} (${String(v.purpose || 'VISIT').replace(/_/g, ' ')})`,
+      entryTime: v.checkInAt ? new Date(v.checkInAt).toLocaleString('en-IN') : '—',
+      exitTime: v.checkOutAt ? new Date(v.checkOutAt).toLocaleString('en-IN') : 'Still On Campus',
+      status: v.status || 'CHECKED_IN',
+      sortTs: new Date(v.checkInAt || v.createdAt || 0).getTime(),
+    }));
+    const gateEntries = (data.gateLogs || []).map((g: any) => ({
+      id: `GATE-${g._id}`,
+      category: String(g.entryType || 'STUDENT_GATE').replace(/_/g, ' '),
+      personName: g.subjectName || g.applicantName || 'Student',
+      reference: g.rollNo || g.referenceId || '—',
+      detail: `${g.gradeClass || ''}${g.reason ? ` • ${g.reason}` : ''}`.trim() || 'Campus Gate Verification',
+      entryTime:
+        String(g.entryType || '').includes('RETURN') || String(g.entryType || '').includes('IN')
+          ? new Date(g.verifiedAt || g.createdAt).toLocaleString('en-IN')
+          : '—',
+      exitTime:
+        String(g.entryType || '').includes('EXIT') || String(g.entryType || '').includes('OUT')
+          ? new Date(g.verifiedAt || g.createdAt).toLocaleString('en-IN')
+          : '—',
+      status: g.verificationStatus || 'VERIFIED',
+      sortTs: new Date(g.verifiedAt || g.createdAt || 0).getTime(),
+    }));
+    return [...visitorEntries, ...gateEntries].sort((a, b) => b.sortTs - a.sortTs);
+  }, [data.visitors, data.gateLogs]);
+
+  const handleExportFrontDeskPdf = () => {
+    exportInstitutionTablePdf({
+      filename: 'FrontDesk_Entry_Out_Visitors_Register',
+      title: 'STUDENT & VISITOR ENTRY / EXIT REGISTER',
+      subtitle: `Campus Entry & Out Logs (${combinedMovementRows.length}) | On-Campus Visitors: ${data.stats.checkedInVisitors}`,
+      orientation: 'landscape',
+      columns: [
+        { header: 'Type', width: 32, align: 'left', bold: true },
+        { header: 'Student / Visitor Name', width: 46, align: 'left', bold: true },
+        { header: 'Pass / Roll No', width: 30, align: 'left' },
+        { header: 'Purpose / Class', width: 58, align: 'left' },
+        { header: 'Entry Time', width: 38, align: 'left' },
+        { header: 'Exit / Out Time', width: 38, align: 'left' },
+        { header: 'Status', width: 27, align: 'center' },
+      ],
+      rows: combinedMovementRows.map((row) => [
+        row.category,
+        row.personName,
+        row.reference,
+        row.detail,
+        row.entryTime,
+        row.exitTime,
+        row.status,
+      ]),
+      emptyMessage: 'No student or visitor entry/out records logged yet.',
+    });
+    flash('Front Desk Entry/Exit & Visitor Register PDF downloaded!');
+  };
 
   const handleCheckInVisitor = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,11 +284,34 @@ export const ReceptionistDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-8">
-      <div>
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Front Desk &amp; Admissions Reception</h1>
-        <p className="text-xs font-semibold text-slate-500 mt-1">
-          Live visitor pass badge issuance &amp; walk-in admission inquiry pipeline ({gradeMeta.shortLabel})
-        </p>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Front Desk &amp; Admissions Reception</h1>
+          <p className="text-xs font-semibold text-slate-500 mt-1">
+            Live visitor pass badge issuance, student/visitor entry-exit register &amp; walk-in inquiry pipeline ({gradeMeta.shortLabel})
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<FileDown className="w-4 h-4" />}
+            onClick={handleExportFrontDeskPdf}
+          >
+            Export Entry / Out PDF
+          </PillButton>
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<BookOpen className="w-4 h-4" />}
+            onClick={() => {
+              void exportInstitutionalCurriculumPdf();
+              flash('Institutional curriculum PDF downloaded!');
+            }}
+          >
+            Export Curriculum
+          </PillButton>
+        </div>
       </div>
 
       {toast && (
@@ -315,6 +403,64 @@ export const ReceptionistDashboard: React.FC = () => {
                 </p>
               </button>
             </div>
+          </ElevatedCard>
+
+          <ElevatedCard
+            title="Student & Visitor Entry / Exit Register"
+            subtitle="Complete school entry & out log for all visitors and students with instant PDF export"
+            action={
+              <PillButton
+                variant="green"
+                size="sm"
+                icon={<FileDown className="w-4 h-4" />}
+                onClick={handleExportFrontDeskPdf}
+              >
+                Export Entry / Out PDF
+              </PillButton>
+            }
+          >
+            {combinedMovementRows.length === 0 ? (
+              <p className="text-xs text-slate-500 py-8 text-center">
+                No student or visitor entry/exit movements recorded yet. Check in a visitor or verify a gate pass to populate this register.
+              </p>
+            ) : (
+              <div className="overflow-x-auto mt-2">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500 bg-slate-50/80">
+                      <th className="py-3 px-4 rounded-l-xl">Type</th>
+                      <th className="py-3 px-4">Student / Visitor</th>
+                      <th className="py-3 px-4">Pass / Roll No</th>
+                      <th className="py-3 px-4">Purpose / Class</th>
+                      <th className="py-3 px-4">Entry Time</th>
+                      <th className="py-3 px-4">Exit / Out Time</th>
+                      <th className="py-3 px-4 rounded-r-xl text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                    {combinedMovementRows.map((row) => (
+                      <tr key={row.id} className="hover:bg-[#F8FAFC] transition-colors">
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <Badge variant={row.category === 'Visitor' ? 'green' : 'blue'} size="sm">
+                            {row.category}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-4 font-bold text-[#292D32]">{row.personName}</td>
+                        <td className="py-3 px-4 font-mono font-semibold text-slate-700 whitespace-nowrap">{row.reference}</td>
+                        <td className="py-3 px-4 text-slate-600">{row.detail}</td>
+                        <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{row.entryTime}</td>
+                        <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{row.exitTime}</td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <Badge variant={row.status === 'CHECKED_IN' || row.status === 'VERIFIED' ? 'green' : 'amber'} size="sm">
+                            {row.status}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </ElevatedCard>
         </div>
       )}

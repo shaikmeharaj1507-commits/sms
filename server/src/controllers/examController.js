@@ -485,23 +485,50 @@ exports.createExamSlot = async (req, res, next) => {
 
 exports.updateExamSlotStatus = async (req, res, next) => {
   try {
-    const { status } = req.body;
-    if (!['DRAFT', 'PUBLISHED', 'COMPLETED'].includes(status)) {
-      return res.status(400).json({ success: false, message: 'Invalid exam slot status.' });
+    const {
+      status,
+      term,
+      subject,
+      gradeClass,
+      section,
+      examDate,
+      startTime,
+      endTime,
+      room,
+      seatRange,
+      invigilatorName,
+      invigilatorEmail,
+    } = req.body;
+
+    const existing = await ExamScheduleSlot.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Exam slot not found.' });
+
+    if (status !== undefined) {
+      if (!['DRAFT', 'PUBLISHED', 'COMPLETED'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Invalid exam slot status.' });
+      }
+      existing.status = status;
     }
-    const slot = await ExamScheduleSlot.findByIdAndUpdate(
-      req.params.id,
-      { status },
-      { new: true }
-    );
-    if (!slot) return res.status(404).json({ success: false, message: 'Exam slot not found.' });
+    if (term !== undefined && String(term).trim()) existing.term = String(term).trim();
+    if (subject !== undefined && String(subject).trim()) existing.subject = String(subject).trim();
+    if (gradeClass !== undefined && String(gradeClass).trim()) existing.gradeClass = String(gradeClass).trim();
+    if (section !== undefined) existing.section = String(section).trim() || 'All';
+    if (examDate !== undefined && String(examDate).trim()) existing.examDate = String(examDate).trim();
+    if (startTime !== undefined && String(startTime).trim()) existing.startTime = String(startTime).trim();
+    if (endTime !== undefined && String(endTime).trim()) existing.endTime = String(endTime).trim();
+    if (room !== undefined && String(room).trim()) existing.room = String(room).trim();
+    if (seatRange !== undefined) existing.seatRange = String(seatRange).trim();
+    if (invigilatorName !== undefined) existing.invigilatorName = String(invigilatorName).trim();
+    if (invigilatorEmail !== undefined) existing.invigilatorEmail = String(invigilatorEmail).trim().toLowerCase();
+
+    const slot = await existing.save();
     emitRealtimeEvent({
       event: 'exam_updated',
       roles: ['EXAM_CONTROLLER', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'STUDENT', 'PARENT'],
       institutionId: req.tenantId || req.user?.institutionId,
-      data: { action: 'SLOT_STATUS_UPDATED', slotId: slot._id, status: slot.status },
+      data: { action: 'SLOT_UPDATED', slotId: slot._id, status: slot.status },
     });
-    res.status(200).json({ success: true, message: `Exam marked as ${slot.status}.`, slot, data: slot });
+    res.status(200).json({ success: true, message: `Exam slot "${slot.subject}" updated (${slot.status}).`, slot, data: slot });
   } catch (err) {
     next(err);
   }
