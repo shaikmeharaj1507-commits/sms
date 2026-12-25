@@ -60,7 +60,9 @@ export const StudentListPage: React.FC = () => {
   const [classSearch, setClassSearch] = useState('');
   const [selectedClass, setSelectedClass] = useState<string>(initialClassParam);
   const [selectedSection, setSelectedSection] = useState<string>('ALL');
-  const [viewMode, setViewMode] = useState<'CLASSES' | 'ALL'>('CLASSES');
+  const [viewMode, setViewMode] = useState<'CLASSES' | 'ALL' | 'PENDING'>(() =>
+    searchParams.get('filter') === 'pending' ? 'PENDING' : 'CLASSES'
+  );
 
   const [assignedClassLabel, setAssignedClassLabel] = useState<string | null>(null);
   const [availableGrades, setAvailableGrades] = useState<string[]>(allowedGrades);
@@ -99,8 +101,11 @@ export const StudentListPage: React.FC = () => {
 
   useEffect(() => {
     const paramClass = searchParams.get('class') || '';
+    const paramFilter = searchParams.get('filter') || '';
     setSelectedClass(paramClass);
-    if (paramClass) {
+    if (paramFilter === 'pending') {
+      setViewMode('PENDING');
+    } else if (paramClass) {
       setViewMode('CLASSES');
     }
   }, [searchParams]);
@@ -207,9 +212,21 @@ export const StudentListPage: React.FC = () => {
     return Array.from(new Set([...fromCard, ...fromStudents])).sort();
   }, [classCards, selectedClass, students]);
 
+  const pendingEnrollmentStudents = useMemo(() => {
+    return students.filter((stu) => {
+      const missingClass = !String(stu.gradeClass || '').trim();
+      const missingRoll = !String(stu.rollNo || '').trim();
+      const missingType = !String(stu.studentType || '').trim();
+      const missingGuardian = !String(stu.parentName || '').trim() || stu.parentName === 'Not specified';
+      const missingAddress = !String(stu.address || '').trim();
+      return missingClass || missingRoll || missingType || missingGuardian || missingAddress;
+    });
+  }, [students]);
+
   const displayedStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return students
+    const baseList = viewMode === 'PENDING' ? pendingEnrollmentStudents : students;
+    return baseList
       .filter((stu) => {
         if (viewMode === 'CLASSES' && selectedClass) {
           if (normalizeGradeLabel(stu.gradeClass).toLowerCase() !== selectedClass.toLowerCase()) {
@@ -227,6 +244,7 @@ export const StudentListPage: React.FC = () => {
           String(stu.name || '').toLowerCase().includes(q) ||
           String(stu.rollNo || '').toLowerCase().includes(q) ||
           String(stu.studentId || '').toLowerCase().includes(q) ||
+          String(stu.email || '').toLowerCase().includes(q) ||
           String(stu.section || '').toLowerCase().includes(q)
         );
       })
@@ -237,7 +255,7 @@ export const StudentListPage: React.FC = () => {
           { numeric: true }
         )
       );
-  }, [searchTerm, selectedClass, selectedSection, students, viewMode]);
+  }, [pendingEnrollmentStudents, searchTerm, selectedClass, selectedSection, students, viewMode]);
 
   const handleOpenClass = (grade: string) => {
     setEditingRowId(null);
@@ -357,12 +375,14 @@ export const StudentListPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">
               {showingClassPicker
                 ? 'Student Management — Classes'
-                : viewMode === 'ALL'
-                  ? 'All Enrolled Students'
-                  : `${selectedClass} — Student Roster`}
+                : viewMode === 'PENDING'
+                  ? 'Pending Student Enrollment Details'
+                  : viewMode === 'ALL'
+                    ? 'All Enrolled Students'
+                    : `${selectedClass} — Student Roster`}
             </h1>
             <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
               {gradeRangeMeta.shortLabel}
@@ -373,17 +393,19 @@ export const StudentListPage: React.FC = () => {
               </span>
             )}
           </div>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
+          <p className="text-sm font-semibold text-slate-500 mt-1">
             {showingClassPicker
-              ? 'Select any class below to open its student table with Roll Number, Name, Section, and row Edit'
-              : isTeacher
-                ? 'Enrolled student roster for your allocated teaching classes'
-                : `Active student enrollment: ${currentTotal} / ${effectiveLimit} seats (${quota?.planName || institution?.entitlements?.planName || 'Active Plan'})`}
+              ? 'Select any class below to open its student table, or complete enrollment details for approved self-registered students'
+              : viewMode === 'PENDING'
+                ? 'Approved self-registered students missing Class, Roll Number, Guardian, Address, or Enrollment Type — click Complete Details to fill and save'
+                : isTeacher
+                  ? 'Enrolled student roster for your allocated teaching classes'
+                  : `Active student enrollment: ${currentTotal} / ${effectiveLimit} seats (${quota?.planName || institution?.entitlements?.planName || 'Active Plan'})`}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {!showingClassPicker && viewMode === 'CLASSES' && (
+          {!showingClassPicker && (
             <PillButton
               variant="outline"
               size="sm"
@@ -391,6 +413,24 @@ export const StudentListPage: React.FC = () => {
               onClick={() => handleOpenClass('')}
             >
               Back to Classes
+            </PillButton>
+          )}
+          {isAdmin && (
+            <PillButton
+              variant={viewMode === 'PENDING' ? 'green' : 'outline'}
+              size="sm"
+              onClick={() => {
+                setEditingRowId(null);
+                if (viewMode === 'PENDING') {
+                  handleOpenClass('');
+                } else {
+                  setSelectedClass('');
+                  setViewMode('PENDING');
+                  setSearchParams({ filter: 'pending' });
+                }
+              }}
+            >
+              Pending Details ({pendingEnrollmentStudents.length})
             </PillButton>
           )}
           <PillButton
@@ -401,6 +441,7 @@ export const StudentListPage: React.FC = () => {
                 handleOpenClass('');
               } else {
                 setEditingRowId(null);
+                setSelectedClass('');
                 setViewMode('ALL');
                 setSearchParams({});
               }
@@ -500,8 +541,69 @@ export const StudentListPage: React.FC = () => {
 
       {/* View 1: Class Grid First */}
       {showingClassPicker ? (
-        <ElevatedCard
-          title="Classes — Select a Class to Manage Students"
+        <div className="space-y-6">
+          {isAdmin && pendingEnrollmentStudents.length > 0 && (
+            <ElevatedCard
+              title={`Pending Student Enrollment Details (${pendingEnrollmentStudents.length})`}
+              subtitle="Approved self-registered students awaiting Class, Section, Roll Number, Guardian, Address & Hostel/Transport setup"
+              action={
+                <PillButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedClass('');
+                    setViewMode('PENDING');
+                    setSearchParams({ filter: 'pending' });
+                  }}
+                >
+                  View Full List
+                </PillButton>
+              }
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-2">
+                {pendingEnrollmentStudents.map((stu) => {
+                  const missingFields = [
+                    !stu.gradeClass && 'Class',
+                    !stu.rollNo && 'Roll No',
+                    (!stu.parentName || stu.parentName === 'Not specified') && 'Guardian',
+                    !stu.address && 'Address',
+                    !stu.studentType && 'Day Scholar / Hostel',
+                  ].filter(Boolean) as string[];
+                  return (
+                    <div
+                      key={stu._id || stu.studentId}
+                      className="p-4 rounded-2xl border border-amber-200 bg-amber-50/50 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-black text-slate-900">{stu.name}</h3>
+                            <p className="text-xs font-mono font-bold text-emerald-700">{stu.studentId}</p>
+                          </div>
+                          <Badge variant="amber" size="sm">Needs Setup</Badge>
+                        </div>
+                        <p className="text-xs text-slate-600 truncate">{stu.email} {stu.phone ? `• ${stu.phone}` : ''}</p>
+                        <p className="text-[11px] font-semibold text-amber-800">
+                          Missing: {missingFields.join(', ')}
+                        </p>
+                      </div>
+                      <PillButton
+                        variant="green"
+                        size="sm"
+                        icon={<Edit3 className="w-3.5 h-3.5" />}
+                        onClick={() => navigate(`/students/${stu.studentId}?edit=true`)}
+                      >
+                        Complete Details
+                      </PillButton>
+                    </div>
+                  );
+                })}
+              </div>
+            </ElevatedCard>
+          )}
+
+          <ElevatedCard
+            title="Classes — Select a Class to Manage Students"
           subtitle="Click a class card to view its tabular list with Roll Number, Name, Section & row Edit"
           action={
             <div className="relative w-56">
@@ -567,6 +669,7 @@ export const StudentListPage: React.FC = () => {
             </div>
           )}
         </ElevatedCard>
+        </div>
       ) : (
         <>
           {/* Filter and Search Bar */}
@@ -643,17 +746,17 @@ export const StudentListPage: React.FC = () => {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500 uppercase font-bold bg-slate-50/70 text-[11px]">
-                      <th className="py-3 px-4 w-12 text-center">#</th>
-                      <th className="py-3 px-4">Roll Number</th>
-                      <th className="py-3 px-4">Name</th>
-                      <th className="py-3 px-4">Section</th>
-                      {viewMode === 'ALL' && <th className="py-3 px-4">Class</th>}
-                      <th className="py-3 px-4">Guardian</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+                    <tr className="border-b border-slate-200 text-slate-500 uppercase font-bold bg-slate-50/70 text-xs">
+                      <th className="py-3.5 px-4 w-12 text-center">#</th>
+                      <th className="py-3.5 px-4">Roll Number</th>
+                      <th className="py-3.5 px-4">Name</th>
+                      <th className="py-3.5 px-4">Section</th>
+                      {(viewMode === 'ALL' || viewMode === 'PENDING') && <th className="py-3.5 px-4">Class</th>}
+                      <th className="py-3.5 px-4">Guardian</th>
+                      <th className="py-3.5 px-4">Status</th>
+                      <th className="py-3.5 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -718,9 +821,9 @@ export const StudentListPage: React.FC = () => {
                             )}
                           </td>
 
-                          {viewMode === 'ALL' && (
-                            <td className="py-3 px-4 font-semibold text-slate-700">
-                              {stu.gradeClass || '—'}
+                          {(viewMode === 'ALL' || viewMode === 'PENDING') && (
+                            <td className="py-3.5 px-4 font-semibold text-slate-700">
+                              {stu.gradeClass || <span className="text-amber-600 font-bold">Not assigned</span>}
                             </td>
                           )}
 
@@ -782,9 +885,17 @@ export const StudentListPage: React.FC = () => {
                                     <>
                                       <button
                                         type="button"
+                                        onClick={() => navigate(`/students/${stu.studentId}?edit=true`)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#078653] hover:bg-[#D1FAE5] font-bold text-xs transition-all cursor-pointer"
+                                        title="Complete / Edit Full Enrollment Details (Class, Guardian, Address, Transport/Hostel)"
+                                      >
+                                        Complete Details
+                                      </button>
+                                      <button
+                                        type="button"
                                         onClick={() => handleStartRowEdit(stu)}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-bold transition-all cursor-pointer"
-                                        title="Edit Roll No, Name & Section"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-bold text-xs transition-all cursor-pointer"
+                                        title="Quick Edit Roll No, Name & Section"
                                       >
                                         <Edit3 className="w-3.5 h-3.5" /> Edit
                                       </button>

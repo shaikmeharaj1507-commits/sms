@@ -517,7 +517,7 @@ exports.updateStudentById = async (req, res, next) => {
 
     emitRealtimeEvent({
       event: 'student_updated',
-      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN', 'ACCOUNTANT'],
+      roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'TEACHER', 'WARDEN', 'ACCOUNTANT', 'STUDENT', 'PARENT'],
       emails: [student.email, student.parentEmail, oldEmail],
       data: { studentId: student._id, studentType: student.studentType },
     });

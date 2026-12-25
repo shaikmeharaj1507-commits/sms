@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { getAllowedGradesForRange } from '../../utils/gradeConfig';
 import { downloadReceiptPdf } from '../../utils/receiptPdf';
 import { fetchAvailableTransportOptions, type TransportOption } from '../../utils/transportOptions';
 
@@ -29,6 +31,8 @@ export const StudentProfilePage: React.FC = () => {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { institution } = useAuth();
+  const allowedGrades = getAllowedGradesForRange(institution?.gradeRange);
 
   const [activeTab, setActiveTab] = useState<'overview' | 'attendance' | 'academics' | 'fees'>('overview');
   const [student, setStudent] = useState<any>(null);
@@ -418,13 +422,22 @@ export const StudentProfilePage: React.FC = () => {
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Class / Grade</label>
-                <input
-                  type="text"
+                <select
                   required
                   value={editForm.gradeClass}
                   onChange={(e) => setEditForm({ ...editForm, gradeClass: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                />
+                >
+                  <option value="">-- Select Class --</option>
+                  {editForm.gradeClass && !allowedGrades.includes(editForm.gradeClass) && (
+                    <option value={editForm.gradeClass}>{editForm.gradeClass}</option>
+                  )}
+                  {allowedGrades.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>

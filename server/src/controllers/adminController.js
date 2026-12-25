@@ -685,6 +685,16 @@ exports.reviewUserAccount = async (req, res) => {
       data: { action: account.accountApprovalStatus, accountId: account._id, role: account.role },
     });
 
+    if (approved && account.role === 'STUDENT') {
+      emitRealtimeEvent({
+        event: 'student_updated',
+        roles: ['ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'STUDENT'],
+        institutionId,
+        emails: [account.email],
+        data: { created: true, selfRegisteredApproved: true },
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: `${account.name}'s ${account.role.replace('_', ' ').toLowerCase()} account ${approved ? 'approved' : 'rejected'}.`,
