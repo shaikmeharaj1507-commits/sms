@@ -127,17 +127,24 @@ export const AssessmentsPlusPage: React.FC = () => {
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await API.get('/assessments/report-cards');
-      const d = res.data || {};
       if (!isStaff) {
-        setAwaitingApproval(Boolean(d.awaitingApproval));
-        if (!d.awaitingApproval) {
-          const cardRes = await API.get('/assessments/report-card').catch(() => null);
-          setStudentOfficialView(cardRes?.data?.reportCard || null);
+        try {
+          const cardRes = await API.get('/assessments/report-card');
+          setAwaitingApproval(Boolean(cardRes.data?.awaitingApproval));
+          setStudentOfficialView(cardRes.data?.reportCard || null);
+        } catch (studentErr: any) {
+          if (studentErr?.response?.status === 403) {
+            setAwaitingApproval(true);
+            setStudentOfficialView(null);
+          } else {
+            throw studentErr;
+          }
         }
         return;
       }
 
+      const res = await API.get('/assessments/report-cards');
+      const d = res.data || {};
       const stuList: any[] = d.students || [];
       const cards: ReportCardRecord[] = d.reportCards || [];
       const cols: string[] = Array.isArray(d.subjectColumns) ? d.subjectColumns : [];

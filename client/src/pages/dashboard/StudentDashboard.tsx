@@ -9,12 +9,8 @@ import {
   FileText,
   Clock,
   Sparkles,
-  User,
   Phone,
-  MapPin,
-  Save,
   CheckCircle2,
-  Edit3,
   Loader2,
   BookOpen,
   Bell,
@@ -23,8 +19,7 @@ import {
   Eye,
   GraduationCap,
   Bus,
-  Home,
-  ShieldCheck
+  Home
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -32,7 +27,7 @@ import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const StudentDashboard: React.FC = () => {
-  const { user, updateUser } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [studentData, setStudentData] = useState<any>(null);
   const [timetablePeriods, setTimetablePeriods] = useState<any[]>([]);
@@ -49,24 +44,6 @@ export const StudentDashboard: React.FC = () => {
   const [transportRoutes, setTransportRoutes] = useState<any[]>([]);
   const [officialReportCard, setOfficialReportCard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [isEditing, setIsEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState('');
-  const [saveError, setSaveError] = useState('');
-
-  // Form fields for personal details
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    studentType: '',
-    parentName: '',
-    address: '',
-    busRoute: '',
-    busNumber: '',
-    busStop: '',
-    hostelBlock: '',
-    hostelRoom: '',
-  });
 
   const fetchStudentData = async () => {
     setLoading(true);
@@ -76,18 +53,6 @@ export const StudentDashboard: React.FC = () => {
       setStudentData(s);
       if (s) {
         const type = s.studentType || '';
-        setFormData({
-          name: s.name || user?.name || '',
-          phone: s.phone || user?.phone || '',
-          studentType: type,
-          parentName: s.parentName === 'Not specified' ? '' : s.parentName || '',
-          address: s.address || '',
-          busRoute: s.busRoute || '',
-          busNumber: s.busNumber || '',
-          busStop: s.busStop || s.address || '',
-          hostelBlock: s.hostelBlock || '',
-          hostelRoom: s.hostelRoom || '',
-        });
         if (type) localStorage.setItem('eduos_student_type', type);
         else localStorage.removeItem('eduos_student_type');
       }
@@ -215,55 +180,6 @@ export const StudentDashboard: React.FC = () => {
     }
   );
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setSaveSuccess('');
-    setSaveError('');
-
-    try {
-      const res = await API.put('/students/me', {
-        name: formData.name,
-        phone: formData.phone,
-        parentName: formData.parentName,
-        address: formData.address,
-      });
-      const updatedStudent = res.data.student;
-      if (updatedStudent) {
-        setStudentData(updatedStudent);
-        updateUser({ name: updatedStudent.name, phone: updatedStudent.phone });
-        setFormData((prev) => ({
-          ...prev,
-          name: updatedStudent.name,
-          phone: updatedStudent.phone || '',
-          studentType: updatedStudent.studentType || '',
-          parentName: updatedStudent.parentName === 'Not specified' ? '' : updatedStudent.parentName || '',
-          address: updatedStudent.address || '',
-          busRoute: updatedStudent.busRoute || '',
-          busNumber: updatedStudent.busNumber || '',
-          busStop: updatedStudent.busStop || '',
-          hostelBlock: updatedStudent.hostelBlock || '',
-          hostelRoom: updatedStudent.hostelRoom || '',
-        }));
-        localStorage.setItem('eduos_student_profile', JSON.stringify(updatedStudent));
-        window.dispatchEvent(
-          new CustomEvent('eduos_student_type_changed', { detail: { studentType: updatedStudent.studentType } })
-        );
-        window.dispatchEvent(
-          new CustomEvent('eduos_student_profile_updated', { detail: { student: updatedStudent } })
-        );
-      }
-
-      setSaveSuccess('Student profile saved successfully!');
-      setIsEditing(false);
-      setTimeout(() => setSaveSuccess(''), 4000);
-    } catch (err: any) {
-      setSaveError(err.response?.data?.message || 'Failed to save student profile.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const toggleAssignmentSubmission = async (id: string) => {
     try {
       await API.post(`/assignments/${id}/submit`, {
@@ -294,7 +210,6 @@ export const StudentDashboard: React.FC = () => {
       (studentData?.busRoute && r.routeName === studentData.busRoute) ||
       (studentData?.busNumber && r.busNumber === studentData.busNumber)
   );
-  const uniqueHostelBlocks = Array.from(new Set(hostelRooms.map((r: any) => r.blockName).filter(Boolean)));
 
   // Filter timetable strictly to student's class and section
   const studentTimetable = timetablePeriods.filter(
@@ -332,287 +247,19 @@ export const StudentDashboard: React.FC = () => {
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
             <Award className="w-4 h-4 text-emerald-600" /> Status: {studentData?.status || 'Active'}
           </span>
-          <PillButton
-            variant={isEditing ? 'outline' : 'green'}
-            size="sm"
-            icon={isEditing ? undefined : <Edit3 className="w-3.5 h-3.5" />}
-            onClick={() => setIsEditing(!isEditing)}
-          >
-            {isEditing ? 'Cancel Editing' : 'Edit Profile'}
-          </PillButton>
         </div>
       </div>
 
-      {saveSuccess && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{saveSuccess}</span>
-        </div>
-      )}
-
-      {saveError && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
-          {saveError}
-        </div>
-      )}
-
-      {/* Editable or Display Profile Card */}
+      {/* Read-only Student Profile Card */}
       <ElevatedCard
         title="Student Profile & Enrollment Record"
         subtitle="Your verified institutional enrollment and guardian details"
-        action={
-          !isEditing && (
-            <PillButton
-              variant="ghost"
-              size="sm"
-              icon={<Edit3 className="w-3.5 h-3.5" />}
-              onClick={() => setIsEditing(true)}
-            >
-              Update Information
-            </PillButton>
-          )
-        }
       >
         {loading ? (
           <div className="py-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
             <span>Loading profile...</span>
           </div>
-        ) : isEditing ? (
-          <form onSubmit={handleSaveProfile} className="space-y-4 pt-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Full Student Name</label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
-                </div>
-              </div>
-
-              <div className="md:col-span-2 lg:col-span-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
-                <div className="flex items-start gap-3">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                  <div>
-                    <p className="text-xs font-black text-slate-900">Enrollment details are managed by your institution</p>
-                    <p className="mt-1 text-[11px] text-slate-600">
-                      Student ID, roll number, class, section, and residential type stay tied to your official record. Contact the school office to correct them.
-                    </p>
-                    <p className="mt-2 text-[11px] font-bold text-emerald-900">
-                      ID: {studentData?.studentId || 'Pending'} · Roll: {studentData?.rollNo || 'Pending'} · Class: {studentData?.gradeClass || 'Not assigned'}{studentData?.section ? ` / ${studentData.section}` : ''} · {studentData?.studentType || 'Residential type not recorded'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Parent / Guardian Name</label>
-                <input
-                  type="text"
-                  placeholder="Guardian's full name"
-                  value={formData.parentName}
-                  onChange={(e) => setFormData({ ...formData, parentName: e.target.value })}
-                  className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Phone Number</label>
-                <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="tel"
-                    placeholder="+91 ..."
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
-                </div>
-              </div>
-
-              <div className="md:col-span-2 lg:col-span-3">
-                <label className="block text-xs font-bold text-slate-700 mb-1">Residential Address</label>
-                <div className="relative">
-                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="City, State, Country"
-                    value={formData.address}
-                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Residential category is managed from the official enrollment record. */}
-              <div className="md:col-span-2 lg:col-span-3 p-4 bg-slate-50/90 rounded-2xl border border-slate-200 space-y-3">
-                <div>
-                  <label className="block text-xs font-black text-slate-900">
-                    Residential type
-                  </label>
-                  <p className="text-[11px] text-slate-500">
-                    This is read from your official enrollment. If it is missing or incorrect, contact your institution so your transport or hostel access is set up correctly.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    disabled
-                    className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
-                      formData.studentType === 'Day Scholar'
-                        ? 'bg-amber-50/90 border-amber-300 ring-2 ring-amber-400 shadow-xs'
-                        : 'bg-white border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 ${
-                        formData.studentType === 'Day Scholar'
-                          ? 'bg-amber-600 text-white'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      <Bus className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-black text-slate-900">Day Scholar</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Commuting from home via Institutional Transport. Enables the Bus Transport module.
-                      </p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled
-                    className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
-                      formData.studentType === 'Hostel'
-                        ? 'bg-purple-50/90 border-purple-300 ring-2 ring-purple-400 shadow-xs'
-                        : 'bg-white border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 ${
-                        formData.studentType === 'Hostel'
-                          ? 'bg-purple-600 text-white'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      <Home className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-black text-slate-900">Hostel Resident</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Living on campus in student residency hostels. Enables the Hostel Residency module.
-                      </p>
-                    </div>
-                  </button>
-                </div>
-
-                {formData.studentType === 'Day Scholar' ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200/60">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Allocated Bus Route
-                      </label>
-                      <select
-                        disabled
-                        value={formData.busRoute}
-                        onChange={(e) => {
-                          const routeName = e.target.value;
-                          const matched = transportRoutes.find((r: any) => r.routeName === routeName);
-                          setFormData({
-                            ...formData,
-                            busRoute: routeName,
-                            busNumber: matched?.busNumber || formData.busNumber,
-                          });
-                        }}
-                        className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                      >
-                        <option value="">-- Select Transport Route --</option>
-                        {transportRoutes.map((r: any) => (
-                          <option key={r._id} value={r.routeName}>
-                            {r.routeName} {r.busNumber ? `(${r.busNumber})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Pickup Point / Landmark Near Address
-                      </label>
-                      <input
-                        disabled
-                        type="text"
-                        placeholder="e.g. Near Metro Station / Main Market"
-                        value={formData.busStop}
-                        onChange={(e) => setFormData({ ...formData, busStop: e.target.value })}
-                        className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                      />
-                    </div>
-                  </div>
-                ) : formData.studentType === 'Hostel' ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200/60">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Hostel Residency Block
-                      </label>
-                      <select
-                        disabled
-                        value={formData.hostelBlock}
-                        onChange={(e) => setFormData({ ...formData, hostelBlock: e.target.value })}
-                        className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                      >
-                        <option value="">-- Select Hostel Block --</option>
-                        {uniqueHostelBlocks.map((block: string) => (
-                          <option key={block} value={block}>
-                            {block}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Allocated Room Number
-                      </label>
-                      <input
-                        disabled
-                        type="text"
-                        placeholder="e.g. Room 204"
-                        value={formData.hostelRoom}
-                        onChange={(e) => setFormData({ ...formData, hostelRoom: e.target.value })}
-                        className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
-                    Residential type is not recorded yet. Transport and hostel information will appear after your institution updates your enrollment.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
-              <PillButton type="button" variant="outline" size="sm" onClick={() => setIsEditing(false)}>
-                Cancel
-              </PillButton>
-              <PillButton
-                type="submit"
-                variant="green"
-                size="sm"
-                disabled={saving}
-                icon={<Save className="w-4 h-4" />}
-              >
-                {saving ? 'Saving...' : 'Save Profile'}
-              </PillButton>
-            </div>
-          </form>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 pt-2 text-xs">
             <div className="p-3 bg-slate-50 rounded-xl">

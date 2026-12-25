@@ -12,14 +12,13 @@ import {
   Save,
   CheckCircle2,
   Building2,
-  Sparkles,
-  BookOpen,
-  MapPin
+  Sparkles
 } from 'lucide-react';
 import API from '../../services/api';
 
 export const ProfilePage: React.FC = () => {
   const { user, updateUser } = useAuth();
+  const isStudent = user?.role === 'STUDENT';
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -72,26 +71,13 @@ export const ProfilePage: React.FC = () => {
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isStudent) return;
     setSavingProfile(true);
     setProfileSuccess('');
     setProfileError('');
 
     try {
-      if (user?.role === 'STUDENT') {
-        // Save to students collection
-        const res = await API.put('/students/me', {
-          name,
-          phone,
-          gradeClass,
-          section,
-          rollNo,
-          parentName,
-          address,
-        });
-        setStudentId(res.data.student?.studentId || studentId);
-      } else {
-        await API.put('/auth/profile', { name, phone });
-      }
+      await API.put('/auth/profile', { name, phone });
 
       setProfileSuccess('Profile details saved successfully!');
       updateUser({ name, phone });
@@ -138,9 +124,11 @@ export const ProfilePage: React.FC = () => {
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Account & Profile Settings</h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
-            Manage your personal identity, academic records, and security credentials
+          <h1 className="text-2xl sm:text-[26px] font-black text-[#292D32] tracking-tight">Account & Profile Settings</h1>
+          <p className="text-sm font-semibold text-slate-500 mt-1">
+            {isStudent
+              ? 'View your verified personal identity, institutional records, and security credentials'
+              : 'Manage your personal identity, academic records, and security credentials'}
           </p>
         </div>
 
@@ -200,142 +188,120 @@ export const ProfilePage: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Personal & Academic Details</h3>
-                <p className="text-xs text-slate-500">Update your information saved directly in your account</p>
+                <p className="text-xs text-slate-500">
+                  {isStudent
+                    ? 'Verified institutional record (read-only for students; managed by school administration)'
+                    : 'Update your information saved directly in your account'}
+                </p>
               </div>
             </div>
 
-            {profileSuccess && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> {profileSuccess}
-              </div>
-            )}
-            {profileError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
-                {profileError}
-              </div>
-            )}
-
-            <form onSubmit={handleUpdateProfile} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Full Name</label>
-                  <div className="relative">
-                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                      className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                    />
-                  </div>
+            {isStudent ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Full Name</span>
+                  <span className="font-bold text-slate-900 mt-0.5 block">{name || user?.name || 'N/A'}</span>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Phone Number</label>
-                  <div className="relative">
-                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                      type="text"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 ..."
-                      className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                    />
-                  </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Phone Number</span>
+                  <span className="font-semibold text-slate-800 mt-0.5 block">{phone || 'Not added'}</span>
                 </div>
-
-                {user?.role === 'STUDENT' && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Class / Grade</label>
-                      <div className="relative">
-                        <BookOpen className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                          type="text"
-                          value={gradeClass}
-                          onChange={(e) => setGradeClass(e.target.value)}
-                          placeholder="e.g. Grade 10"
-                          className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Section</label>
-                      <input
-                        type="text"
-                        value={section}
-                        onChange={(e) => setSection(e.target.value)}
-                        placeholder="Section A, B..."
-                        className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Roll Number</label>
-                      <input
-                        type="text"
-                        value={rollNo}
-                        onChange={(e) => setRollNo(e.target.value)}
-                        placeholder="e.g. 1041"
-                        className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Parent / Guardian Name</label>
-                      <input
-                        type="text"
-                        value={parentName}
-                        onChange={(e) => setParentName(e.target.value)}
-                        placeholder="Guardian Name"
-                        className="w-full px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                      />
-                    </div>
-
-                    <div className="md:col-span-2">
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Residential Address</label>
-                      <div className="relative">
-                        <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                          type="text"
-                          value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                          placeholder="Address..."
-                          className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
-                        />
-                      </div>
-                    </div>
-                  </>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Class / Grade</span>
+                  <span className="font-bold text-slate-900 mt-0.5 block">{gradeClass || 'Not assigned'}</span>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Section</span>
+                  <span className="font-bold text-slate-900 mt-0.5 block">{section || 'Not assigned'}</span>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Roll Number</span>
+                  <span className="font-bold text-slate-900 mt-0.5 block">{rollNo || 'N/A'}</span>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Parent / Guardian Name</span>
+                  <span className="font-semibold text-slate-800 mt-0.5 block">{parentName || 'Not added'}</span>
+                </div>
+                <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Residential Address</span>
+                  <span className="font-semibold text-slate-800 mt-0.5 block">{address || 'Not added'}</span>
+                </div>
+                <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Email Address</span>
+                  <span className="font-semibold text-slate-800 mt-0.5 block">{user?.email || 'N/A'}</span>
+                </div>
+              </div>
+            ) : (
+              <>
+                {profileSuccess && (
+                  <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> {profileSuccess}
+                  </div>
                 )}
-              </div>
+                {profileError && (
+                  <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                    {profileError}
+                  </div>
+                )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Email Address (Read Only)</label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="email"
-                    value={user?.email || ''}
-                    disabled
-                    className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed"
-                  />
-                </div>
-              </div>
+                <form onSubmit={handleUpdateProfile} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Full Name</label>
+                      <div className="relative">
+                        <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <input
+                          type="text"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          required
+                          className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                        />
+                      </div>
+                    </div>
 
-              <div className="flex justify-end pt-2">
-                <PillButton
-                  type="submit"
-                  variant="green"
-                  size="sm"
-                  disabled={savingProfile}
-                  icon={<Save className="w-4 h-4" />}
-                >
-                  {savingProfile ? 'Saving Changes...' : 'Save Profile Details'}
-                </PillButton>
-              </div>
-            </form>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Phone Number</label>
+                      <div className="relative">
+                        <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <input
+                          type="text"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="+91 ..."
+                          className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">Email Address (Read Only)</label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <input
+                        type="email"
+                        value={user?.email || ''}
+                        disabled
+                        className="w-full pl-10 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <PillButton
+                      type="submit"
+                      variant="green"
+                      size="sm"
+                      disabled={savingProfile}
+                      icon={<Save className="w-4 h-4" />}
+                    >
+                      {savingProfile ? 'Saving Changes...' : 'Save Profile Details'}
+                    </PillButton>
+                  </div>
+                </form>
+              </>
+            )}
           </ElevatedCard>
 
           {/* Security & Password */}

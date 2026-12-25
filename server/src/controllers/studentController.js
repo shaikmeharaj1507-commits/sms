@@ -378,76 +378,14 @@ exports.getMyProfile = async (req, res, next) => {
   }
 };
 
-// Update the authenticated student's profile directly
+// Student profile details are read-only for students and managed by institution administration
 exports.updateMyProfile = async (req, res, next) => {
   try {
     if (!checkDbConnection(res)) return;
 
-    if (req.user?.role !== 'STUDENT') {
-      return res.status(403).json({ success: false, message: 'Only the student may edit personal profile details.' });
-    }
-
-    const { student: resolved } = await resolveStudentForUser(req.user);
-
-    const userEmail = (resolved?.email || req.user?.email || '').toLowerCase().trim();
-    const { name, phone, parentName, address } = req.body;
-
-    let student = resolved;
-    if (!student && req.user?.role === 'STUDENT') {
-      const quota = await checkStudentQuota(req.tenantId || req.user.institutionId);
-      if (!quota.allowed) {
-        return res.status(403).json({
-          success: false,
-          code: 'STUDENT_LIMIT_REACHED',
-          quota,
-          message: `Student capacity reached (${quota.currentStudents}/${quota.studentLimit}). Contact your institution admin to request a limit extension.`,
-        });
-      }
-      const count = await Student.countDocuments();
-      const uniqueSuffix = Date.now().toString().slice(-4);
-      student = await Student.create({
-        studentId: `STU-${1001 + count}-${uniqueSuffix}`,
-        name: name || req.user.name,
-        email: userEmail,
-        phone: phone || req.user.phone || '',
-        gradeClass: '',
-        section: '',
-        rollNo: '',
-        parentName: parentName || '',
-        address: address || '',
-        studentType: '',
-        busRoute: '',
-        busNumber: '',
-        busStop: '',
-        hostelBlock: '',
-        hostelRoom: '',
-        attendancePercent: null,
-        status: 'Active',
-        institutionId: req.user.institutionId,
-      });
-    } else if (student) {
-      if (name) student.name = name;
-      if (phone !== undefined) student.phone = phone;
-      if (parentName !== undefined) student.parentName = parentName;
-      if (address !== undefined) student.address = address;
-
-      await student.save();
-    }
-
-    if (student && (name || phone)) {
-      await User.updateMany(
-        { email: { $regex: new RegExp(`^${escapeRegex(student.email)}$`, 'i') } },
-        {
-          ...(name ? { name } : {}),
-          ...(phone ? { phone } : {}),
-        }
-      ).catch(() => {});
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Student profile successfully saved!',
-      student,
+    return res.status(403).json({
+      success: false,
+      message: 'Student information is managed by your Institution Administration and cannot be edited directly.',
     });
   } catch (error) {
     next(error);

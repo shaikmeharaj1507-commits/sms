@@ -275,8 +275,19 @@ exports.getReportCardData = async (req, res, next) => {
 
     if (role === 'STUDENT' || role === 'PARENT') {
       const { student, awaitingApproval } = await resolveStudentForUser(req.user);
-      if (!student || (role === 'PARENT' && awaitingApproval)) {
-        return res.status(403).json({ success: false, message: 'Approved student link required to generate Report Card.' });
+      if (role === 'PARENT' && awaitingApproval) {
+        return res.status(200).json({
+          success: true,
+          awaitingApproval: true,
+          reportCard: null,
+        });
+      }
+      if (!student) {
+        return res.status(200).json({
+          success: true,
+          awaitingApproval: false,
+          reportCard: null,
+        });
       }
       targetStudent = student;
     } else {
