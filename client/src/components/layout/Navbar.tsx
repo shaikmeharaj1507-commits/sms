@@ -506,7 +506,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
       <div className="flex items-center gap-4 shrink-0">
         {/* Platform Edition Badge */}
         <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-          <img src="/logo.png" alt="Edu Sync AI" className="w-4 h-4 rounded-md object-cover" />
+          <img src="/logo.png?v=2" alt="Edu Sync AI" className="w-4 h-4 rounded-md object-contain bg-white" />
           <span>Edu Sync AI</span>
         </span>
 

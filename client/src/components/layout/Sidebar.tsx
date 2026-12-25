@@ -554,9 +554,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ role = 'INSTITUTION_ADMIN' }) 
         {/* Brand Header */}
         <div className="h-16 px-6 flex items-center gap-3 border-b border-slate-100">
           <img
-            src="/logo.png"
+            src="/logo.png?v=2"
             alt="Edu Sync AI Logo"
-            className="w-9 h-9 rounded-2xl object-cover shadow-md shadow-emerald-500/20 border border-slate-200/70 shrink-0"
+            className="w-9 h-9 rounded-2xl object-contain bg-white p-0.5 shadow-md shadow-emerald-500/20 border border-slate-200/70 shrink-0"
           />
           <div>
             <h1 className="text-base font-black text-slate-900 tracking-tight leading-none">Edu Sync AI</h1>

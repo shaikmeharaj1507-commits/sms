@@ -44,9 +44,9 @@ export const ForgotPasswordPage: React.FC = () => {
       <div className="w-full max-w-md relative z-10">
         <div className="text-center mb-8">
           <img
-            src="/logo.png"
+            src="/logo.png?v=2"
             alt="Edu Sync AI Logo"
-            className="w-16 h-16 rounded-3xl object-cover shadow-xl shadow-emerald-600/20 mx-auto mb-4 border border-white"
+            className="w-16 h-16 rounded-3xl object-contain bg-white p-1 shadow-xl shadow-emerald-600/20 mx-auto mb-4 border border-white"
           />
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Edu Sync AI</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">School &amp; College Management System</p>
