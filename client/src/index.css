@@ -322,6 +322,35 @@
   }
 }
 
+@keyframes dashboardOrbA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.06);
+  }
+}
+
+@keyframes dashboardOrbB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-22px, 16px, 0) scale(1.05);
+  }
+}
+
+@keyframes dashboardFadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @keyframes ctaShineSweep {
   0% {
     transform: translateX(-140%) skewX(-20deg);
@@ -430,6 +459,20 @@
   will-change: transform;
 }
 
+.dashboard-orb-a {
+  animation: dashboardOrbA 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.dashboard-orb-b {
+  animation: dashboardOrbB 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.dashboard-fade-up {
+  animation: dashboardFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .cta-shine {
   position: relative;
   overflow: hidden;
@@ -461,6 +504,9 @@
   .hero-dot-pulse,
   .campus-ken-burns,
   .hero-orb-float,
+  .dashboard-orb-a,
+  .dashboard-orb-b,
+  .dashboard-fade-up,
   .kpi-animated-border,
   .kpi-icon-float,
   .page-header-reveal,

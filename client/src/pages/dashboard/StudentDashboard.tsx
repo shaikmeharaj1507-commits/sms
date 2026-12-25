@@ -697,6 +697,7 @@ export const StudentDashboard: React.FC = () => {
         <StatCard
           title="Enrolled Class & Section"
           value={`${studentClass}${studentSection ? ` - ${studentSection}` : ''}`}
+          delayIndex={0}
           icon={<GraduationCap className="w-6 h-6" />}
           badgeText={`Roll No: ${rollNo}`}
           colorScheme="green"
@@ -704,6 +705,7 @@ export const StudentDashboard: React.FC = () => {
         <StatCard
           title="Coursework Assignments"
           value={`${assignments.length} Active`}
+          delayIndex={1}
           icon={<FileText className="w-6 h-6" />}
           badgeText="Class Coursework"
           colorScheme="amber"
@@ -711,6 +713,7 @@ export const StudentDashboard: React.FC = () => {
         <StatCard
           title="Weekly Lecture Slots"
           value={`${studentTimetable.length} Periods`}
+          delayIndex={2}
           icon={<Calendar className="w-6 h-6" />}
           badgeText="Class Schedule"
           colorScheme="blue"
@@ -718,6 +721,7 @@ export const StudentDashboard: React.FC = () => {
         <StatCard
           title="Faculty Notices"
           value={`${notices.length} Circulars`}
+          delayIndex={3}
           icon={<Bell className="w-6 h-6" />}
           badgeText="School Board"
           colorScheme="indigo"

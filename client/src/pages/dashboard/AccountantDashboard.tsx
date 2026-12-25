@@ -170,28 +170,32 @@ export const AccountantDashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
           title="Total Fee Collected"
-          value={`₹${(stats.totalCollected || 0).toLocaleString()}`}
+          value={loading ? '...' : `₹${(stats.totalCollected || 0).toLocaleString()}`}
+          delayIndex={0}
           icon={<IndianRupee className="w-6 h-6" />}
           colorScheme="green"
           badgeText={`${stats.collectionEfficiency || 0}% Recovery`}
         />
         <StatCard
           title="Outstanding Due Fees"
-          value={`₹${(stats.totalDues || 0).toLocaleString()}`}
+          value={loading ? '...' : `₹${(stats.totalDues || 0).toLocaleString()}`}
+          delayIndex={1}
           icon={<AlertCircle className="w-6 h-6" />}
           colorScheme="amber"
           badgeText={`${stats.defaultersCount || 0} Students Due`}
         />
         <StatCard
           title="Campus Expenses"
-          value={`₹${(stats.totalExpenses || 0).toLocaleString()}`}
+          value={loading ? '...' : `₹${(stats.totalExpenses || 0).toLocaleString()}`}
+          delayIndex={2}
           icon={<Wallet className="w-6 h-6" />}
           colorScheme="amber"
           badgeText="Verified Vouchers"
         />
         <StatCard
           title="Net Cash Position"
-          value={`₹${(stats.netBalance || 0).toLocaleString()}`}
+          value={loading ? '...' : `₹${(stats.netBalance || 0).toLocaleString()}`}
+          delayIndex={3}
           icon={<TrendingUp className="w-6 h-6" />}
           colorScheme={stats.netBalance >= 0 ? 'indigo' : 'amber'}
           badgeText="Treasury Surplus"

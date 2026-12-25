@@ -603,6 +603,7 @@ export const ParentDashboard: React.FC = () => {
         <StatCard
           title="Child Attendance"
           value={attendancePercent !== null ? `${attendancePercent}%` : 'Not Marked'}
+          delayIndex={0}
           icon={<CheckSquare className="w-6 h-6" />}
           badgeText={attendancePercent === null ? 'Awaiting Faculty' : attendancePercent >= 75 ? 'Good Standing' : 'Needs Attention'}
           colorScheme="green"
@@ -610,6 +611,7 @@ export const ParentDashboard: React.FC = () => {
         <StatCard
           title="Enrolled Class & Section"
           value={gradeDisplay}
+          delayIndex={1}
           icon={<GraduationCap className="w-6 h-6" />}
           badgeText={`Roll No: ${rollNo}`}
           colorScheme="blue"
@@ -617,6 +619,7 @@ export const ParentDashboard: React.FC = () => {
         <StatCard
           title="Coursework Assignments"
           value={`${assignments.length} Active`}
+          delayIndex={2}
           icon={<FileText className="w-6 h-6" />}
           badgeText="Class Homework"
           colorScheme="amber"
@@ -624,6 +627,7 @@ export const ParentDashboard: React.FC = () => {
         <StatCard
           title="Faculty Notices & Circulars"
           value={`${notices.length} Circulars`}
+          delayIndex={3}
           icon={<Bell className="w-6 h-6" />}
           badgeText="School Board"
           colorScheme="indigo"
@@ -631,38 +635,59 @@ export const ParentDashboard: React.FC = () => {
       </div>
 
       {/* Live Fees & Payment Status Card (INR) */}
-      <ElevatedCard hoverable={false} className="p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-              <IndianRupee className="w-5 h-5" />
+      <ElevatedCard hoverable={false} className="p-5 dashboard-fade-up">
+        <div className="space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#D1FAE5]/75 text-[#078653] border border-[#078653]/15 flex items-center justify-center shrink-0">
+                <IndianRupee className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-[#292D32]">Fees &amp; Payment Standing</h3>
+                <p className="text-xs text-[#64748B] tabular-nums">
+                  Total Assessed: <strong>₹{feeSummary.totalAssessed.toLocaleString('en-IN')}</strong> • Paid:{' '}
+                  <strong className="text-[#078653]">₹{feeSummary.totalPaid.toLocaleString('en-IN')}</strong> • Pending Due:{' '}
+                  <strong className={feeSummary.totalPending > 0 ? 'text-amber-700' : 'text-[#078653]'}>
+                    ₹{feeSummary.totalPending.toLocaleString('en-IN')}
+                  </strong>
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-black text-slate-900">Fees &amp; Payment Standing</h3>
-              <p className="text-xs text-slate-500">
-                Total Assessed: <strong>₹{feeSummary.totalAssessed.toLocaleString('en-IN')}</strong> • Paid:{' '}
-                <strong className="text-emerald-700">₹{feeSummary.totalPaid.toLocaleString('en-IN')}</strong> • Pending Due:{' '}
-                <strong className={feeSummary.totalPending > 0 ? 'text-amber-700' : 'text-emerald-700'}>
-                  ₹{feeSummary.totalPending.toLocaleString('en-IN')}
-                </strong>
-              </p>
+
+            <div className="flex items-center gap-3">
+              <Badge variant={feeSummary.totalPending === 0 && feeSummary.totalAssessed > 0 ? 'green' : feeSummary.totalPending > 0 ? 'amber' : 'neutral'}>
+                {feeSummary.status === 'PAID'
+                  ? 'Fees Paid'
+                  : feeSummary.status === 'PARTIALLY_PAID'
+                  ? 'Partially Paid'
+                  : feeSummary.status === 'UNPAID'
+                  ? 'Payment Pending'
+                  : 'No Invoice'}
+              </Badge>
+              <PillButton variant="outline" size="sm" onClick={() => navigate('/finance/invoices')}>
+                View Fee Ledger &amp; Receipts →
+              </PillButton>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Badge variant={feeSummary.totalPending === 0 && feeSummary.totalAssessed > 0 ? 'green' : feeSummary.totalPending > 0 ? 'amber' : 'neutral'}>
-              {feeSummary.status === 'PAID'
-                ? 'Fees Paid'
-                : feeSummary.status === 'PARTIALLY_PAID'
-                ? 'Partially Paid'
-                : feeSummary.status === 'UNPAID'
-                ? 'Payment Pending'
-                : 'No Invoice'}
-            </Badge>
-            <PillButton variant="outline" size="sm" onClick={() => navigate('/finance/invoices')}>
-              View Fee Ledger &amp; Receipts →
-            </PillButton>
-          </div>
+          {feeSummary.totalAssessed > 0 && (
+            <div className="space-y-1.5 pt-2 border-t border-slate-100">
+              <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#078653] to-emerald-500 transition-all duration-1000 ease-out"
+                  style={{
+                    width: `${Math.min(100, Math.round((feeSummary.totalPaid / Math.max(1, feeSummary.totalAssessed)) * 100))}%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#64748B] tabular-nums">
+                <span>Fee Settlement Progress</span>
+                <span className="text-[#078653] font-bold">
+                  {Math.min(100, Math.round((feeSummary.totalPaid / Math.max(1, feeSummary.totalAssessed)) * 100))}% Paid
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       </ElevatedCard>
 

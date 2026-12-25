@@ -586,18 +586,21 @@ export const SuperAdminDashboard: React.FC = () => {
         <StatCard
           title="Active Institutions"
           value={loading ? '...' : `${activeCount} / ${institutions.length}`}
+          delayIndex={0}
           icon={<Building2 className="w-6 h-6" />}
           colorScheme="blue"
         />
         <StatCard
           title="Subscription Revenue"
           value={loading ? '...' : `₹${totalSubscriptionRevenue.toLocaleString('en-IN')}`}
+          delayIndex={1}
           icon={<IndianRupee className="w-6 h-6" />}
           colorScheme="green"
         />
         <StatCard
           title="Students / Faculty"
           value={loading ? '...' : `${studentCount} / ${teacherCount}`}
+          delayIndex={2}
           icon={<GraduationCap className="w-6 h-6" />}
           colorScheme="indigo"
         />
@@ -614,6 +617,7 @@ export const SuperAdminDashboard: React.FC = () => {
           <StatCard
             title="Open Alerts"
             value={loading ? '...' : `${criticalAlertsCount} Open`}
+            delayIndex={3}
             icon={<ShieldAlert className="w-6 h-6" />}
             badgeText={criticalAlertsCount > 0 ? 'Review Alerts' : 'Clear'}
             colorScheme="amber"

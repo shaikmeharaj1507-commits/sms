@@ -138,14 +138,16 @@ export const HostelDashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Hostel Residents"
-          value={data.stats.totalResidents || 0}
+          value={loading ? '...' : data.stats.totalResidents || 0}
+          delayIndex={0}
           icon={<Users className="w-6 h-6" />}
           colorScheme="indigo"
           badgeText="Active Students"
         />
         <StatCard
           title="Bed Occupancy"
-          value={`${data.stats.occupancyRate || 0}%`}
+          value={loading ? '...' : `${data.stats.occupancyRate || 0}%`}
+          delayIndex={1}
           change={`${data.stats.occupiedBeds || 0} / ${data.stats.totalBeds || 0} Beds`}
           icon={<BedDouble className="w-6 h-6" />}
           colorScheme="blue"
@@ -153,14 +155,16 @@ export const HostelDashboard: React.FC = () => {
         />
         <StatCard
           title="Available Vacancies"
-          value={`${data.stats.vacantBeds || 0} Beds`}
+          value={loading ? '...' : `${data.stats.vacantBeds || 0} Beds`}
+          delayIndex={2}
           icon={<Home className="w-6 h-6" />}
           colorScheme="green"
           badgeText="Ready to Allocate"
         />
         <StatCard
           title="Open Complaints"
-          value={`${data.stats.openComplaintsCount || 0} Tickets`}
+          value={loading ? '...' : `${data.stats.openComplaintsCount || 0} Tickets`}
+          delayIndex={3}
           icon={<AlertTriangle className="w-6 h-6" />}
           colorScheme="amber"
           badgeText="Action Required"

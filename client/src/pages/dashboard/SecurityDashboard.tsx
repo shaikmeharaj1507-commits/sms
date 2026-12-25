@@ -92,10 +92,10 @@ export const SecurityDashboard: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard title="Verified Exits Today" value={loading ? '...' : String(data.stats.verifiedExits)} icon={<LogOut className="w-5 h-5" />} badgeText="Today" colorScheme="green" />
-        <StatCard title="Verified Returns" value={loading ? '...' : String(data.stats.verifiedReturns)} icon={<LogIn className="w-5 h-5" />} badgeText="Today" colorScheme="blue" />
-        <StatCard title="Approved Passes Ready" value={loading ? '...' : String((data.stats.approvedLeavesReady || 0) + (data.stats.approvedOutpassesReady || 0))} icon={<ShieldCheck className="w-5 h-5" />} badgeText="Live Queue" colorScheme="indigo" />
-        <StatCard title="Active Gate Visitors" value={loading ? '...' : String(data.stats.activeVisitors)} icon={<Users className="w-5 h-5" />} badgeText={`${data.stats.deniedAttempts} Denied`} colorScheme="amber" />
+        <StatCard title="Verified Exits Today" value={loading ? '...' : String(data.stats.verifiedExits)} delayIndex={0} icon={<LogOut className="w-5 h-5" />} badgeText="Today" colorScheme="green" />
+        <StatCard title="Verified Returns" value={loading ? '...' : String(data.stats.verifiedReturns)} delayIndex={1} icon={<LogIn className="w-5 h-5" />} badgeText="Today" colorScheme="blue" />
+        <StatCard title="Approved Passes Ready" value={loading ? '...' : String((data.stats.approvedLeavesReady || 0) + (data.stats.approvedOutpassesReady || 0))} delayIndex={2} icon={<ShieldCheck className="w-5 h-5" />} badgeText="Live Queue" colorScheme="indigo" />
+        <StatCard title="Active Gate Visitors" value={loading ? '...' : String(data.stats.activeVisitors)} delayIndex={3} icon={<Users className="w-5 h-5" />} badgeText={`${data.stats.deniedAttempts} Denied`} colorScheme="amber" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

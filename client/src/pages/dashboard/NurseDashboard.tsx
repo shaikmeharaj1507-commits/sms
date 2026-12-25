@@ -1189,10 +1189,10 @@ export const NurseDashboard: React.FC = () => {
   const renderNurseOverview = () => (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard title="Resting in Infirmary" value={loading ? '...' : String(stats.restingCount)} icon={<Stethoscope className="w-5 h-5" />} badgeText="Active" colorScheme="blue" />
-        <StatCard title="Sent Home / Hospitalized" value={loading ? '...' : String(stats.pickupAlertsCount)} icon={<ShieldAlert className="w-5 h-5" />} badgeText="Attention" colorScheme="amber" />
-        <StatCard title="Today Clinic Incidents" value={loading ? '...' : String(stats.todayVisitsCount)} icon={<HeartPulse className="w-5 h-5" />} badgeText="Today" colorScheme="green" />
-        <StatCard title="Pending Parent Ack" value={loading ? '...' : String(stats.pendingAckCount)} icon={<ClipboardList className="w-5 h-5" />} badgeText="Live Queue" colorScheme="indigo" />
+        <StatCard title="Resting in Infirmary" value={loading ? '...' : String(stats.restingCount)} delayIndex={0} icon={<Stethoscope className="w-5 h-5" />} badgeText="Active" colorScheme="blue" />
+        <StatCard title="Sent Home / Hospitalized" value={loading ? '...' : String(stats.pickupAlertsCount)} delayIndex={1} icon={<ShieldAlert className="w-5 h-5" />} badgeText="Attention" colorScheme="amber" />
+        <StatCard title="Today Clinic Incidents" value={loading ? '...' : String(stats.todayVisitsCount)} delayIndex={2} icon={<HeartPulse className="w-5 h-5" />} badgeText="Today" colorScheme="green" />
+        <StatCard title="Pending Parent Ack" value={loading ? '...' : String(stats.pendingAckCount)} delayIndex={3} icon={<ClipboardList className="w-5 h-5" />} badgeText="Live Queue" colorScheme="indigo" />
       </div>
 
       <ElevatedCard

@@ -688,6 +688,7 @@ export const TransportManagerDashboard: React.FC = () => {
               <StatCard
                 title="Scheduled Bus Trips"
                 value={loading ? '...' : String(data.scheduledTripsCount ?? (data.scheduledTrips || []).length)}
+                delayIndex={0}
                 icon={<CalendarClock className="w-5 h-5" />}
                 badgeText="Location Synced"
                 colorScheme="indigo"
@@ -697,6 +698,7 @@ export const TransportManagerDashboard: React.FC = () => {
               <StatCard
                 title="Fleet Buses"
                 value={loading ? '...' : String(data.totalVehiclesCount)}
+                delayIndex={1}
                 icon={<Bus className="w-5 h-5" />}
                 badgeText={`${data.maintenanceCount || 0} In Service`}
                 colorScheme="blue"
@@ -706,6 +708,7 @@ export const TransportManagerDashboard: React.FC = () => {
               <StatCard
                 title="Active Routes"
                 value={loading ? '...' : String(data.activeRoutesCount)}
+                delayIndex={2}
                 icon={<MapPin className="w-5 h-5" />}
                 badgeText={`${data.allocatedStudentsCount || 0} Riders`}
                 colorScheme="green"
@@ -715,6 +718,7 @@ export const TransportManagerDashboard: React.FC = () => {
               <StatCard
                 title="Fuel & Maint. Cost"
                 value={loading ? '...' : `₹${Number(data.totalFleetExpense || 0).toLocaleString('en-IN')}`}
+                delayIndex={3}
                 icon={<Wrench className="w-5 h-5" />}
                 badgeText={`Fuel ₹${Number(data.totalFuelCost || 0).toLocaleString('en-IN')}`}
                 colorScheme="amber"

@@ -121,10 +121,10 @@ export const ExamControllerDashboard: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard title="Exam Slots" value={loading ? '...' : String(data.stats.totalSlots)} icon={<Calendar className="w-5 h-5" />} badgeText={`${data.stats.publishedSlots} Live`} colorScheme="green" />
-        <StatCard title="Marksheets Recorded" value={loading ? '...' : String(data.stats.resultsRecorded)} icon={<FileSearch className="w-5 h-5" />} badgeText={`Avg ${data.stats.avgPercentage}%`} colorScheme="blue" />
-        <StatCard title="Overall Pass Rate" value={loading ? '...' : `${data.stats.passRate || 0}%`} icon={<ClipboardCheck className="w-5 h-5" />} badgeText="Exam Results" colorScheme="indigo" />
-        <StatCard title="Enrolled Examinees" value={loading ? '...' : String(data.stats.totalStudents)} icon={<Users className="w-5 h-5" />} badgeText="Active" colorScheme="amber" />
+        <StatCard title="Exam Slots" value={loading ? '...' : String(data.stats.totalSlots)} delayIndex={0} icon={<Calendar className="w-5 h-5" />} badgeText={`${data.stats.publishedSlots} Live`} colorScheme="green" />
+        <StatCard title="Marksheets Recorded" value={loading ? '...' : String(data.stats.resultsRecorded)} delayIndex={1} icon={<FileSearch className="w-5 h-5" />} badgeText={`Avg ${data.stats.avgPercentage}%`} colorScheme="blue" />
+        <StatCard title="Overall Pass Rate" value={loading ? '...' : `${data.stats.passRate || 0}%`} delayIndex={2} icon={<ClipboardCheck className="w-5 h-5" />} badgeText="Exam Results" colorScheme="indigo" />
+        <StatCard title="Enrolled Examinees" value={loading ? '...' : String(data.stats.totalStudents)} delayIndex={3} icon={<Users className="w-5 h-5" />} badgeText="Active" colorScheme="amber" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

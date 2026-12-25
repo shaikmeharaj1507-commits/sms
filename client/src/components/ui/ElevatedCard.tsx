@@ -18,7 +18,13 @@ export const ElevatedCard: React.FC<ElevatedCardProps> = ({
   hoverable = true,
 }) => {
   return (
-    <div className={`${hoverable ? 'card-3d' : 'bg-white rounded-2xl border border-[#E2E8F0] shadow-sm'} p-6 ${className}`}>
+    <div
+      className={`${
+        hoverable
+          ? 'card-3d'
+          : 'bg-white rounded-2xl border border-[#E2E8F0] shadow-sm transition-colors duration-200 hover:border-[#CBD5E1]'
+      } p-6 ${className}`}
+    >
       {(title || action) && (
         <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
           <div>

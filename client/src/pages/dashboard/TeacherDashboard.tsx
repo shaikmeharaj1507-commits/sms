@@ -144,6 +144,7 @@ export const TeacherDashboard: React.FC = () => {
         <StatCard
           title="Scheduled Lecture Slots"
           value={loading ? '...' : `${timetableSlots.length} Slots`}
+          delayIndex={0}
           icon={<BookOpen className="w-6 h-6" />}
           badgeText="Active"
           colorScheme="blue"
@@ -151,6 +152,7 @@ export const TeacherDashboard: React.FC = () => {
         <StatCard
           title="Enrolled Students"
           value={loading ? '...' : String(studentCount)}
+          delayIndex={1}
           icon={<FileText className="w-6 h-6" />}
           badgeText="Enrolled"
           colorScheme="amber"
@@ -158,6 +160,7 @@ export const TeacherDashboard: React.FC = () => {
         <StatCard
           title="Active Coursework"
           value={loading ? '...' : `${assignmentsCount} Active`}
+          delayIndex={2}
           icon={<Clock className="w-6 h-6" />}
           badgeText="Assigned"
           colorScheme="indigo"
@@ -165,6 +168,7 @@ export const TeacherDashboard: React.FC = () => {
         <StatCard
           title="Allocated Classes"
           value={loading ? '...' : `${allocationsCount} Classes`}
+          delayIndex={3}
           icon={<GraduationCap className="w-6 h-6" />}
           badgeText="Faculty"
           colorScheme="green"

@@ -22,13 +22,15 @@ import {
   Home,
   BookOpen,
 } from 'lucide-react';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 
 export const PrincipalDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const prefersReducedMotion = useReducedMotion();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [processingLeaveId, setProcessingLeaveId] = useState<string | null>(null);
@@ -232,24 +234,63 @@ export const PrincipalDashboard: React.FC = () => {
         <ElevatedCard
           title="Weekly Attendance Trend"
           subtitle="Institution-wide Monday–Saturday presence percentage (Live DB)"
+          action={
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#078653] bg-[#ECFDF5] border border-[#078653]/15 px-2.5 py-1 rounded-full tabular-nums">
+              Avg {Number(stats.attendanceAverage || 0).toFixed(1)}%
+            </span>
+          }
           className="lg:col-span-2"
         >
-          <div className="h-64 mt-3">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={weeklyAttendance}>
-                <defs>
-                  <linearGradient id="principalAttGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="day" stroke="#94A3B8" fontSize={12} />
-                <YAxis domain={[0, 100]} stroke="#94A3B8" fontSize={12} />
-                <Tooltip />
-                <Area type="monotone" dataKey="attendance" stroke="#10B981" strokeWidth={3} fillOpacity={1} fill="url(#principalAttGrad)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {!loading &&
+          !weeklyAttendance.some((d: any) => Number(d.attendance || 0) > 0) &&
+          Number(stats.attendanceAverage || 0) === 0 ? (
+            <div className="h-64 mt-3 rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC]/80 flex flex-col items-center justify-center text-center px-6">
+              <div className="w-11 h-11 rounded-2xl bg-[#D1FAE5]/70 text-[#078653] flex items-center justify-center mb-3">
+                <BarChart3 className="w-5 h-5" />
+              </div>
+              <p className="text-sm font-bold text-[#292D32]">No attendance records logged yet</p>
+              <p className="text-xs text-[#64748B] max-w-sm mt-1">
+                Daily attendance sessions marked by faculty will automatically populate this chart.
+              </p>
+            </div>
+          ) : (
+            <div className="h-64 mt-3">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={weeklyAttendance} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="principalAttGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#078653" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#078653" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#E2E8F0" />
+                  <XAxis dataKey="day" stroke="#64748B" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis domain={[0, 100]} stroke="#64748B" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#292D32',
+                      borderColor: '#334155',
+                      borderRadius: '0.75rem',
+                      color: '#FFFFFF',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="attendance"
+                    stroke="#078653"
+                    strokeWidth={2.75}
+                    fillOpacity={1}
+                    fill="url(#principalAttGrad)"
+                    isAnimationActive={!prefersReducedMotion}
+                    animationDuration={1100}
+                    animationEasing="ease-out"
+                    activeDot={{ r: 5, fill: '#078653', stroke: '#FFFFFF', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </ElevatedCard>
 
         {/* Principal Leave Approval Queue */}

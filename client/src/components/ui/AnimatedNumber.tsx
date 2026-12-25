@@ -28,6 +28,15 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   useEffect(() => {
     if (loading) return;
 
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setDisplayValue(target);
+      prevTargetRef.current = target;
+      return;
+    }
+
     const startValue = prevTargetRef.current;
     const endValue = target;
     const startTime = performance.now();

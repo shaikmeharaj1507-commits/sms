@@ -106,24 +106,28 @@ export const LibrarianDashboard: React.FC = () => {
         <StatCard
           title="Catalog Books"
           value={`${bookCount} Titles`}
+          delayIndex={0}
           icon={<Library className="w-6 h-6" />}
           colorScheme="blue"
         />
         <StatCard
           title="Registered Members"
           value={String(memberCount)}
+          delayIndex={1}
           icon={<BookOpen className="w-6 h-6" />}
           colorScheme="green"
         />
         <StatCard
           title="Currently on Loan"
           value={`${activeLoans.length} Books`}
+          delayIndex={2}
           icon={<CheckCircle2 className="w-6 h-6" />}
           colorScheme="indigo"
         />
         <StatCard
           title="Overdue Items"
           value={`${overdueCount} Books`}
+          delayIndex={3}
           icon={<AlertCircle className="w-6 h-6" />}
           colorScheme="amber"
         />

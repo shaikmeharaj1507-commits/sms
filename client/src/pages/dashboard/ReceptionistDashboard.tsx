@@ -269,16 +269,16 @@ export const ReceptionistDashboard: React.FC = () => {
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div onClick={() => goToSection('visitors')} className="cursor-pointer">
-              <StatCard title="On-Campus Visitors" value={loading ? '...' : String(data.stats.checkedInVisitors)} icon={<Users className="w-5 h-5" />} badgeText="Checked In" colorScheme="green" />
+              <StatCard title="On-Campus Visitors" value={loading ? '...' : String(data.stats.checkedInVisitors)} delayIndex={0} icon={<Users className="w-5 h-5" />} badgeText="Checked In" colorScheme="green" />
             </div>
             <div onClick={() => goToSection('visitors')} className="cursor-pointer">
-              <StatCard title="Today Visitor Passes" value={loading ? '...' : String(data.stats.todayVisitors)} icon={<UserCheck className="w-5 h-5" />} badgeText="Today" colorScheme="blue" />
+              <StatCard title="Today Visitor Passes" value={loading ? '...' : String(data.stats.todayVisitors)} delayIndex={1} icon={<UserCheck className="w-5 h-5" />} badgeText="Today" colorScheme="blue" />
             </div>
             <div onClick={() => goToSection('inquiries')} className="cursor-pointer">
-              <StatCard title="Open Inquiries" value={loading ? '...' : String(data.stats.openInquiries)} icon={<Clock className="w-5 h-5" />} badgeText="Follow-up" colorScheme="amber" />
+              <StatCard title="Open Inquiries" value={loading ? '...' : String(data.stats.openInquiries)} delayIndex={2} icon={<Clock className="w-5 h-5" />} badgeText="Follow-up" colorScheme="amber" />
             </div>
             <div onClick={() => goToSection('inquiries')} className="cursor-pointer">
-              <StatCard title="Converted Admissions" value={loading ? '...' : String(data.stats.convertedInquiries)} icon={<UserPlus className="w-5 h-5" />} badgeText={`${data.stats.pendingAdmissionsCount} Pending`} colorScheme="indigo" />
+              <StatCard title="Converted Admissions" value={loading ? '...' : String(data.stats.convertedInquiries)} delayIndex={3} icon={<UserPlus className="w-5 h-5" />} badgeText={`${data.stats.pendingAdmissionsCount} Pending`} colorScheme="indigo" />
             </div>
           </div>
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
 import type { User } from '../../types';
@@ -68,15 +69,26 @@ interface LayoutProps {
 
 export const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC] text-[#292D32]">
-      <Sidebar role={user?.role} />
-      <div className="flex-1 flex flex-col min-w-0">
-        <Navbar user={user} onLogout={onLogout} />
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-          <DemoTrialBanner user={user} />
-          {children}
-        </main>
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen bg-[#F8FAFC] text-[#292D32]">
+        <Sidebar role={user?.role} />
+        <div className="flex-1 flex flex-col min-w-0 relative isolate">
+          {/* Subtle Floating Green Blurred Background Shapes Across All Role Websites */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 overflow-hidden z-0"
+          >
+            <div className="dashboard-orb-a absolute -top-24 right-[8%] w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-gradient-to-br from-[#078653]/14 via-[#10B981]/10 to-[#D1FAE5]/20 blur-3xl opacity-75" />
+            <div className="dashboard-orb-b absolute bottom-[6%] left-[12%] w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-gradient-to-tr from-[#D1FAE5]/28 via-[#078653]/10 to-transparent blur-3xl opacity-70" />
+          </div>
+
+          <Navbar user={user} onLogout={onLogout} />
+          <main className="relative z-10 flex-1 p-6 md:p-8 overflow-y-auto">
+            <DemoTrialBanner user={user} />
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 };
