@@ -3,14 +3,22 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 const { requireFeature } = require('../middleware/featureMiddleware');
 const {
   getDashboardStats,
+  getBlocks,
+  createBlock,
+  updateBlock,
+  deleteBlock,
   getResidents,
   getAvailableHostelStudents,
   allocateResident,
   reallocateResident,
   vacateResident,
+  updateResidentDetails,
+  removeResidentRow,
   getRooms,
   createRoom,
   updateRoom,
+  updateRoomColumns,
+  addStudentToRoom,
   deleteRoom,
   getAttendance,
   saveAttendance,
@@ -35,7 +43,7 @@ const {
 
 const router = express.Router();
 const WARDEN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'];
-const ROOM_ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL'];
+const ROOM_ADMIN_ROLES = ['SUPER_ADMIN', 'INSTITUTION_ADMIN', 'PRINCIPAL', 'WARDEN'];
 
 router.use(protect, requireFeature('HOSTEL'));
 
@@ -46,12 +54,20 @@ router.get('/dashboard', authorize(...WARDEN_ROLES), getDashboardStats);
 router.get('/residents', authorize(...WARDEN_ROLES, 'STUDENT', 'PARENT'), getResidents);
 router.get('/residents/available', authorize(...WARDEN_ROLES), getAvailableHostelStudents);
 router.post('/residents', authorize(...WARDEN_ROLES), allocateResident);
+router.put('/residents/:id', authorize(...WARDEN_ROLES), updateResidentDetails);
+router.delete('/residents/:id', authorize(...WARDEN_ROLES), removeResidentRow);
 router.put('/residents/:id/reallocate', authorize(...WARDEN_ROLES), reallocateResident);
 router.put('/residents/:id/vacate', authorize(...WARDEN_ROLES), vacateResident);
 
-// 3. Hostel & Room Management
+// 3. Hostel Blocks & Room Management
+router.get('/blocks', authorize(...WARDEN_ROLES), getBlocks);
+router.post('/blocks', authorize(...ROOM_ADMIN_ROLES), createBlock);
+router.put('/blocks/:id', authorize(...ROOM_ADMIN_ROLES), updateBlock);
+router.delete('/blocks/:id', authorize(...ROOM_ADMIN_ROLES), deleteBlock);
 router.get('/rooms', authorize(...WARDEN_ROLES), getRooms);
 router.post('/rooms', authorize(...ROOM_ADMIN_ROLES), createRoom);
+router.post('/rooms/:roomId/students', authorize(...ROOM_ADMIN_ROLES), addStudentToRoom);
+router.put('/rooms/:roomId/columns', authorize(...ROOM_ADMIN_ROLES), updateRoomColumns);
 router.put('/rooms/:id', authorize(...ROOM_ADMIN_ROLES), updateRoom);
 router.put('/rooms/:id/status', authorize(...ROOM_ADMIN_ROLES), updateRoom);
 router.delete('/rooms/:id', authorize(...ROOM_ADMIN_ROLES), deleteRoom);

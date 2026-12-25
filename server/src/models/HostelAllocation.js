@@ -65,6 +65,10 @@ const hostelAllocationSchema = new mongoose.Schema(
       type: String,
       default: 'Parent / Legal Guardian',
     },
+    customFields: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
     status: {
       type: String,
       enum: ['ACTIVE_RESIDENT', 'VACATED', 'SUSPENDED'],

@@ -19,13 +19,27 @@ const hostelRoomSchema = new mongoose.Schema(
     },
     roomType: {
       type: String,
-      enum: ['Single', 'Double', 'Triple', '4-Sharing'],
-      default: 'Double',
+      enum: ['Single', 'Double', 'Triple', '4-Sharing', 'Flexible'],
+      default: 'Flexible',
     },
     capacity: {
       type: Number,
-      default: 2,
-      min: 1,
+      default: 0,
+      min: 0,
+    },
+    tableHeaders: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({
+        studentName: 'Name',
+        gradeClass: 'Class',
+        studentRoll: 'Roll No',
+        guardianName: 'Parent Name',
+        guardianPhone: 'Parent Phone Number',
+      }),
+    },
+    extraColumns: {
+      type: [String],
+      default: [],
     },
     occupied: {
       type: Number,
