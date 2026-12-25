@@ -10,12 +10,17 @@ import {
   X,
   RefreshCw,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  FileDown,
+  Home,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
 import { lookupStudentByRoll } from '../../utils/studentLookup';
+import { exportInstitutionTablePdf } from '../../utils/exportUtils';
 
 export const HostelStudentsPage: React.FC = () => {
+  const navigate = useNavigate();
   const [residents, setResidents] = useState<any[]>([]);
   const [registeredStudents, setRegisteredStudents] = useState<any[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
@@ -55,6 +60,16 @@ export const HostelStudentsPage: React.FC = () => {
     roomNo: '',
     bedNo: '',
   });
+  const [inlineRow, setInlineRow] = useState({
+    studentRoll: '',
+    studentName: '',
+    gradeClass: '',
+    blockName: '',
+    roomId: '',
+    guardianName: '',
+    guardianPhone: '',
+  });
+  const [savingInlineRow, setSavingInlineRow] = useState(false);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setNotification({ type, text });
@@ -101,7 +116,16 @@ export const HostelStudentsPage: React.FC = () => {
     new Set([...classes, ...registeredStudents.map((s) => s.gradeClass)].filter(Boolean))
   );
   const selectedAllocateRoom = rooms.find((room) => room.blockName === allocateForm.blockName && room.roomNo === allocateForm.roomNo);
-  const availableBeds = selectedAllocateRoom ? Array.from({ length: Number(selectedAllocateRoom.capacity || 0) }, (_, index) => `Bed ${index + 1}`).filter((bed) => !(selectedAllocateRoom.occupants || []).some((occupant: any) => String(occupant.bedNo || '').toLowerCase() === bed.toLowerCase())) : [];
+  const availableBeds = selectedAllocateRoom
+    ? (() => {
+        const cap = Number(selectedAllocateRoom.capacity || 0);
+        const occupiedCount = (selectedAllocateRoom.occupants || []).length;
+        const limit = cap > 0 ? cap : occupiedCount + 3;
+        return Array.from({ length: limit }, (_, index) => `Bed ${index + 1}`).filter(
+          (bed) => !(selectedAllocateRoom.occupants || []).some((occupant: any) => String(occupant.bedNo || '').toLowerCase() === bed.toLowerCase())
+        );
+      })()
+    : [];
 
   useEffect(() => {
     fetchResidents();
@@ -220,6 +244,81 @@ export const HostelStudentsPage: React.FC = () => {
     }
   };
 
+  const handleInlineRollLookup = async (val: string) => {
+    setInlineRow((prev) => ({ ...prev, studentRoll: val }));
+    const matched = await lookupStudentByRoll(val, registeredStudents);
+    if (matched) {
+      setInlineRow((prev) => ({
+        ...prev,
+        studentRoll: val,
+        studentName: matched.name || prev.studentName,
+        gradeClass: matched.gradeClass || prev.gradeClass,
+        guardianName: (matched.parentName && matched.parentName !== 'Not specified' ? matched.parentName : '') || prev.guardianName,
+        guardianPhone: (matched as any).parentPhone || matched.phone || prev.guardianPhone,
+      }));
+    }
+  };
+
+  const handleSaveInlineRow = async () => {
+    if (!inlineRow.roomId || !inlineRow.studentName.trim() || !inlineRow.studentRoll.trim()) {
+      showToast('Select Block & Room, and enter Roll No and Student Name.', 'error');
+      return;
+    }
+    setSavingInlineRow(true);
+    try {
+      const res = await API.post(`/hostel/rooms/${inlineRow.roomId}/students`, {
+        studentRoll: inlineRow.studentRoll.trim(),
+        studentName: inlineRow.studentName.trim(),
+        gradeClass: inlineRow.gradeClass.trim(),
+        guardianName: inlineRow.guardianName.trim(),
+        guardianPhone: inlineRow.guardianPhone.trim(),
+      });
+      showToast(res.data?.message || 'Student added to room!');
+      setInlineRow((prev) => ({
+        ...prev,
+        studentRoll: '',
+        studentName: '',
+        gradeClass: '',
+        guardianName: '',
+        guardianPhone: '',
+      }));
+      await fetchResidents();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to add student row.', 'error');
+    } finally {
+      setSavingInlineRow(false);
+    }
+  };
+
+  const handleExportStudentsPdf = () => {
+    exportInstitutionTablePdf({
+      filename: 'Hostel_Resident_Students',
+      title: 'HOSTEL RESIDENT STUDENTS DIRECTORY',
+      subtitle: `Block Filter: ${residentBlockFilter} | Total Students: ${filteredResidents.length}`,
+      orientation: 'landscape',
+      columns: [
+        { header: 'Roll No', width: 28, align: 'left', bold: true },
+        { header: 'Name', width: 52, align: 'left', bold: true },
+        { header: 'Class', width: 28, align: 'left' },
+        { header: 'Block', width: 32, align: 'left' },
+        { header: 'Room', width: 28, align: 'left', bold: true },
+        { header: 'Parent Name', width: 48, align: 'left' },
+        { header: 'Parent Phone Number', width: 53, align: 'left' },
+      ],
+      rows: filteredResidents.map((r) => [
+        r.studentRoll || '—',
+        r.studentName || '—',
+        r.gradeClass || '—',
+        r.blockName || '—',
+        r.roomNo || '—',
+        r.guardianName || '—',
+        r.guardianPhone || '—',
+      ]),
+      emptyMessage: 'No hostel resident students recorded yet.',
+    });
+    showToast('Hostel student details PDF downloaded!');
+  };
+
   const filteredResidents = residents.filter((r) => {
     const matchBlock = residentBlockFilter === 'ALL' || r.blockName === residentBlockFilter;
     const matchSearch =
@@ -258,7 +357,23 @@ export const HostelStudentsPage: React.FC = () => {
             <p className="text-xs text-slate-500 font-medium">Complete institutional roster of enrolled students residing in campus hostel blocks</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<Home className="w-4 h-4 text-[#078653]" />}
+            onClick={() => navigate('/hostel/rooms')}
+          >
+            Blocks &amp; Room Tables
+          </PillButton>
+          <PillButton
+            variant="outline"
+            size="sm"
+            icon={<FileDown className="w-4 h-4" />}
+            onClick={handleExportStudentsPdf}
+          >
+            Export PDF
+          </PillButton>
           <PillButton
             variant="outline"
             size="sm"
@@ -365,12 +480,6 @@ export const HostelStudentsPage: React.FC = () => {
       >
         {loading ? (
           <div className="py-12 text-center text-xs text-slate-400">Loading residents...</div>
-        ) : filteredResidents.length === 0 ? (
-          <div className="py-12 text-center space-y-2 text-slate-500">
-            <Users className="w-10 h-10 text-slate-300 mx-auto" />
-            <p className="text-xs font-bold text-slate-800">No hostel residents found.</p>
-            <p className="text-xs text-slate-400">Click &quot;Allocate Resident&quot; to assign a student to a hostel room.</p>
-          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
@@ -393,7 +502,7 @@ export const HostelStudentsPage: React.FC = () => {
                     <td className="py-3 px-3">
                       <p className="font-bold text-slate-900">{item.studentName}</p>
                       <p className="text-[11px] text-slate-500">
-                        {item.gradeClass} ({item.section})
+                        {item.gradeClass} {item.section ? `(${item.section})` : ''}
                       </p>
                     </td>
                     <td className="py-3 px-3 text-slate-700 font-medium">{item.blockName}</td>
@@ -442,6 +551,101 @@ export const HostelStudentsPage: React.FC = () => {
                     </td>
                   </tr>
                 ))}
+
+                {/* Inline Tabular Row for Quick Room Allocation */}
+                <tr className="bg-[#ECFDF5]/50 border-t-2 border-[#A7F3D0]">
+                  <td className="py-2.5 px-2.5">
+                    <input
+                      type="text"
+                      placeholder="Roll No *"
+                      value={inlineRow.studentRoll}
+                      onChange={(e) => void handleInlineRollLookup(e.target.value)}
+                      className="w-24 px-2 py-1.5 rounded-lg border border-[#A7F3D0] bg-white font-mono font-bold text-slate-900 focus:outline-none focus:border-[#078653]"
+                    />
+                  </td>
+                  <td className="py-2.5 px-2.5">
+                    <div className="flex flex-col gap-1">
+                      <input
+                        type="text"
+                        placeholder="Student Name *"
+                        value={inlineRow.studentName}
+                        onChange={(e) => setInlineRow({ ...inlineRow, studentName: e.target.value })}
+                        className="w-full min-w-[130px] px-2 py-1 rounded-lg border border-[#A7F3D0] bg-white font-bold text-slate-900 focus:outline-none focus:border-[#078653]"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Class (e.g. Grade 8)"
+                        value={inlineRow.gradeClass}
+                        onChange={(e) => setInlineRow({ ...inlineRow, gradeClass: e.target.value })}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-[#078653]"
+                      />
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-2.5">
+                    <select
+                      value={inlineRow.blockName}
+                      onChange={(e) => setInlineRow({ ...inlineRow, blockName: e.target.value, roomId: '' })}
+                      className="w-28 px-2 py-1.5 rounded-lg border border-[#A7F3D0] bg-white font-semibold text-slate-800 focus:outline-none focus:border-[#078653]"
+                    >
+                      <option value="">Block *</option>
+                      {blockOptions.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="py-2.5 px-2.5">
+                    <select
+                      value={inlineRow.roomId}
+                      onChange={(e) => setInlineRow({ ...inlineRow, roomId: e.target.value })}
+                      className="w-28 px-2 py-1.5 rounded-lg border border-[#A7F3D0] bg-white font-semibold text-slate-800 focus:outline-none focus:border-[#078653]"
+                    >
+                      <option value="">Room *</option>
+                      {rooms
+                        .filter((rm) => !inlineRow.blockName || rm.blockName === inlineRow.blockName)
+                        .map((rm) => (
+                          <option key={rm._id} value={rm._id}>
+                            {rm.roomNo}
+                          </option>
+                        ))}
+                    </select>
+                  </td>
+                  <td className="py-2.5 px-2.5 text-[11px] text-slate-400">Today</td>
+                  <td className="py-2.5 px-2.5">
+                    <div className="flex flex-col gap-1">
+                      <input
+                        type="text"
+                        placeholder="Parent Name"
+                        value={inlineRow.guardianName}
+                        onChange={(e) => setInlineRow({ ...inlineRow, guardianName: e.target.value })}
+                        className="w-full min-w-[120px] px-2 py-1 rounded-lg border border-[#A7F3D0] bg-white text-slate-900 focus:outline-none focus:border-[#078653]"
+                      />
+                      <input
+                        type="tel"
+                        placeholder="Parent Phone"
+                        value={inlineRow.guardianPhone}
+                        onChange={(e) => setInlineRow({ ...inlineRow, guardianPhone: e.target.value })}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white font-mono text-[11px] text-slate-800 focus:outline-none focus:border-[#078653]"
+                      />
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-2.5">
+                    <Badge variant="green" size="sm">New Row</Badge>
+                  </td>
+                  <td className="py-2.5 px-2.5 text-right">
+                    <PillButton
+                      type="button"
+                      variant="green"
+                      size="sm"
+                      disabled={savingInlineRow}
+                      icon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() => void handleSaveInlineRow()}
+                    >
+                      {savingInlineRow ? 'Adding...' : 'Add Row'}
+                    </PillButton>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>

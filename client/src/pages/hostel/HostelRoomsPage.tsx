@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { ElevatedCard } from '../../components/ui/ElevatedCard';
 import { Badge } from '../../components/ui/Badge';
 import { PillButton } from '../../components/ui/PillButton';
@@ -72,8 +72,8 @@ export const HostelRoomsPage: React.FC = () => {
     wardenName: '',
   });
 
-  // Add Student to Room Modal
-  const [showAddStudentModal, setShowAddStudentModal] = useState(false);
+  // Inline Tabular Add Student Row
+  const newRowRollInputRef = useRef<HTMLInputElement | null>(null);
   const [submittingStudent, setSubmittingStudent] = useState(false);
   const [lookingUpRoll, setLookingUpRoll] = useState(false);
   const [studentForm, setStudentForm] = useState({
@@ -360,8 +360,8 @@ export const HostelRoomsPage: React.FC = () => {
     }
   };
 
-  const handleAddStudentToRoom = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddStudentToRoom = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!selectedRoom) return;
     if (!studentForm.studentName.trim() || !studentForm.studentRoll.trim()) {
       showToast('Student Name and Roll Number are required.', 'error');
@@ -378,7 +378,6 @@ export const HostelRoomsPage: React.FC = () => {
         customFields: studentForm.customFields,
       });
       showToast(res.data?.message || 'Student added to room!');
-      setShowAddStudentModal(false);
       setStudentForm({
         studentRoll: '',
         studentName: '',
@@ -388,6 +387,7 @@ export const HostelRoomsPage: React.FC = () => {
         customFields: {},
       });
       await fetchAllData(true);
+      setTimeout(() => newRowRollInputRef.current?.focus(), 50);
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to add student.', 'error');
     } finally {
@@ -946,19 +946,9 @@ export const HostelRoomsPage: React.FC = () => {
                 variant="green"
                 size="sm"
                 icon={<Plus className="w-4 h-4" />}
-                onClick={() => {
-                  setStudentForm({
-                    studentRoll: '',
-                    studentName: '',
-                    gradeClass: '',
-                    guardianName: '',
-                    guardianPhone: '',
-                    customFields: {},
-                  });
-                  setShowAddStudentModal(true);
-                }}
+                onClick={() => newRowRollInputRef.current?.focus()}
               >
-                Add Student to Room
+                Add Student Row
               </PillButton>
             </div>
           }
@@ -1090,14 +1080,7 @@ export const HostelRoomsPage: React.FC = () => {
               </thead>
 
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filteredRoomStudents.length === 0 ? (
-                  <tr>
-                    <td colSpan={7 + extraColumns.length} className="py-12 text-center text-sm text-slate-500">
-                      No students added in <strong>{selectedRoom.roomNo}</strong> yet. Click &quot;Add Student to Room&quot; to add rows.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredRoomStudents.map((occ, idx) => {
+                {filteredRoomStudents.map((occ, idx) => {
                     const isEditingRow = editingRowId === occ._id;
                     return (
                       <tr key={occ._id} className={isEditingRow ? 'bg-[#ECFDF5]/40' : 'hover:bg-slate-50/80 transition-colors'}>
@@ -1241,8 +1224,133 @@ export const HostelRoomsPage: React.FC = () => {
                         </td>
                       </tr>
                     );
-                  })
-                )}
+                  })}
+
+                {/* Direct Inline Tabular Entry Row for Adding Students to This Room */}
+                <tr className="bg-[#ECFDF5]/50 border-t-2 border-[#A7F3D0]">
+                  <td className="py-3 px-4 text-center font-black text-[#078653]">+</td>
+                  <td className="py-3 px-3">
+                    <input
+                      type="text"
+                      placeholder={`Enter ${tableHeaders.studentName} *`}
+                      value={studentForm.studentName}
+                      onChange={(e) => setStudentForm({ ...studentForm, studentName: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleAddStudentToRoom();
+                        }
+                      }}
+                      className="w-full min-w-[140px] px-2.5 py-2 rounded-lg border border-[#A7F3D0] bg-white font-semibold text-slate-900 focus:outline-none focus:border-[#078653]"
+                    />
+                  </td>
+                  <td className="py-3 px-3">
+                    <input
+                      type="text"
+                      placeholder={`Enter ${tableHeaders.gradeClass}`}
+                      value={studentForm.gradeClass}
+                      onChange={(e) => setStudentForm({ ...studentForm, gradeClass: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleAddStudentToRoom();
+                        }
+                      }}
+                      className="w-28 px-2.5 py-2 rounded-lg border border-[#A7F3D0] bg-white text-slate-900 focus:outline-none focus:border-[#078653]"
+                    />
+                  </td>
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-1">
+                      <input
+                        ref={newRowRollInputRef}
+                        type="text"
+                        placeholder={`${tableHeaders.studentRoll} *`}
+                        value={studentForm.studentRoll}
+                        onChange={(e) => setStudentForm({ ...studentForm, studentRoll: e.target.value })}
+                        onBlur={(e) => void handleRollLookup(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleRollLookup(studentForm.studentRoll);
+                          }
+                        }}
+                        className="w-28 px-2.5 py-2 rounded-lg border border-[#A7F3D0] bg-white font-mono font-bold text-slate-900 focus:outline-none focus:border-[#078653]"
+                      />
+                      <button
+                        type="button"
+                        disabled={lookingUpRoll}
+                        onClick={() => void handleRollLookup(studentForm.studentRoll)}
+                        className="px-2 py-2 rounded-lg bg-white border border-[#A7F3D0] text-[#078653] hover:bg-[#D1FAE5] text-xs font-bold cursor-pointer"
+                        title="Auto-fill student details by Roll Number"
+                      >
+                        {lookingUpRoll ? '...' : 'Fill'}
+                      </button>
+                    </div>
+                  </td>
+                  <td className="py-3 px-3">
+                    <input
+                      type="text"
+                      placeholder={tableHeaders.guardianName}
+                      value={studentForm.guardianName}
+                      onChange={(e) => setStudentForm({ ...studentForm, guardianName: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleAddStudentToRoom();
+                        }
+                      }}
+                      className="w-full min-w-[140px] px-2.5 py-2 rounded-lg border border-[#A7F3D0] bg-white text-slate-900 focus:outline-none focus:border-[#078653]"
+                    />
+                  </td>
+                  <td className="py-3 px-3">
+                    <input
+                      type="tel"
+                      placeholder={tableHeaders.guardianPhone}
+                      value={studentForm.guardianPhone}
+                      onChange={(e) => setStudentForm({ ...studentForm, guardianPhone: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleAddStudentToRoom();
+                        }
+                      }}
+                      className="w-36 px-2.5 py-2 rounded-lg border border-[#A7F3D0] bg-white font-mono text-slate-900 focus:outline-none focus:border-[#078653]"
+                    />
+                  </td>
+                  {extraColumns.map((colName) => (
+                    <td key={colName} className="py-3 px-3">
+                      <input
+                        type="text"
+                        placeholder={colName}
+                        value={studentForm.customFields[colName] || ''}
+                        onChange={(e) =>
+                          setStudentForm({
+                            ...studentForm,
+                            customFields: { ...studentForm.customFields, [colName]: e.target.value },
+                          })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleAddStudentToRoom();
+                          }
+                        }}
+                        className="w-32 px-2.5 py-2 rounded-lg border border-[#A7F3D0] bg-white text-slate-900 focus:outline-none focus:border-[#078653]"
+                      />
+                    </td>
+                  ))}
+                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      disabled={submittingStudent}
+                      onClick={() => void handleAddStudentToRoom()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#078653] hover:bg-[#064E3B] text-white font-bold text-xs shadow-xs cursor-pointer disabled:opacity-50"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {submittingStudent ? 'Adding...' : 'Add Student'}
+                    </button>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -1433,131 +1541,6 @@ export const HostelRoomsPage: React.FC = () => {
                 </PillButton>
                 <PillButton type="submit" variant="green" size="sm" disabled={submittingRoom}>
                   {submittingRoom ? 'Adding...' : 'Add Room'}
-                </PillButton>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ADD STUDENT TO ROOM MODAL */}
-      {showAddStudentModal && selectedRoom && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-black text-slate-900">
-                  Add Student to {selectedRoom.blockName} — {selectedRoom.roomNo}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Enter Roll No to auto-fill enrolled student details, or enter manually
-                </p>
-              </div>
-              <button type="button" onClick={() => setShowAddStudentModal(false)} className="p-1 text-slate-400 hover:text-slate-700">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddStudentToRoom} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{tableHeaders.studentRoll} *</label>
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      required
-                      autoFocus
-                      placeholder="Enter Roll No"
-                      value={studentForm.studentRoll}
-                      onChange={(e) => setStudentForm({ ...studentForm, studentRoll: e.target.value })}
-                      onBlur={(e) => void handleRollLookup(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono font-bold focus:outline-none focus:border-[#078653]"
-                    />
-                    <button
-                      type="button"
-                      disabled={lookingUpRoll}
-                      onClick={() => void handleRollLookup(studentForm.studentRoll)}
-                      className="px-2.5 py-2 rounded-xl bg-[#ECFDF5] text-[#078653] font-bold border border-[#A7F3D0] hover:bg-[#D1FAE5] shrink-0 cursor-pointer"
-                    >
-                      {lookingUpRoll ? '...' : 'Fill'}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{tableHeaders.gradeClass}</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Grade 8"
-                    value={studentForm.gradeClass}
-                    onChange={(e) => setStudentForm({ ...studentForm, gradeClass: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#078653]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">{tableHeaders.studentName} *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Student Full Name"
-                  value={studentForm.studentName}
-                  onChange={(e) => setStudentForm({ ...studentForm, studentName: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-[#078653]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{tableHeaders.guardianName}</label>
-                  <input
-                    type="text"
-                    placeholder="Parent / Guardian Name"
-                    value={studentForm.guardianName}
-                    onChange={(e) => setStudentForm({ ...studentForm, guardianName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#078653]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{tableHeaders.guardianPhone}</label>
-                  <input
-                    type="tel"
-                    placeholder="Parent Mobile Number"
-                    value={studentForm.guardianPhone}
-                    onChange={(e) => setStudentForm({ ...studentForm, guardianPhone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono focus:outline-none focus:border-[#078653]"
-                  />
-                </div>
-              </div>
-
-              {extraColumns.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-                  {extraColumns.map((col) => (
-                    <div key={col}>
-                      <label className="block font-bold text-[#078653] mb-1">{col}</label>
-                      <input
-                        type="text"
-                        value={studentForm.customFields[col] || ''}
-                        onChange={(e) =>
-                          setStudentForm({
-                            ...studentForm,
-                            customFields: { ...studentForm.customFields, [col]: e.target.value },
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#078653]"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
-                <PillButton type="button" variant="outline" size="sm" onClick={() => setShowAddStudentModal(false)}>
-                  Cancel
-                </PillButton>
-                <PillButton type="submit" variant="green" size="sm" disabled={submittingStudent}>
-                  {submittingStudent ? 'Saving...' : 'Add Student to Room'}
                 </PillButton>
               </div>
             </form>
