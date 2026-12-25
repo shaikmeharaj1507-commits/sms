@@ -16,6 +16,7 @@ const connectDB = require('../config/db');
 const { getAccessSecret, getRefreshSecret } = require('../config/jwt');
 const { emitRealtimeEvent } = require('../utils/realtimeEvents');
 const { demoStateAt, refreshDemoState } = require('../utils/demoTrial');
+const { escapeRegex } = require('../utils/resolveStudentForUser');
 
 const generateTokens = (id, role, sessionId = crypto.randomUUID(), rememberSession = true) => {
   const accessToken = jwt.sign(
@@ -159,6 +160,14 @@ exports.register = async (req, res, next) => {
     }
 
     const requestedRole = role ? String(role).toUpperCase().trim() : 'STUDENT';
+    if (requestedRole === 'PARENT') {
+      return res.status(403).json({
+        success: false,
+        code: 'PARENT_SELF_REGISTRATION_DISABLED',
+        message:
+          'Parent accounts cannot self-register. Please ask your Institution Administrator to enter your Parent Email & Password in your child’s Student Details, then sign in on the Login page.',
+      });
+    }
     const validRoles = [
       'SUPER_ADMIN',
       'INSTITUTION_ADMIN',
@@ -527,6 +536,52 @@ exports.login = async (req, res, next) => {
 
     const effectiveRole = user.role;
 
+    if (effectiveRole === 'PARENT') {
+      if (!user.institutionId) {
+        return res.status(403).json({
+          success: false,
+          code: 'PARENT_EMAIL_NOT_LINKED',
+          message:
+            'No student record is linked to this Parent email. Please ask your Institution Administrator to configure your Parent Email & Password in your child’s Student Details.',
+        });
+      }
+      const matchedStudent = await Student.findOne({
+        institutionId: user.institutionId,
+        parentEmail: { $regex: new RegExp(`^${escapeRegex(normalizedEmail)}$`, 'i') },
+      });
+      if (!matchedStudent) {
+        return res.status(403).json({
+          success: false,
+          code: 'PARENT_EMAIL_NOT_LINKED',
+          message:
+            'This Parent email does not match any enrolled student record. Ask your Institution Administrator to add your Parent Email & Password inside your child’s Student Details.',
+        });
+      }
+
+      let userUpdated = false;
+      if (String(user.linkedStudentId || '') !== String(matchedStudent._id)) {
+        user.linkedStudentId = matchedStudent._id;
+        userUpdated = true;
+      }
+      if ((user.linkedStudentEmail || '').toLowerCase() !== (matchedStudent.email || '').toLowerCase()) {
+        user.linkedStudentEmail = (matchedStudent.email || '').toLowerCase();
+        userUpdated = true;
+      }
+      if (user.parentApproved !== true || user.parentApprovalStatus !== 'APPROVED' || user.accountApprovalStatus !== 'APPROVED') {
+        user.parentApproved = true;
+        user.parentApprovalStatus = 'APPROVED';
+        user.accountApprovalStatus = 'APPROVED';
+        userUpdated = true;
+      }
+      if (userUpdated) {
+        await user.save();
+      }
+      if (String(matchedStudent.parentUserId || '') !== String(user._id)) {
+        matchedStudent.parentUserId = user._id;
+        await matchedStudent.save().catch(() => {});
+      }
+    }
+
     let institution = null;
     let branding = null;
     if (effectiveRole !== 'SUPER_ADMIN') {
@@ -655,6 +710,23 @@ exports.refreshToken = async (req, res, next) => {
           ? 'Your account is awaiting approval from your Institution Administrator.'
           : user.accountApprovalRemark || 'Your account request was not approved. Contact your Institution Administrator.',
       });
+    }
+
+    if (user.role === 'PARENT') {
+      const hasLinkedStudent = user.institutionId
+        ? await Student.exists({
+            institutionId: user.institutionId,
+            parentEmail: { $regex: new RegExp(`^${escapeRegex(user.email || '')}$`, 'i') },
+          })
+        : null;
+      if (!hasLinkedStudent) {
+        return res.status(403).json({
+          success: false,
+          code: 'PARENT_EMAIL_NOT_LINKED',
+          message:
+            'This Parent email does not match any enrolled student record. Ask your Institution Administrator to configure your Parent Email in Student Details.',
+        });
+      }
     }
 
     if (user.role !== 'SUPER_ADMIN') {

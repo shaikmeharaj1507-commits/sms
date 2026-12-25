@@ -217,6 +217,8 @@ export const ParentDashboard: React.FC = () => {
       }
     } catch (err) {
       console.error('Error fetching parent portal records:', err);
+      setStudentData(null);
+      setAwaitingApproval(true);
       if (forceCheck) {
         setApprovalCheckFeedback({
           type: 'error',
@@ -330,7 +332,7 @@ export const ParentDashboard: React.FC = () => {
 
 
 
-  if (!loading && awaitingApproval) {
+  if (!loading && (awaitingApproval || !studentData)) {
     const isRejected = approvalStatus === 'REJECTED';
     return (
       <div className="max-w-2xl mx-auto py-12 space-y-6">
@@ -350,19 +352,19 @@ export const ParentDashboard: React.FC = () => {
           <div className="space-y-2">
             <h2 className="text-xl font-black text-slate-900">
               {isRejected
-                ? 'Parent Website Visit Request Declined'
-                : 'Awaiting Principal & Administrator Approval'}
+                ? 'Parent Portal Access Declined'
+                : 'No Linked Student Record Found'}
             </h2>
             <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
               {isRejected ? (
                 <>
-                  Your portal visit request for <strong>{user?.name}</strong> ({user?.email}) was declined by Administration.
+                  Your portal request for <strong>{user?.name}</strong> ({user?.email}) was declined by Administration.
                   {approvalRemark ? ` Reason: "${approvalRemark}".` : ''} Please contact the school office for assistance.
                 </>
               ) : (
                 <>
-                  Welcome <strong>{user?.name}</strong> ({user?.email}). Your parent profile request has been sent to the{' '}
-                  <strong>Principal &amp; Institution Administrator</strong>. Once approved and linked to your child, this portal will unlock automatically.
+                  Your email (<strong>{user?.email}</strong>) is not linked to any enrolled student&apos;s{' '}
+                  <strong>Parent Login Email</strong> yet. Ask your school&apos;s <strong>Institution Administrator</strong> to add this exact Parent Email and Password in your child&apos;s <strong>Student Details</strong>.
                 </>
               )}
             </p>
@@ -465,7 +467,7 @@ export const ParentDashboard: React.FC = () => {
             <div className="p-3 bg-slate-50 rounded-xl">
               <span className="text-slate-400 font-bold uppercase text-[10px] block">Student Email</span>
               <span className="font-semibold text-slate-800 mt-0.5 block truncate">
-                {studentData?.email || user?.studentEmail || user?.email}
+                {studentData?.email || '-'}
               </span>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl">

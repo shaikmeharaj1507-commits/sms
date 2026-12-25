@@ -28,71 +28,26 @@ const resolveStudentForUser = async (reqUser) => {
 
   if (role === 'PARENT') {
     const dbUser = await User.findById(reqUser._id).lean().catch(() => null);
-
-    // Check explicit approval flag and explicit review status if User is natively a PARENT account
-    const isNativeParent = dbUser?.role === 'PARENT' || reqUser.role === 'PARENT';
-    const approvalStatus =
-      dbUser?.parentApprovalStatus ||
-      (dbUser ? (dbUser.parentApproved !== false ? 'APPROVED' : 'PENDING') : 'APPROVED');
     const approvalMeta = {
-      approvalStatus,
+      approvalStatus: dbUser?.parentApprovalStatus || 'APPROVED',
       approvalRemark: dbUser?.parentApprovalRemark || '',
       reviewedBy: dbUser?.parentReviewedBy || '',
     };
-    const isApproved = dbUser
-      ? dbUser.parentApproved !== false && approvalStatus !== 'REJECTED'
-      : true;
 
-    // 1. Check linkedStudentId on Parent User
-    if (dbUser?.linkedStudentId) {
-      if (!isApproved) {
-        return { student: null, awaitingApproval: true, ...approvalMeta };
-      }
-      const linked = await Student.findById(dbUser.linkedStudentId);
-      if (linked) {
-        return { student: linked, awaitingApproval: false, ...approvalMeta };
-      }
+    if (!userEmail) {
+      return { student: null, awaitingApproval: true, ...approvalMeta };
     }
 
-    // 2. Check linkedStudentEmail on Parent User
-    const targetEmail = String(dbUser?.linkedStudentEmail || reqUser.linkedStudentEmail || '').toLowerCase().trim();
-    if (targetEmail) {
-      if (!isApproved) {
-        return { student: null, awaitingApproval: true, ...approvalMeta };
-      }
-      const linked = await Student.findOne({
-        email: { $regex: new RegExp(`^${escapeRegex(targetEmail)}$`, 'i') },
-      });
-      if (linked) {
-        return { student: linked, awaitingApproval: false, ...approvalMeta };
-      }
-    }
-
-    // 3. Check Student explicitly linked via parentUserId or parentEmail by Admin
-    const studentByParentRef = await Student.findOne({
-      $or: [
-        ...(reqUser._id ? [{ parentUserId: reqUser._id }] : []),
-        ...(userEmail ? [{ parentEmail: { $regex: new RegExp(`^${escapeRegex(userEmail)}$`, 'i') } }] : []),
-      ],
+    // Strictly match ONLY the Student record whose parentEmail matches the logged-in Parent's email
+    const studentByParentEmail = await Student.findOne({
+      ...(reqUser.institutionId ? { institutionId: reqUser.institutionId } : {}),
+      parentEmail: { $regex: new RegExp(`^${escapeRegex(userEmail)}$`, 'i') },
     });
-    if (studentByParentRef) {
-      if (isNativeParent && !isApproved) {
-        return { student: null, awaitingApproval: true, ...approvalMeta };
-      }
-      return { student: studentByParentRef, awaitingApproval: false, ...approvalMeta };
+    if (studentByParentEmail) {
+      return { student: studentByParentEmail, awaitingApproval: false, ...approvalMeta };
     }
 
-    // 4. Legacy: If User logged in via child's student email directly (dbUser.role === 'STUDENT')
-    if (dbUser && dbUser.role === 'STUDENT' && userEmail) {
-      const ownStudent = await Student.findOne({
-        email: { $regex: new RegExp(`^${escapeRegex(userEmail)}$`, 'i') },
-      });
-      if (ownStudent) {
-        return { student: ownStudent, awaitingApproval: false, ...approvalMeta };
-      }
-    }
-
-    // Unlinked / unapproved parent -> return awaitingApproval: true and null student (NEVER another student!)
+    // Unlinked / mismatched parent -> return null student (NEVER expose any other student or placeholder!)
     return { student: null, awaitingApproval: true, ...approvalMeta };
   }
 

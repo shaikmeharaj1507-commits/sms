@@ -18,6 +18,7 @@ const syncStudentAndParentCredentials = async ({
   student,
   studentPassword,
   parentEmail,
+  oldParentEmail,
   parentPassword,
   institutionId,
 }) => {
@@ -96,6 +97,8 @@ const syncStudentAndParentCredentials = async ({
       existingParentUser.name = (student.parentName && student.parentName !== 'Not specified' ? student.parentName : existingParentUser.name) || `${student.name} Parent`;
       existingParentUser.role = 'PARENT';
       existingParentUser.parentApproved = true;
+      existingParentUser.parentApprovalStatus = 'APPROVED';
+      existingParentUser.accountApprovalStatus = 'APPROVED';
       existingParentUser.isActive = true;
       existingParentUser.linkedStudentId = student._id;
       existingParentUser.linkedStudentEmail = normalizedStudentEmail;
@@ -126,11 +129,27 @@ const syncStudentAndParentCredentials = async ({
         linkedStudentId: student._id,
         linkedStudentEmail: normalizedStudentEmail,
         parentApproved: true,
+        parentApprovalStatus: 'APPROVED',
+        accountApprovalStatus: 'APPROVED',
         isActive: true,
       });
       student.parentUserId = createdParent._id;
       student.parentEmail = normalizedParentEmail;
+    } else if (normalizedParentEmail && normalizedParentEmail !== String(oldParentEmail || '').toLowerCase().trim()) {
+      const err = new Error(`Please enter a Parent Portal Password (min 6 characters) to activate parent login for ${normalizedParentEmail}.`);
+      err.statusCode = 400;
+      throw err;
     }
+
+    // Ensure any previous stale parent user no longer points to this student if parent email changed
+    await User.updateMany(
+      {
+        role: 'PARENT',
+        linkedStudentId: student._id,
+        email: { $ne: normalizedParentEmail },
+      },
+      { $set: { linkedStudentId: null, linkedStudentEmail: '' } }
+    ).catch(() => {});
   }
 };
 
@@ -407,6 +426,7 @@ exports.updateStudentById = async (req, res, next) => {
 
     const oldRoll = student.rollNo;
     const oldEmail = student.email;
+    const oldParentEmail = student.parentEmail;
     const oldName = student.name;
 
     const {
@@ -456,6 +476,7 @@ exports.updateStudentById = async (req, res, next) => {
         student,
         studentPassword: studentPassword || password,
         parentEmail: student.parentEmail,
+        oldParentEmail,
         parentPassword,
         institutionId: req.user?.institutionId,
       });

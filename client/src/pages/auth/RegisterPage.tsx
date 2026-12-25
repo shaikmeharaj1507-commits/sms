@@ -44,7 +44,6 @@ export const RegisterPage: React.FC = () => {
 
   const validRoleList: UserRole[] = [
     'STUDENT',
-    'PARENT',
     'TEACHER',
     'PRINCIPAL',
     'ACCOUNTANT',
@@ -67,6 +66,7 @@ export const RegisterPage: React.FC = () => {
   const [role, setRole] = useState<UserRole>(
     validRoleList.includes(initialRoleParam) ? initialRoleParam : 'STUDENT'
   );
+  const parentBlockedNotice = initialRoleParam === 'PARENT';
   const [institutionCode, setInstitutionCode] = useState('');
   const [newSchoolName, setNewSchoolName] = useState('');
   const [gradeRange, setGradeRange] = useState<'1-10' | '1-5' | '5-10'>('1-10');
@@ -86,7 +86,6 @@ export const RegisterPage: React.FC = () => {
 
   const roleOptions: { role: UserRole; label: string }[] = [
     { role: 'STUDENT', label: 'Student' },
-    { role: 'PARENT', label: 'Parent / Guardian' },
     { role: 'TEACHER', label: 'Teacher / Faculty' },
     { role: 'PRINCIPAL', label: 'Principal' },
     { role: 'ACCOUNTANT', label: 'Accountant' },
@@ -315,6 +314,15 @@ export const RegisterPage: React.FC = () => {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {parentBlockedNotice && (
+                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold">
+                  Parent Portal accounts cannot self-register. Sign in on the{' '}
+                  <Link to="/login" className="font-black underline text-[#078653]">
+                    Login Page
+                  </Link>{' '}
+                  using the exact <strong>Parent Email &amp; Password</strong> added in your child&apos;s Student Details by your Institution Administrator.
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Account Role</label>
                 <select
